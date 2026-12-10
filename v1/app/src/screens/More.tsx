@@ -1,20 +1,21 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Icon, TRACKER_ICONS, UI } from '../components/Icon'
+import { SubHead } from '../components/SubHead'
 import { TrackerEditor } from '../components/TrackerEditor'
-import { Seg, Sheet } from '../components/ui'
+import { Sheet } from '../components/ui'
 import { moveTracker, newTracker, saveArea } from '../lib/actions'
 import { db, mode, switchMode } from '../lib/db'
 import { generateDemo } from '../lib/demo'
 import { fmtMinutes } from '../lib/format'
 import { useAreas, useTrackers } from '../lib/hooks'
-import { go } from '../lib/router'
-import { applyPreset, colorOf, PRESETS, setTheme, useTheme, type Backdrop, type CardStyle, type Density, type FontChoice, type TileStyle } from '../lib/theme'
+import { DesignLab } from './DesignLab'
+import { colorOf } from '../lib/theme'
 import { toast } from '../lib/toast'
 import { COLOR_NAMES, type Area, type Tracker } from '../lib/types'
 
 export function More({ sub }: { sub?: string }) {
   if (sub === 'trackers') return <TrackersPage />
-  if (sub === 'appearance') return <AppearancePage />
+  if (sub === 'design' || sub === 'appearance') return <DesignLab />
   if (sub === 'data') return <DataPage />
   return (
     <div>
@@ -26,10 +27,10 @@ export function More({ sub }: { sub?: string }) {
       </header>
       <div className="card list">
         <MenuLink href="trackers" icon="target" title="Trackers and areas" sub="Add, edit, reorder, archive" />
-        <MenuLink href="appearance" icon="palette" title="Appearance" sub="Themes, shapes, density, fonts" />
+        <MenuLink href="design" icon="palette" title="Design Lab" sub="Themes, layouts, saved variants, A/B compare" />
         <MenuLink href="data" icon="droplet" title="Data and sync" sub={mode === 'demo' ? 'Demo mode · switch to your own data' : 'Local data · Google Drive sync in milestone 5'} />
       </div>
-      <p className="faint" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 24 }}>Orbit v1 · milestone 1–2 preview</p>
+      <p className="faint" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 24 }}>Orbit v1 · milestones 1–4</p>
     </div>
   )
 }
@@ -49,22 +50,6 @@ function MenuLink({ href, icon, title, sub }: { href: string; icon: string; titl
   )
 }
 
-function SubHead({ title, eyebrow, action }: { title: string; eyebrow: string; action?: ReactNode }) {
-  return (
-    <header className="page-head">
-      <div className="row" style={{ gap: 4 }}>
-        <button className="icon-btn" onClick={() => go('more')} aria-label="Back">
-          <UI.ChevronLeft size={22} />
-        </button>
-        <div>
-          <div className="eyebrow">{eyebrow}</div>
-          <h1>{title}</h1>
-        </div>
-      </div>
-      {action}
-    </header>
-  )
-}
 
 const KIND_LABEL: Record<Tracker['kind'], string> = { check: 'Check', duration: 'Time', count: 'Count', scale: 'Rating', metric: 'Record' }
 
@@ -234,94 +219,6 @@ function IconPicker({ value, onChange }: { value: string; onChange: (v: string) 
           <Icon name={name} size={19} />
         </button>
       ))}
-    </div>
-  )
-}
-
-function AppearancePage() {
-  const th = useTheme()
-  return (
-    <div>
-      <SubHead eyebrow="More" title="Appearance" />
-      <p className="muted" style={{ marginTop: -8 }}>
-        A first taste of the Design Lab. Every knob works with every theme, so mix freely. Saved variants and layout options come in milestone 4.
-      </p>
-      <div className="stack">
-        <section className="card">
-          <div className="section-title" style={{ marginTop: 0 }}>Theme</div>
-          <div className="grid-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
-            {Object.entries(PRESETS).map(([id, p]) => (
-              <button
-                key={id}
-                onClick={() => applyPreset(id)}
-                style={{
-                  borderRadius: 14,
-                  padding: 12,
-                  background: p.palette.bg,
-                  color: p.palette.text,
-                  border: `2px solid ${th.preset === id ? p.palette.accent : p.palette.line}`,
-                  textAlign: 'left',
-                }}
-              >
-                <div style={{ fontWeight: 700, marginBottom: 8 }}>{p.label}</div>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  {(['blue', 'coral', 'teal', 'amber', 'pink', 'violet'] as const).map((c) => (
-                    <span key={c} style={{ width: 16, height: 16, borderRadius: 99, background: p.palette.colors[c] }} />
-                  ))}
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-        <section className="card">
-          <Knob label={`Corner radius · ${th.radius}px`}>
-            <input type="range" min={0} max={28} step={1} value={th.radius} onChange={(e) => setTheme({ radius: Number(e.target.value) })} style={{ width: '100%', accentColor: 'var(--accent)' }} aria-label="Corner radius" />
-          </Knob>
-          <Knob label="Density">
-            <Seg<Density> label="Density" value={th.density} options={[{ value: 'compact', label: 'Compact' }, { value: 'cozy', label: 'Cozy' }, { value: 'roomy', label: 'Roomy' }]} onChange={(density) => setTheme({ density })} />
-          </Knob>
-          <Knob label="Cards">
-            <Seg<CardStyle> label="Card style" value={th.cards} options={[{ value: 'flat', label: 'Flat' }, { value: 'elevated', label: 'Elevated' }, { value: 'outline', label: 'Outline' }, { value: 'glass', label: 'Glass' }]} onChange={(cards) => setTheme({ cards })} />
-          </Knob>
-          <Knob label="Habit tiles">
-            <Seg<TileStyle> label="Tile style" value={th.tiles} options={[{ value: 'tint', label: 'Tinted' }, { value: 'outline', label: 'Outline' }, { value: 'solid', label: 'Solid when done' }]} onChange={(tiles) => setTheme({ tiles })} />
-          </Knob>
-          <Knob label="Background">
-            <Seg<Backdrop> label="Background" value={th.backdrop} options={[{ value: 'plain', label: 'Plain' }, { value: 'aurora', label: 'Aurora' }, { value: 'dots', label: 'Dots' }, { value: 'grid', label: 'Grid' }]} onChange={(backdrop) => setTheme({ backdrop })} />
-          </Knob>
-          <Knob label="Text font">
-            <Seg<FontChoice> label="Text font" value={th.font} options={FONT_OPTS} onChange={(font) => setTheme({ font })} />
-          </Knob>
-          <Knob label="Heading font">
-            <Seg<FontChoice> label="Heading font" value={th.headingFont} options={FONT_OPTS} onChange={(headingFont) => setTheme({ headingFont })} />
-          </Knob>
-          <Knob label="Accent">
-            <div className="swatches">
-              <button className="swatch" aria-pressed={!th.accent} aria-label="Theme default" onClick={() => setTheme({ accent: undefined })} style={{ background: PRESETS[th.preset]?.palette.accent, boxShadow: 'inset 0 0 0 2px var(--surface)' }} />
-              {COLOR_NAMES.map((c) => (
-                <button key={c} className="swatch" aria-pressed={th.accent === colorOf(c)} aria-label={c} style={{ background: colorOf(c) }} onClick={() => setTheme({ accent: colorOf(c) })} />
-              ))}
-            </div>
-          </Knob>
-        </section>
-      </div>
-    </div>
-  )
-}
-
-const FONT_OPTS: { value: FontChoice; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'rounded', label: 'Rounded' },
-  { value: 'serif', label: 'Serif' },
-  { value: 'mono', label: 'Mono' },
-  { value: 'condensed', label: 'Narrow' },
-]
-
-function Knob({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="field">
-      <span>{label}</span>
-      {children}
     </div>
   )
 }

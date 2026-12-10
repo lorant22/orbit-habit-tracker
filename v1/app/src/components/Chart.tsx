@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { echarts, type Option } from '../lib/charts'
+import { getTheme } from '../lib/theme'
 import { UI } from './Icon'
 
 /** Thin React wrapper around an ECharts instance (SVG renderer, auto-resize). */
@@ -24,7 +25,8 @@ export function EChart({ option, height = 220, onClick }: { option: Option; heig
   }, [])
 
   useEffect(() => {
-    inst.current?.setOption(option, { notMerge: true, lazyUpdate: true })
+    const motion = getTheme().motion
+    inst.current?.setOption({ ...option, animation: motion !== 'off', animationDuration: motion === 'calm' ? 250 : 700 }, { notMerge: true, lazyUpdate: true })
   }, [option])
 
   return <div ref={el} style={{ width: '100%', height }} />

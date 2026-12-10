@@ -59,10 +59,10 @@ export function TrackerTile(p: TileProps) {
         <div className="tile-top">
           <span className="ring-ico">
             {t.kind !== 'check' && <Ring pct={running ? Math.min(1, ((value ?? 0) + runningMin) / Math.max(1, goal?.target ?? 60)) : pct} />}
-            {t.kind === 'check' && goal && <Ring pct={pct} />}
+            {t.kind === 'check' && (goal ? <Ring pct={pct} /> : <span className="ring-optional"><Ring pct={pct} /></span>)}
             <Icon name={t.icon} size={19} />
           </span>
-          <span className="row" style={{ gap: 6 }}>
+          <span className="row tile-badges" style={{ gap: 6 }}>
             {streakText && (
               <span className={`tile-streak${hot ? ' hot' : ''}`} title={bad ? 'days clean' : 'streak'}>
                 {bad ? <UI.Sparkles size={13} /> : <UI.Flame size={13} />}
@@ -76,14 +76,12 @@ export function TrackerTile(p: TileProps) {
             )}
           </span>
         </div>
-        <div>
+        <div className="tile-namebox">
           <div className="tile-name">{t.name}</div>
         </div>
-        <div>
+        <div className="tile-valbox">
           <div className="tile-value">{big}</div>
-          <div className="tile-sub" style={{ marginTop: 4 }}>
-            {sub}
-          </div>
+          <div className="tile-sub">{sub}</div>
         </div>
       </button>
       {(t.kind === 'duration' || t.kind === 'count') && (

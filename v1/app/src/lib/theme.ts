@@ -1,9 +1,10 @@
-﻿import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import type { ColorName } from './types'
 
-// Theme engine: every visual decision is a CSS custom property on <html>.
-// Presets set the palette; the knobs (radius, density, font, card style, background) are independent,
-// so any preset can be combined with any shape/feel. The Design Lab (milestone 4) edits the same object.
+// Theme engine: every visual decision is a CSS custom property or data attribute on <html>.
+// Presets set the palette; the knobs (radius, density, font, card style, background, motion, layouts) are
+// independent, so any preset can be combined with any shape/feel. The Design Lab edits this one object;
+// saved variants (lib/design.ts) are snapshots of it.
 
 export interface Palette {
   mode: 'dark' | 'light'
@@ -27,9 +28,16 @@ export type FontChoice = 'system' | 'rounded' | 'serif' | 'mono' | 'condensed'
 export type CardStyle = 'flat' | 'elevated' | 'outline' | 'glass'
 export type Backdrop = 'plain' | 'aurora' | 'dots' | 'grid'
 export type TileStyle = 'tint' | 'outline' | 'solid'
+export type Motion = 'full' | 'calm' | 'off'
+export type NavStyle = 'auto' | 'tabs' | 'rail'
+export type TodayLayout = 'tiles' | 'list' | 'rings' | 'compact'
 
 export interface ThemeConfig {
   preset: string
+  /** 'system' follows the device's light/dark setting with lightPreset / darkPreset */
+  scheme: 'fixed' | 'system'
+  lightPreset: string
+  darkPreset: string
   radius: number
   density: Density
   font: FontChoice
@@ -37,6 +45,10 @@ export interface ThemeConfig {
   cards: CardStyle
   backdrop: Backdrop
   tiles: TileStyle
+  motion: Motion
+  /** desktop navigation (phones always use the bottom tab bar) */
+  nav: NavStyle
+  today: TodayLayout
   /** optional accent override */
   accent?: string
 }
@@ -113,6 +125,96 @@ export const PRESETS: Record<string, { label: string; palette: Palette; defaults
     },
     defaults: { radius: 14, cards: 'elevated', backdrop: 'plain', font: 'rounded', headingFont: 'rounded', tiles: 'tint' },
   },
+  daylight: {
+    label: 'Daylight',
+    palette: {
+      mode: 'light',
+      bg: '#f3f4f7',
+      surface: '#ffffff',
+      surface2: '#eceef3',
+      line: 'rgba(15,23,42,0.09)',
+      text: '#0f172a',
+      text2: '#475569',
+      text3: '#7b879b',
+      accent: '#2563eb',
+      onAccent: '#ffffff',
+      ...STATUS.light,
+      colors: LIGHT_SERIES,
+    },
+    defaults: { radius: 16, cards: 'elevated', backdrop: 'plain', font: 'system', headingFont: 'system', tiles: 'tint' },
+  },
+  forest: {
+    label: 'Forest',
+    palette: {
+      mode: 'dark',
+      bg: '#0d1411',
+      surface: '#16201b',
+      surface2: '#1f2b25',
+      line: 'rgba(220,255,235,0.08)',
+      text: '#e5efe8',
+      text2: '#a6b8ad',
+      text3: '#6f8578',
+      accent: '#e0b354',
+      onAccent: '#0d1411',
+      ...STATUS.dark,
+      colors: DARK_SERIES,
+    },
+    defaults: { radius: 12, cards: 'outline', backdrop: 'dots', font: 'system', headingFont: 'serif', tiles: 'tint' },
+  },
+  clay: {
+    label: 'Clay',
+    palette: {
+      mode: 'light',
+      bg: '#efe4d8',
+      surface: '#fbf5ee',
+      surface2: '#e9dccd',
+      line: 'rgba(80,45,20,0.13)',
+      text: '#2b1d13',
+      text2: '#6b5444',
+      text3: '#957d6b',
+      accent: '#b9532a',
+      onAccent: '#ffffff',
+      ...STATUS.light,
+      colors: LIGHT_SERIES,
+    },
+    defaults: { radius: 24, cards: 'flat', backdrop: 'plain', font: 'rounded', headingFont: 'serif', tiles: 'solid' },
+  },
+  ink: {
+    label: 'Ink',
+    palette: {
+      mode: 'light',
+      bg: '#ffffff',
+      surface: '#ffffff',
+      surface2: '#f0f0f0',
+      line: 'rgba(10,10,10,0.6)',
+      text: '#0a0a0a',
+      text2: '#3d3d3d',
+      text3: '#666666',
+      accent: '#0a0a0a',
+      onAccent: '#ffffff',
+      ...STATUS.light,
+      colors: LIGHT_SERIES,
+    },
+    defaults: { radius: 0, cards: 'outline', backdrop: 'grid', font: 'system', headingFont: 'mono', tiles: 'outline' },
+  },
+  synth: {
+    label: 'Synth',
+    palette: {
+      mode: 'dark',
+      bg: '#120b1f',
+      surface: '#1b1230',
+      surface2: '#251a40',
+      line: 'rgba(255,200,255,0.10)',
+      text: '#f4ecff',
+      text2: '#c4b5e0',
+      text3: '#8a7aa8',
+      accent: '#ff6ec7',
+      onAccent: '#120b1f',
+      ...STATUS.dark,
+      colors: DARK_SERIES,
+    },
+    defaults: { radius: 20, cards: 'glass', backdrop: 'aurora', font: 'condensed', headingFont: 'condensed', tiles: 'tint' },
+  },
 }
 
 export const FONTS: Record<FontChoice, string> = {
@@ -127,6 +229,12 @@ const DENSITY: Record<Density, number> = { compact: 0.78, cozy: 1, roomy: 1.22 }
 
 export const DEFAULT_THEME: ThemeConfig = {
   preset: 'midnight',
+  scheme: 'fixed',
+  lightPreset: 'paper',
+  darkPreset: 'midnight',
+  motion: 'full',
+  nav: 'auto',
+  today: 'tiles',
   radius: 18,
   density: 'cozy',
   font: 'system',
@@ -150,23 +258,55 @@ function load(): ThemeConfig {
 
 let current = load()
 const listeners = new Set<() => void>()
+const notify = () => listeners.forEach((l) => l())
+
+// Follow-system scheme: re-apply when the device switches between light and dark.
+const darkMq = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null
+darkMq?.addEventListener('change', () => {
+  if (current.scheme !== 'system') return
+  current = { ...current } // new identity so hooks re-render
+  applyTheme(current)
+  notify()
+})
 
 export function getTheme() {
   return current
 }
 
-export function setTheme(patch: Partial<ThemeConfig>) {
-  current = { ...current, ...patch }
+function commit(next: ThemeConfig) {
+  current = next
   localStorage.setItem(KEY, JSON.stringify(current))
   applyTheme(current)
-  listeners.forEach((l) => l())
+  notify()
 }
 
-/** Switch preset and take over its recommended shape/feel defaults. */
+export function setTheme(patch: Partial<ThemeConfig>) {
+  commit({ ...current, ...patch })
+}
+
+/** Replace the whole design (used by saved variants and A/B switching). */
+export function replaceTheme(cfg: Partial<ThemeConfig>) {
+  commit({ ...DEFAULT_THEME, ...cfg })
+}
+
+/**
+ * Pick a preset and take over its recommended shape/feel defaults.
+ * In follow-system mode it fills the light or dark slot, depending on the preset's mode.
+ */
+/** Switch between one fixed theme and following the device, keeping the look that is on screen. */
+export function setScheme(scheme: ThemeConfig['scheme']) {
+  if (scheme === current.scheme) return
+  if (scheme === 'system') {
+    const p = PRESETS[current.preset]
+    setTheme(p?.palette.mode === 'light' ? { scheme, lightPreset: current.preset } : { scheme, darkPreset: current.preset })
+  } else setTheme({ scheme, preset: activePreset(current) })
+}
+
 export function applyPreset(id: string) {
   const p = PRESETS[id]
   if (!p) return
-  setTheme({ preset: id, accent: undefined, ...p.defaults })
+  if (current.scheme === 'system') setTheme(p.palette.mode === 'light' ? { lightPreset: id, accent: undefined, ...p.defaults } : { darkPreset: id, accent: undefined, ...p.defaults })
+  else setTheme({ preset: id, accent: undefined, ...p.defaults })
 }
 
 export function useTheme(): ThemeConfig {
@@ -179,8 +319,14 @@ export function useTheme(): ThemeConfig {
   )
 }
 
+/** The preset actually shown right now (resolves follow-system). */
+export function activePreset(cfg: ThemeConfig = current): string {
+  if (cfg.scheme === 'system') return darkMq?.matches ? cfg.darkPreset : cfg.lightPreset
+  return cfg.preset
+}
+
 export function palette(cfg: ThemeConfig = current): Palette {
-  return (PRESETS[cfg.preset] ?? PRESETS.midnight).palette
+  return (PRESETS[activePreset(cfg)] ?? PRESETS.midnight).palette
 }
 
 export function colorOf(name: ColorName | undefined, cfg: ThemeConfig = current): string {
@@ -214,10 +360,13 @@ export function applyTheme(cfg: ThemeConfig = current) {
   for (const [name, val] of Object.entries(p.colors)) vars[`--c-${name}`] = val
   for (const [k, v] of Object.entries(vars)) s.setProperty(k, v)
   root.dataset.mode = p.mode
+  root.dataset.preset = activePreset(cfg)
   root.dataset.cards = cfg.cards
   root.dataset.backdrop = cfg.backdrop
   root.dataset.tiles = cfg.tiles
+  root.dataset.motion = cfg.motion
+  root.dataset.nav = cfg.nav
+  root.dataset.today = cfg.today
   root.style.colorScheme = p.mode
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', p.bg)
 }
-

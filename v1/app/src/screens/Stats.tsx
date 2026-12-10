@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { StatTile } from '../components/Chart'
 import { Icon, UI } from '../components/Icon'
 import { Seg, Sheet } from '../components/ui'
@@ -68,7 +68,8 @@ export function Stats() {
   const layout = useDashboard()
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [config, setConfig] = useState<Widget | null>(null)
+  const [config, setConfig] = useState<string | null>(null)
+  const [dragId, setDragId] = useState<string | null>(null)
 
   if (!ctx) return <div className="empty">Loading…</div>
 
@@ -91,7 +92,7 @@ export function Stats() {
       {editing && (
         <div className="card edit-bar">
           <span className="grow" style={{ fontSize: 13.5 }}>
-            <b>Customize mode.</b> <span className="muted">Reorder, resize, configure or remove widgets. Saved on this device.</span>
+            <b>Customize mode.</b> <span className="muted">Drag the handle to reorder; resize, change the chart type or remove widgets. Saved on this device and in design variants.</span>
           </span>
           <button className="btn sm primary" onClick={() => setAdding(true)}>
             <UI.Plus size={15} /> Add widget
@@ -109,8 +110,9 @@ export function Stats() {
 
       <div className={`dash ${editing ? 'editing' : ''}`}>
         {layout.map((w, i) => (
-          <div key={w.id} className={`dash-item ${w.size}`}>
-            {renderWidget(w, ctx, editing ? <WidgetTools w={w} first={i === 0} last={i === layout.length - 1} onConfig={() => setConfig(w)} /> : undefined)}
+          <div key={w.id} data-id={w.id} className={`dash-item ${w.size}${dragId === w.id ? ' dragging' : ''}`}>
+            {editing && <WidgetBar w={w} first={i === 0} last={i === layout.length - 1} onConfig={() => setConfig(w.id)} onDragStart={(e) => startDrag(w.id, e, setDragId)} />}
+            {renderWidget(w, ctx)}
           </div>
         ))}
       </div>
@@ -125,18 +127,19 @@ export function Stats() {
       )}
 
       <AddWidgetSheet open={adding} onClose={() => setAdding(false)} ctx={ctx} />
-      <ConfigSheet widget={config} onClose={() => setConfig(null)} trackers={ctx.trackers} areas={ctx.areas} />
+      <ConfigSheet widget={layout.find((w) => w.id === config) ?? null} onClose={() => setConfig(null)} trackers={ctx.trackers} areas={ctx.areas} />
     </div>
   )
 }
 
 function renderWidget(w: Widget, ctx: Ctx, actions?: ReactNode): ReactNode {
+  // `actions` lets a caller put extra buttons in a widget's header
   const tracker = ctx.trackers.find((t) => t.id === w.trackerId)
   switch (w.type) {
     case 'time-by-area':
-      return <TimeByAreaWidget ctx={ctx} actions={actions} />
+      return <TimeByAreaWidget ctx={ctx} actions={actions} variant={w.variant} />
     case 'area-share':
-      return <AreaShareWidget ctx={ctx} actions={actions} />
+      return <AreaShareWidget ctx={ctx} actions={actions} variant={w.variant} />
     case 'period-compare':
       return <PeriodCompareWidget ctx={ctx} actions={actions} />
     case 'scoreboard':
@@ -146,7 +149,7 @@ function renderWidget(w: Widget, ctx: Ctx, actions?: ReactNode): ReactNode {
     case 'calendar':
       return <CalendarWidget ctx={ctx} actions={actions} tracker={tracker} />
     case 'trend':
-      return <TrendWidget ctx={ctx} actions={actions} tracker={tracker} />
+      return <TrendWidget ctx={ctx} actions={actions} tracker={tracker} variant={w.variant} />
     case 'checkin':
       return <CheckinWidget ctx={ctx} actions={actions} />
     case 'weekday':
@@ -156,28 +159,72 @@ function renderWidget(w: Widget, ctx: Ctx, actions?: ReactNode): ReactNode {
   }
 }
 
-function WidgetTools({ w, first, last, onConfig }: { w: Widget; first: boolean; last: boolean; onConfig: () => void }) {
+/**
+ * Pointer-based drag and drop (mouse and touch): while dragging, the widget under the pointer swaps
+ * places once the pointer passes its middle, so neighbours of different heights don't flip back and forth.
+ */
+function startDrag(id: string, e: ReactPointerEvent, setDragId: (id: string | null) => void) {
+  e.preventDefault()
+  setDragId(id)
+  document.body.classList.add('dragging-widget')
+  const move = (ev: PointerEvent) => {
+    if (ev.clientY < 70) window.scrollBy(0, -16)
+    else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 16)
+    const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('.dash-item')
+    const over = el?.dataset.id
+    if (!el || !over || over === id) return
+    const list = dashboard.get()
+    const from = list.findIndex((w) => w.id === id)
+    const to = list.findIndex((w) => w.id === over)
+    const r = el.getBoundingClientRect()
+    const self = document.querySelector<HTMLElement>(`.dash-item[data-id="${id}"]`)?.getBoundingClientRect()
+    const sameRow = !!self && Math.abs(self.top - r.top) < 12
+    const forward = to > from
+    const passed = sameRow
+      ? forward ? ev.clientX > r.left + r.width / 2 : ev.clientX < r.left + r.width / 2
+      : forward ? ev.clientY > r.top + r.height / 2 : ev.clientY < r.top + r.height / 2
+    if (passed) dashboard.moveTo(id, to)
+  }
+  const up = () => {
+    setDragId(null)
+    document.body.classList.remove('dragging-widget')
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up)
+}
+
+function WidgetBar({ w, first, last, onConfig, onDragStart }: { w: Widget; first: boolean; last: boolean; onConfig: () => void; onDragStart: (e: ReactPointerEvent) => void }) {
   const cat = CATALOG.find((c) => c.type === w.type)
-  const configurable = !!(cat?.tracker || cat?.area || w.type === 'weekday')
+  const configurable = !!(cat?.tracker || cat?.area || cat?.variants || w.type === 'weekday')
   return (
-    <div className="widget-tools">
-      <button className="icon-btn" disabled={first} onClick={() => dashboard.move(w.id, -1)} aria-label="Move up" title="Move up">
-        <UI.ArrowUp size={15} />
+    <div className="widget-bar">
+      <button className="icon-btn drag-handle" onPointerDown={onDragStart} aria-label="Drag to reorder" title="Drag to reorder">
+        <UI.GripVertical size={16} />
       </button>
-      <button className="icon-btn" disabled={last} onClick={() => dashboard.move(w.id, 1)} aria-label="Move down" title="Move down">
-        <UI.ArrowDown size={15} />
-      </button>
-      <button className="icon-btn size-btn" onClick={() => dashboard.update(w.id, { size: w.size === 'full' ? 'half' : 'full' })} aria-label="Toggle width" title={w.size === 'full' ? 'Make half width' : 'Make full width'}>
-        {w.size === 'full' ? '½' : '1'}
-      </button>
-      {configurable && (
-        <button className="icon-btn" onClick={onConfig} aria-label="Configure" title="Configure">
-          <UI.Settings size={15} />
+      <span className="grow wb-label">{cat?.label}</span>
+      <div className="widget-tools">
+        <button className="icon-btn" disabled={first} onClick={() => dashboard.move(w.id, -1)} aria-label="Move up" title="Move up">
+          <UI.ArrowUp size={15} />
         </button>
-      )}
-      <button className="icon-btn danger" onClick={() => dashboard.remove(w.id)} aria-label="Remove widget" title="Remove">
-        <UI.X size={15} />
-      </button>
+        <button className="icon-btn" disabled={last} onClick={() => dashboard.move(w.id, 1)} aria-label="Move down" title="Move down">
+          <UI.ArrowDown size={15} />
+        </button>
+        <button className="icon-btn size-btn" onClick={() => dashboard.update(w.id, { size: w.size === 'full' ? 'half' : 'full' })} aria-label="Toggle width" title={w.size === 'full' ? 'Make half width' : 'Make full width'}>
+          {w.size === 'full' ? '½' : '1'}
+        </button>
+        {configurable && (
+          <button className="icon-btn" onClick={onConfig} aria-label="Configure" title="Chart type and data">
+            <UI.Settings size={15} />
+          </button>
+        )}
+        <button className="icon-btn danger" onClick={() => dashboard.remove(w.id)} aria-label="Remove widget" title="Remove">
+          <UI.X size={15} />
+        </button>
+      </div>
     </div>
   )
 }
@@ -291,6 +338,13 @@ function ConfigSheet({ widget, onClose, trackers, areas }: { widget: Widget | nu
           <UI.X size={18} />
         </button>
       </div>
+      {cat?.variants && widget && (
+        <div className="field">
+          <span>Chart type</span>
+          <Seg label="Chart type" value={widget.variant ?? cat.variants[0].id} options={cat.variants.map((v) => ({ value: v.id, label: v.label }))} onChange={(variant) => dashboard.update(widget.id, { variant })} />
+        </div>
+      )}
+      {(cat?.area || kinds) && <div className="section-title">{cat?.area ? 'Area' : 'Tracker'}</div>}
       {cat?.area && (
         <div className="list">
           <PickRow label="All areas" selected={!widget?.areaId} onClick={() => pick({ areaId: undefined })} />

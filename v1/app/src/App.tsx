@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { ABSwitch } from './components/ABSwitch'
 import { UI } from './components/Icon'
 import { Toasts } from './components/ui'
 import { mode, switchMode } from './lib/db'
@@ -85,6 +86,7 @@ function Shell() {
           </a>
         ))}
       </nav>
+      <ABSwitch />
       <Toasts />
     </div>
   )

@@ -43,43 +43,50 @@ function rangeLabel(b: Bounds) {
 }
 
 // ---------------------------------------------------------------- time by area
-export function TimeByAreaWidget({ ctx, actions }: W) {
+export function TimeByAreaWidget({ ctx, actions, variant = 'stacked' }: W & { variant?: string }) {
   const { b, c } = ctx
   const data = useMemo(() => {
     const { keys, per } = areaMinutes(ctx.trackers, ctx.areas, ctx.dayMaps, b.from, b.to, b.bucket)
     const areas = bySlot(ctx.areas).filter((a) => per.get(a.id)?.some((v) => v > 0))
-    return { keys, areas, per }
+    const totals = keys.map((_, i) => areas.reduce((s, a) => s + per.get(a.id)![i], 0))
+    return { keys, areas, per, totals }
   }, [ctx, b])
+  const share = variant === 'share'
   const option = useMemo<Option>(() => {
     const labels = data.keys.map((k) => bucketLabel(k, b.bucket, b.bucket === 'day' && b.days > 14))
-    const series = data.areas.map((a) => ({ name: a.name, color: colorOf(a.color), values: data.per.get(a.id)!.map((v) => Math.round((v / 60) * 100) / 100) }))
+    // hours, or percent of the bucket's total for the 100% view
+    const value = (a: Area, i: number) => {
+      const v = data.per.get(a.id)![i]
+      return share ? (data.totals[i] ? Math.round((v / data.totals[i]) * 1000) / 10 : 0) : Math.round((v / 60) * 100) / 100
+    }
+    const fmt = (v: number) => (share ? `${fmtNumber(v)}%` : fmtMinutes(v * 60))
+    const series = data.areas.map((a) => ({ name: a.name, color: colorOf(a.color), values: data.keys.map((_, i) => value(a, i)) }))
     return {
       grid: grid(),
       tooltip: tooltip(c, {
         trigger: 'axis',
-        axisPointer: { type: 'shadow', shadowStyle: { color: c.grid } },
+        axisPointer: variant === 'lines' ? { type: 'line', lineStyle: { color: c.axis } } : { type: 'shadow', shadowStyle: { color: c.grid } },
         formatter: (ps: { dataIndex: number; seriesName: string; value: number; color: string }[]) => {
           const i = ps[0]?.dataIndex ?? 0
           const rows = ps.filter((p) => p.value > 0).reverse()
-          const total = rows.reduce((s, p) => s + p.value, 0)
-          return `<div style="font-weight:600;margin-bottom:6px">${periodTitle(data.keys[i], b.bucket)}</div>${rows.map((p) => ttRow(p.color, p.seriesName, fmtMinutes(p.value * 60))).join('')}<div style="margin-top:6px;opacity:.75">Total ${fmtMinutes(total * 60)}</div>`
+          return `<div style="font-weight:600;margin-bottom:6px">${periodTitle(data.keys[i], b.bucket)}</div>${rows.map((p) => ttRow(p.color, p.seriesName, fmt(p.value))).join('')}<div style="margin-top:6px;opacity:.75">Total ${fmtMinutes(data.totals[i])}</div>`
         },
       }),
       xAxis: categoryAxis(c, labels),
-      yAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: '{value}h' } }),
-      series: stackedBars(c, series, (v) => fmtMinutes(v * 60)),
+      yAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: share ? '{value}%' : '{value}h' }, ...(share ? { min: 0, max: 100, interval: 25 } : {}) }),
+      series: variant === 'lines' ? series.map((s) => lineSeries(c, s.name, s.color, s.values)) : stackedBars(c, series, fmt),
     }
-  }, [data, b, c])
+  }, [data, b, c, variant, share])
   return (
     <ChartCard
       title="Time by area"
-      subtitle={`Hours per ${b.bucket}, ${rangeLabel(b)}`}
-      legend={data.areas.map((a) => ({ label: a.name, color: colorOf(a.color) }))}
+      subtitle={share ? `Share of each ${b.bucket}'s tracked time, ${rangeLabel(b)}` : `Hours per ${b.bucket}, ${rangeLabel(b)}`}
+      legend={data.areas.map((a) => ({ label: a.name, color: colorOf(a.color), kind: variant === 'lines' ? ('line' as const) : undefined }))}
       table={{
         columns: ['Period', ...data.areas.map((a) => a.name), 'Total'],
         rows: data.keys.map((k, i) => {
           const vals = data.areas.map((a) => data.per.get(a.id)![i])
-          return [periodTitle(k, b.bucket), ...vals.map((v) => fmtMinutes(v)), fmtMinutes(vals.reduce((s, v) => s + v, 0))]
+          return [periodTitle(k, b.bucket), ...vals.map((v) => fmtMinutes(v)), fmtMinutes(data.totals[i])]
         }),
       }}
       actions={actions}
@@ -90,19 +97,50 @@ export function TimeByAreaWidget({ ctx, actions }: W) {
 }
 
 // ---------------------------------------------------------------- area share
-export function AreaShareWidget({ ctx, actions }: W) {
-  const { b } = ctx
+export function AreaShareWidget({ ctx, actions, variant = 'bar' }: W & { variant?: string }) {
+  const { b, c } = ctx
   const totals = useMemo(() => totalMinutesByArea(ctx.trackers, ctx.dayMaps, b.from, b.to), [ctx, b])
   const parts = bySlot(ctx.areas).map((a) => ({ label: a.name, value: totals.get(a.id) ?? 0, color: colorOf(a.color), ink: inkOn(a) }))
   const total = parts.reduce((s, p) => s + p.value, 0)
+  const radar = variant === 'radar'
+  const option = useMemo<Option>(() => {
+    if (!radar) return {}
+    const max = Math.max(60, ...parts.map((p) => p.value)) / 60
+    return {
+      tooltip: tooltip(c, {
+        trigger: 'item',
+        formatter: () => `<div style="font-weight:600;margin-bottom:6px">Hours per area</div>${parts.map((p) => ttRow(p.color, p.label, fmtMinutes(p.value))).join('')}`,
+      }),
+      radar: {
+        indicator: parts.map((p) => ({ name: p.label, max: Math.ceil(max) })),
+        radius: '66%',
+        splitNumber: 4,
+        axisName: { color: c.text2, fontSize: 11.5, fontFamily: c.font },
+        splitLine: { lineStyle: { color: c.grid } },
+        splitArea: { show: false },
+        axisLine: { lineStyle: { color: c.grid } },
+      },
+      series: [
+        {
+          type: 'radar',
+          symbol: 'circle',
+          symbolSize: 8,
+          lineStyle: { width: 2, color: c.accent },
+          itemStyle: { color: c.accent, borderColor: c.surface, borderWidth: 2 },
+          areaStyle: { color: c.accent, opacity: 0.16 },
+          data: [{ value: parts.map((p) => Math.round((p.value / 60) * 10) / 10), name: 'Hours' }],
+        },
+      ],
+    }
+  }, [radar, parts, c])
   return (
     <ChartCard
-      title="Where your time went"
-      subtitle={`${fmtMinutes(total)} tracked, ${rangeLabel(b)}`}
+      title={radar ? 'Life balance' : 'Where your time went'}
+      subtitle={`${fmtMinutes(total)} tracked, ${rangeLabel(b)}${radar ? ' · hours per area' : ''}`}
       table={{ columns: ['Area', 'Time', 'Share'], rows: parts.filter((p) => p.value).map((p) => [p.label, fmtMinutes(p.value), `${Math.round((p.value / Math.max(total, 1)) * 100)}%`]) }}
       actions={actions}
     >
-      <SegmentedBar parts={parts} format={fmtMinutes} />
+      {radar ? <EChart option={option} height={260} /> : <SegmentedBar parts={parts} format={fmtMinutes} />}
     </ChartCard>
   )
 }
@@ -327,7 +365,7 @@ export function CalendarWidget({ ctx, actions, tracker }: W & { tracker: Tracker
 }
 
 // ---------------------------------------------------------------- trend
-export function TrendWidget({ ctx, actions, tracker, height = 220 }: W & { tracker: Tracker | undefined; height?: number }) {
+export function TrendWidget({ ctx, actions, tracker, height = 220, variant = 'bars' }: W & { tracker: Tracker | undefined; height?: number; variant?: string }) {
   const { b, c } = ctx
   const color = tracker ? trackerColor(tracker, ctx.areas) : c.accent
   const model = useMemo(() => {
@@ -346,10 +384,11 @@ export function TrendWidget({ ctx, actions, tracker, height = 220 }: W & { track
   const option = useMemo<Option>(() => {
     if (!model) return {}
     const labels = model.keys.map((k) => bucketLabel(k, b.bucket, b.bucket === 'day' && b.days > 14))
+    const markLine = model.goalValue !== null ? { silent: true, symbol: 'none', label: { show: true, position: 'insideEndTop', color: c.text2, fontSize: 10, formatter: 'goal' }, lineStyle: { color: c.text3, type: 'dashed', width: 1 }, data: [{ yAxis: model.goalValue }] } : undefined
     const series: unknown[] = [
-      barSeries(c, tracker!.name, color, model.values, {
-        markLine: model.goalValue !== null ? { silent: true, symbol: 'none', label: { show: true, position: 'insideEndTop', color: c.text2, fontSize: 10, formatter: 'goal' }, lineStyle: { color: c.text3, type: 'dashed', width: 1 }, data: [{ yAxis: model.goalValue }] } : undefined,
-      }),
+      variant === 'line'
+        ? lineSeries(c, tracker!.name, color, model.values, { smooth: false, showSymbol: model.values.length <= 31, areaStyle: { color, opacity: 0.12 }, markLine })
+        : barSeries(c, tracker!.name, color, model.values, { markLine }),
     ]
     if (model.avgLine) series.push(lineSeries(c, '7-day average', c.text2, model.avgLine))
     return {
@@ -366,12 +405,12 @@ export function TrendWidget({ ctx, actions, tracker, height = 220 }: W & { track
       yAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: `{value}${unitLabel}` }, max: tracker?.kind === 'scale' ? tracker.scaleMax ?? 5 : undefined }),
       series,
     }
-  }, [model, b, c, color, tracker])
+  }, [model, b, c, color, tracker, variant])
   return (
     <ChartCard
       title={tracker ? `${tracker.name} trend` : 'Trend'}
       subtitle={tracker ? `${model?.mode === 'days' ? 'Days done' : model?.mode === 'avg' ? 'Average' : 'Total'} per ${b.bucket}${model?.goalValue !== null && model?.goalValue !== undefined ? ' · dashed line = goal' : ''}` : 'Pick a tracker with the gear button'}
-      legend={model?.avgLine ? [{ label: tracker!.name, color }, { label: '7-day average', color: c.text2, kind: 'line' }] : undefined}
+      legend={model?.avgLine ? [{ label: tracker!.name, color, kind: variant === 'line' ? 'line' : 'square' }, { label: '7-day average', color: c.text2, kind: 'line' }] : undefined}
       table={model ? { columns: ['Period', 'Value'], rows: model.keys.map((k, i) => [periodTitle(k, b.bucket), fmt(model.values[i])]) } : undefined}
       actions={actions}
     >

@@ -1,23 +1,28 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-06 (3. mérföldkő után)
+Utolsó frissítés: 2026-12-10 (4. mérföldkő után)
 
 HOL TART
-- v1: az 1., 2. és 3. mérföldkő kész (alapok + rögzítés + grafikonok). Az app helyben fut, demó adatokkal kipróbálható.
+- v1: az 1–4. mérföldkő kész (alapok + rögzítés + grafikonok + Design Lab). Az app helyben fut, demó adatokkal kipróbálható.
 - Kész: Ma képernyő (csempék, széria, heti célgyűrűk, stopper, napi állapot-pöttyök, gyorsbevitel),
-  Records lap (maxok, PR-ok, trend), tracker- és területszerkesztő, megjelenés-beállítások (3 téma + kapcsolók),
+  Records lap (maxok, PR-ok, trend), tracker- és területszerkesztő,
   JSON export, telepíthető PWA build.
 - 3. mérföldkő (kész): Stats dashboard 10 féle testreszabható widgettel, tracker-részletoldal, Insights lap
   (alvásfázisok, alvásablak, RHR, HRV, lépés, „Habits and your sleep” korai nézet). Minden grafikonnak van táblázat-nézete.
   Validált színpaletta (színtévesztő-barát), a területszínek ehhez lettek igazítva (automatikus migrációval).
-- Még nincs: Drive-szinkron, valódi Google Health adat, Design labor változatok, összefüggés-labor.
-- Még nincs commitolva semmi (a felhasználó kérésére történik majd).
+- 4. mérföldkő (kész): Design Lab – 8 téma, „kövesse az eszközt” mód, kapcsolók, 4 Ma-elrendezés (tiles/list/rings/compact),
+  3 asztali navigáció, mentett változatok, lebegő A/B váltó, Stats widgetek húzással és grafikontípus-váltással.
+- Még nincs: Drive-szinkron, valódi Google Health adat, összefüggés-labor.
+- Git: helyi repó a projekt gyökerében (main), az 1–4. mérföldkő commitolva.
+  GitHub: https://github.com/lorant22/orbit-habit-tracker (publikus, remote: origin).
+  App címe a feltöltés után: https://lorant22.github.io/orbit-habit-tracker/
+  Commit-szerző: GitHub noreply cím (a személyes e-mail nem kerül a publikus előzményekbe).
 
 KÖVETKEZŐ LÉPÉSEK
-1. Felhasználó: GitHub repó létrehozása ("orbit"), és döntés: publikus (ingyenes GitHub Pages) vagy privát.
-2. 4. mérföldkő: Design labor (mentett változatok, A/B váltás, elrendezések, a dashboard-elrendezés mentése is).
-3. 5. mérföldkő: Apps Script backend + Google Sheet + szinkron.
-4. 6. mérföldkő: Google Health API (Fitbit Air), Google Cloud beállítási útmutatóval.
-5. 7. mérföldkő: összefüggés-labor (késleltetés, mintaszám), Shortcuts/NFC, élesítés.
+1. Első feltöltés (git push) – a felhasználó jóváhagyására vár. Utána: repó Settings → Pages → Source: GitHub Actions,
+   majd az app telepítése iPhone-ra (Safari → Megosztás → Főképernyőhöz adás) és Windowsra (Edge → Telepítés).
+2. 5. mérföldkő: Apps Script backend + Google Sheet + szinkron.
+3. 6. mérföldkő: Google Health API (Fitbit Air), Google Cloud beállítási útmutatóval.
+4. 7. mérföldkő: összefüggés-labor (késleltetés, mintaszám), Shortcuts/NFC, élesítés.
 
 ISMERT APRÓSÁGOK
 - npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).
