@@ -1,0 +1,143 @@
+import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { UI } from './components/Icon'
+import { Toasts } from './components/ui'
+import { mode, switchMode } from './lib/db'
+import { useRoute } from './lib/router'
+import { More } from './screens/More'
+import { Records } from './screens/Records'
+import { Today } from './screens/Today'
+
+// Chart screens pull in ECharts (~700 kB), so they load on first visit instead of with Today.
+const Stats = lazy(() => import('./screens/Stats').then((m) => ({ default: m.Stats })))
+const TrackerStats = lazy(() => import('./screens/TrackerStats').then((m) => ({ default: m.TrackerStats })))
+const Insights = lazy(() => import('./screens/Insights').then((m) => ({ default: m.Insights })))
+
+const NAV: { id: string; label: string; icon: ReactNode }[] = [
+  { id: 'today', label: 'Today', icon: <UI.House size={22} /> },
+  { id: 'records', label: 'Records', icon: <UI.Trophy size={22} /> },
+  { id: 'stats', label: 'Stats', icon: <UI.ChartColumn size={22} /> },
+  { id: 'insights', label: 'Insights', icon: <UI.Sparkles size={22} /> },
+  { id: 'more', label: 'More', icon: <UI.Settings size={22} /> },
+]
+
+export function App() {
+  if (!mode) return <Welcome />
+  return <Shell />
+}
+
+function Shell() {
+  const route = useRoute()
+  const [page, sub] = route
+  let content: ReactNode
+  switch (page) {
+    case 'records':
+      content = <Records />
+      break
+    case 'stats':
+      content = sub === 't' && route[2] ? <TrackerStats id={route[2]} /> : <Stats />
+      break
+    case 'insights':
+      content = <Insights />
+      break
+    case 'more':
+      content = <More sub={sub} />
+      break
+    default:
+      content = <Today />
+  }
+  const active = NAV.some((n) => n.id === page) ? page : 'today'
+
+  return (
+    <div className="app">
+      <nav className="sidebar" aria-label="Main">
+        <div className="brand">
+          <OrbitMark size={30} /> Orbit
+        </div>
+        {NAV.map((n) => (
+          <a key={n.id} className="side-link" href={`#/${n.id}`} aria-current={active === n.id ? 'page' : undefined} style={{ textDecoration: 'none' }}>
+            {n.icon}
+            {n.label}
+          </a>
+        ))}
+        <div className="side-foot">
+          {mode === 'demo' && (
+            <button className="mode-pill" onClick={() => switchMode('local')} title="Switch to your own data">
+              Demo data
+            </button>
+          )}
+        </div>
+      </nav>
+      <main className="main">
+        {mode === 'demo' && (
+          <div className="row mobile-only" style={{ justifyContent: 'flex-end', marginBottom: -6 }}>
+            <a className="mode-pill" href="#/more/data" style={{ textDecoration: 'none' }}>
+              Demo
+            </a>
+          </div>
+        )}
+        <Suspense fallback={<div className="empty">Loading…</div>}>{content}</Suspense>
+      </main>
+      <nav className="tabbar" aria-label="Main">
+        {NAV.map((n) => (
+          <a key={n.id} className="tab" href={`#/${n.id}`} aria-current={active === n.id ? 'page' : undefined} style={{ textDecoration: 'none' }}>
+            {n.icon}
+            {n.label}
+          </a>
+        ))}
+      </nav>
+      <Toasts />
+    </div>
+  )
+}
+
+export function OrbitMark({ size = 32 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <ellipse cx="32" cy="32" rx="25" ry="13" fill="none" stroke="var(--accent)" strokeWidth="3" transform="rotate(-18 32 32)" />
+      <circle cx="32" cy="32" r="8" fill="var(--text)" />
+      <circle cx="53" cy="22" r="5" fill="var(--c-amber)" />
+    </svg>
+  )
+}
+
+function Welcome() {
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="welcome">
+      <div className="welcome-inner">
+        <div className="orbit-logo">
+          <OrbitMark size={120} />
+        </div>
+        <h1>Orbit</h1>
+        <p className="muted" style={{ margin: 0, fontSize: 17 }}>
+          Habits, time, records and sleep in one orbit. Log in a tap, see what actually moves your health.
+        </p>
+        <button
+          className="card choice"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true)
+            switchMode('demo')
+          }}
+        >
+          <span className="big-ico" style={{ width: 46, height: 46, borderRadius: 14, display: 'grid', placeItems: 'center', background: 'color-mix(in srgb, var(--accent) 18%, transparent)', color: 'var(--accent)' }}>
+            <UI.Sparkles size={22} />
+          </span>
+          <span>
+            <div style={{ fontWeight: 700 }}>Explore with demo data</div>
+            <div className="faint" style={{ fontSize: 13 }}>6 months of generated history. Safe to play with.</div>
+          </span>
+        </button>
+        <button className="card choice" disabled={busy} onClick={() => switchMode('local')}>
+          <span className="big-ico" style={{ width: 46, height: 46, borderRadius: 14, display: 'grid', placeItems: 'center', background: 'color-mix(in srgb, var(--c-green) 18%, transparent)', color: 'var(--c-green)' }}>
+            <UI.Play size={22} />
+          </span>
+          <span>
+            <div style={{ fontWeight: 700 }}>Start with my own data</div>
+            <div className="faint" style={{ fontSize: 13 }}>A starter set of trackers you can edit. Drive sync comes later.</div>
+          </span>
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,115 @@
+// Core data model. Every synced record carries updatedAt (ms) + deleted flag (soft delete)
+// + dirty flag (1 = changed locally, not yet pushed to the Drive database).
+
+export type SyncFields = {
+  updatedAt: number
+  deleted: 0 | 1
+  dirty: 0 | 1
+}
+
+/**
+ * Named colour slots. Each theme defines the actual colour for every slot (a light-mode and a
+ * dark-mode step). The ORDER below is the validated categorical order (colour-blind safe for
+ * neighbours in stacked charts) – charts stack series in this order. 'slate' is the neutral "other".
+ */
+export type ColorName = 'blue' | 'coral' | 'teal' | 'amber' | 'pink' | 'green' | 'violet' | 'red' | 'slate'
+
+export const COLOR_NAMES: ColorName[] = ['blue', 'coral', 'teal', 'amber', 'pink', 'green', 'violet', 'red', 'slate']
+
+export function colorRank(c: ColorName | undefined): number {
+  const i = COLOR_NAMES.indexOf(c ?? 'slate')
+  return i < 0 ? COLOR_NAMES.length : i
+}
+
+export interface Area extends SyncFields {
+  id: string
+  name: string
+  color: ColorName
+  icon: string
+  order: number
+}
+
+/**
+ * check    – done / not done
+ * duration – minutes (has a live timer)
+ * count    – amount, summed per day (reps, pages, drinks…)
+ * scale    – 1..N rating (mood, energy…), one value per day
+ * metric   – a "current state" measurement (max pull-ups, 5 km time, weight). Lives on the Records tab.
+ */
+export type TrackerKind = 'check' | 'duration' | 'count' | 'scale' | 'metric'
+
+export interface Goal {
+  per: 'day' | 'week' | 'month'
+  /** days = number of days the habit is done; total = summed amount (minutes / count) */
+  measure: 'days' | 'total'
+  target: number
+}
+
+export interface Tracker extends SyncFields {
+  id: string
+  name: string
+  areaId: string
+  kind: TrackerKind
+  icon: string
+  /** overrides the area colour */
+  color?: ColorName
+  unit?: string
+  /** extra words the quick-log bar understands ("pullups", "pu") */
+  aliases?: string[]
+  /** quick-add buttons (minutes for duration, amount for count) */
+  quick?: number[]
+  goal?: Goal
+  /** bad habits: doing them breaks the streak, not doing them builds it */
+  polarity: 'good' | 'bad'
+  scaleMax?: number
+  /** metric only */
+  better?: 'higher' | 'lower' | 'none'
+  /** metric only: how to show the value. 'seconds' → m:ss */
+  format?: 'number' | 'seconds'
+  /** check-in trackers are shown as the compact rating strip on Today */
+  checkin?: boolean
+  showOnToday: boolean
+  archived: boolean
+  order: number
+  createdAt: number
+}
+
+export interface Entry extends SyncFields {
+  id: string
+  trackerId: string
+  /** logical day (YYYY-MM-DD), respects the "day starts at" setting */
+  date: string
+  /** check: 1, duration: minutes, count: amount, scale: rating, metric: measured value */
+  value: number
+  /** timed sessions: epoch ms. start without end = timer still running */
+  start?: number
+  end?: number
+  note?: string
+  source: 'app' | 'timer' | 'quick' | 'shortcut' | 'import' | 'demo'
+  createdAt: number
+}
+
+/** One row per wake-up date. Filled from the Google Health API (or demo data). */
+export interface HealthDay extends SyncFields {
+  date: string
+  sleepMin?: number
+  deepMin?: number
+  remMin?: number
+  lightMin?: number
+  awakeMin?: number
+  /** epoch ms */
+  sleepStart?: number
+  sleepEnd?: number
+  efficiency?: number
+  restingHr?: number
+  hrv?: number
+  steps?: number
+  spo2?: number
+  weightKg?: number
+  source: 'google-health' | 'apple-health' | 'manual' | 'demo'
+}
+
+export interface KV {
+  key: string
+  value: unknown
+}

@@ -1,0 +1,183 @@
+import { addDays, diffDays, periodEnd, periodStart, rangeDays, toISO, weekStart } from './dates'
+import type { Entry, Tracker } from './types'
+
+export type DayMap = Map<string, number>
+
+export function isRunning(e: Entry) {
+  return e.start !== undefined && e.end === undefined
+}
+
+/** Aggregate a tracker's entries into one value per day. */
+export function aggregate(t: Tracker, entries: Entry[]): DayMap {
+  const m: DayMap = new Map()
+  const sorted = [...entries].sort((a, b) => a.createdAt - b.createdAt)
+  for (const e of sorted) {
+    if (e.deleted || e.trackerId !== t.id || isRunning(e)) continue
+    const prev = m.get(e.date)
+    switch (t.kind) {
+      case 'check':
+        m.set(e.date, 1)
+        break
+      case 'scale':
+        m.set(e.date, e.value) // latest rating wins
+        break
+      case 'metric':
+        if (prev === undefined) m.set(e.date, e.value)
+        else if (t.better === 'lower') m.set(e.date, Math.min(prev, e.value))
+        else if (t.better === 'higher') m.set(e.date, Math.max(prev, e.value))
+        else m.set(e.date, e.value)
+        break
+      default:
+        m.set(e.date, (prev ?? 0) + e.value)
+    }
+  }
+  return m
+}
+
+export function isDone(v: number | undefined) {
+  return v !== undefined && v > 0
+}
+
+/** Done for this tracker: a daily total goal (8 glasses) must be reached, otherwise any value counts. */
+export function isDoneFor(t: Tracker, v: number | undefined) {
+  if (t.goal && t.goal.per === 'day' && t.goal.measure === 'total') return v !== undefined && v >= t.goal.target
+  return isDone(v)
+}
+
+export interface Streak {
+  count: number
+  unit: 'day' | 'week'
+  /** false if the streak would break today without action */
+  safe: boolean
+}
+
+/** Current streak. Weekly goals → streak of weeks; bad habits → days avoided. */
+export function streak(t: Tracker, days: DayMap, today: string): Streak {
+  if (t.polarity === 'bad') {
+    const startDate = toISO(new Date(t.createdAt))
+    let count = 0
+    let d = today
+    while (d >= startDate && !isDone(days.get(d))) {
+      count++
+      d = addDays(d, -1)
+      if (count > 3650) break
+    }
+    return { count, unit: 'day', safe: true }
+  }
+
+  if (t.goal && t.goal.per === 'week') {
+    const g = t.goal
+    const weekValue = (ws: string) =>
+      rangeDays(ws, addDays(ws, 6)).reduce(
+        (acc, d) => acc + (g.measure === 'days' ? (isDone(days.get(d)) ? 1 : 0) : days.get(d) ?? 0),
+        0,
+      )
+    let ws = weekStart(today)
+    let count = 0
+    const thisWeekMet = weekValue(ws) >= g.target
+    if (thisWeekMet) count++
+    ws = addDays(ws, -7)
+    while (weekValue(ws) >= g.target) {
+      count++
+      ws = addDays(ws, -7)
+      if (count > 520) break
+    }
+    return { count, unit: 'week', safe: thisWeekMet }
+  }
+
+  let d = today
+  let count = 0
+  const todayDone = isDoneFor(t, days.get(today))
+  if (!todayDone) d = addDays(today, -1)
+  while (isDoneFor(t, days.get(d))) {
+    count++
+    d = addDays(d, -1)
+    if (count > 3650) break
+  }
+  return { count, unit: 'day', safe: todayDone }
+}
+
+export interface GoalProgress {
+  value: number
+  target: number
+  pct: number
+  per: 'day' | 'week' | 'month'
+  measure: 'days' | 'total'
+}
+
+export function goalProgress(t: Tracker, days: DayMap, date: string): GoalProgress | null {
+  if (!t.goal) return null
+  const { per, measure, target } = t.goal
+  const from = periodStart(date, per)
+  const to = periodEnd(date, per)
+  let value = 0
+  for (const d of rangeDays(from, to)) {
+    const v = days.get(d)
+    if (measure === 'days') value += isDone(v) ? 1 : 0
+    else value += v ?? 0
+  }
+  return { value, target, per, measure, pct: target > 0 ? Math.min(1, value / target) : 0 }
+}
+
+export interface MetricPoint {
+  date: string
+  value: number
+}
+
+export interface MetricStats {
+  latest?: MetricPoint
+  best?: MetricPoint
+  first?: MetricPoint
+  history: MetricPoint[]
+  /** successive personal records (each one beat the previous best) */
+  prs: MetricPoint[]
+  /** latest minus the value ~30 days earlier (or the first value) */
+  delta30?: number
+  /** true if the latest measurement is the all-time best */
+  latestIsPR: boolean
+}
+
+export function metricStats(t: Tracker, entries: Entry[]): MetricStats {
+  const days = aggregate(t, entries)
+  const history = [...days.entries()].map(([date, value]) => ({ date, value })).sort((a, b) => (a.date < b.date ? -1 : 1))
+  const better = t.better ?? 'none'
+  const beats = (a: number, b: number) => (better === 'lower' ? a < b : a > b)
+  const prs: MetricPoint[] = []
+  if (better !== 'none') {
+    for (const p of history) if (!prs.length || beats(p.value, prs[prs.length - 1].value)) prs.push(p)
+  }
+  const latest = history[history.length - 1]
+  const best = prs[prs.length - 1]
+  let delta30: number | undefined
+  if (latest) {
+    const cutoff = addDays(latest.date, -30)
+    const past = [...history].reverse().find((p) => p.date <= cutoff) ?? history[0]
+    if (past && past !== latest) delta30 = latest.value - past.value
+  }
+  return {
+    latest,
+    best,
+    first: history[0],
+    history,
+    prs,
+    delta30,
+    latestIsPR: !!latest && !!best && latest.date === best.date,
+  }
+}
+
+/** Minutes per area for one day (duration trackers only). */
+export function minutesByArea(trackers: Tracker[], entries: Entry[], date: string) {
+  const byTracker = new Map(trackers.map((t) => [t.id, t]))
+  const out = new Map<string, number>()
+  for (const e of entries) {
+    if (e.deleted || e.date !== date || isRunning(e)) continue
+    const t = byTracker.get(e.trackerId)
+    if (!t || t.kind !== 'duration') continue
+    out.set(t.areaId, (out.get(t.areaId) ?? 0) + e.value)
+  }
+  return out
+}
+
+export function daysSince(date: string, today: string) {
+  return diffDays(today, date)
+}

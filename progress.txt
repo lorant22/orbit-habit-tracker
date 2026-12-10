@@ -1,0 +1,31 @@
+ORBIT – projekt állapota
+Utolsó frissítés: 2026-12-06 (3. mérföldkő után)
+
+HOL TART
+- v1: az 1., 2. és 3. mérföldkő kész (alapok + rögzítés + grafikonok). Az app helyben fut, demó adatokkal kipróbálható.
+- Kész: Ma képernyő (csempék, széria, heti célgyűrűk, stopper, napi állapot-pöttyök, gyorsbevitel),
+  Records lap (maxok, PR-ok, trend), tracker- és területszerkesztő, megjelenés-beállítások (3 téma + kapcsolók),
+  JSON export, telepíthető PWA build.
+- 3. mérföldkő (kész): Stats dashboard 10 féle testreszabható widgettel, tracker-részletoldal, Insights lap
+  (alvásfázisok, alvásablak, RHR, HRV, lépés, „Habits and your sleep” korai nézet). Minden grafikonnak van táblázat-nézete.
+  Validált színpaletta (színtévesztő-barát), a területszínek ehhez lettek igazítva (automatikus migrációval).
+- Még nincs: Drive-szinkron, valódi Google Health adat, Design labor változatok, összefüggés-labor.
+- Még nincs commitolva semmi (a felhasználó kérésére történik majd).
+
+KÖVETKEZŐ LÉPÉSEK
+1. Felhasználó: GitHub repó létrehozása ("orbit"), és döntés: publikus (ingyenes GitHub Pages) vagy privát.
+2. 4. mérföldkő: Design labor (mentett változatok, A/B váltás, elrendezések, a dashboard-elrendezés mentése is).
+3. 5. mérföldkő: Apps Script backend + Google Sheet + szinkron.
+4. 6. mérföldkő: Google Health API (Fitbit Air), Google Cloud beállítási útmutatóval.
+5. 7. mérföldkő: összefüggés-labor (késleltetés, mintaszám), Shortcuts/NFC, élesítés.
+
+ISMERT APRÓSÁGOK
+- npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).
+
+FONTOS FÁJLOK
+- v1/README.md – részletes leírás, döntések, paraméterek
+- v1/app/src/lib/ – adatmodell és logika (a mag)
+- .github/workflows/deploy.yml – automatikus kirakás GitHub Pages-re
+
+FUTTATÁS
+  cd v1/app ; npm install ; npm run dev   → http://localhost:5173

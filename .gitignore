@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+Thumbs.db
+.vite/
+# never commit secrets or personal exports
+*.env
+.env*
+orbit-export-*.json
+.clasprc.json
+*.tsbuildinfo

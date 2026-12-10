@@ -1,0 +1,30 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { registerSW } from 'virtual:pwa-register'
+import { App } from './App'
+import { db, mode } from './lib/db'
+import { generateDemo } from './lib/demo'
+import { runMigrations } from './lib/migrations'
+import { starterData } from './lib/seed'
+import { applyTheme } from './lib/theme'
+import './styles.css'
+
+applyTheme()
+registerSW({ immediate: true })
+
+async function boot() {
+  if (mode === 'demo' && (await db.trackers.count()) === 0) await generateDemo()
+  if ((mode === 'local' || mode === 'drive') && (await db.trackers.count()) === 0) {
+    const { areas, trackers } = starterData()
+    await db.areas.bulkPut(areas)
+    await db.trackers.bulkPut(trackers)
+  }
+  await runMigrations()
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+
+boot()
