@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useSyncExternalStore } from 'react'
 import { dashboard, type Widget } from './dashboard'
-import { getKV, setKV } from './db'
+import { db, stamp } from './db'
 import { uid } from './ids'
 import {
   DEFAULT_THEME, getTheme, PRESETS, replaceTheme,
@@ -9,8 +9,9 @@ import {
 } from './theme'
 
 // Design variants: named snapshots of the whole look (theme + knobs + layouts + Stats widgets).
-// They live in the database (kv 'design.variants'), so the Drive sync in milestone 5 carries them to every
-// device. Which variant is active stays per device (localStorage 'orbit.theme'), so each device can differ.
+// Each variant is one record in the synced `settings` table, so the Drive sync carries them to every
+// device and edits on two devices never clobber each other. Which variant is active stays per device
+// (localStorage 'orbit.theme'), so each device can look different.
 
 export interface DesignVariant {
   id: string
@@ -21,37 +22,46 @@ export interface DesignVariant {
   updatedAt: number
 }
 
-const VKEY = 'design.variants'
-
-export function useVariants(): DesignVariant[] | undefined {
-  return useLiveQuery(() => getKV<DesignVariant[]>(VKEY, []), [])
+async function all(): Promise<DesignVariant[]> {
+  const rows = await db.settings.where('type').equals('variant').toArray()
+  return rows
+    .filter((r) => !r.deleted)
+    .map((r) => r.value as DesignVariant)
+    .sort((a, b) => a.createdAt - b.createdAt)
 }
 
-async function all() {
-  return getKV<DesignVariant[]>(VKEY, [])
+export function useVariants(): DesignVariant[] | undefined {
+  return useLiveQuery(all, [])
+}
+
+async function put(v: DesignVariant, deleted: 0 | 1 = 0) {
+  await db.settings.put(stamp({ id: v.id, type: 'variant' as const, value: v, deleted }))
 }
 
 export async function saveVariant(name: string): Promise<DesignVariant> {
   const now = Date.now()
   const v: DesignVariant = { id: uid('v'), name, theme: { ...getTheme() }, dashboard: dashboard.get(), createdAt: now, updatedAt: now }
-  await setKV(VKEY, [...(await all()), v])
+  await put(v)
   return v
+}
+
+async function patch(id: string, change: Partial<DesignVariant>) {
+  const v = (await all()).find((x) => x.id === id)
+  if (v) await put({ ...v, ...change, updatedAt: Date.now() })
 }
 
 /** Overwrite a variant with what is on screen now. */
 export async function updateVariant(id: string) {
-  await setKV(
-    VKEY,
-    (await all()).map((v) => (v.id === id ? { ...v, theme: { ...getTheme() }, dashboard: dashboard.get(), updatedAt: Date.now() } : v)),
-  )
+  await patch(id, { theme: { ...getTheme() }, dashboard: dashboard.get() })
 }
 
 export async function renameVariant(id: string, name: string) {
-  await setKV(VKEY, (await all()).map((v) => (v.id === id ? { ...v, name, updatedAt: Date.now() } : v)))
+  await patch(id, { name })
 }
 
 export async function deleteVariant(id: string) {
-  await setKV(VKEY, (await all()).filter((v) => v.id !== id))
+  const v = (await all()).find((x) => x.id === id)
+  if (v) await put(v, 1)
   if (ab.a === id || ab.b === id) stopCompare()
 }
 

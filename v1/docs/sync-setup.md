@@ -1,0 +1,117 @@
+# Drive-szinkron beállítása (5. mérföldkő)
+
+Az Orbit adatai egy **„Orbit DB” nevű Google Sheetbe** kerülnek a Drive-od `Orbit` mappájában. A kapcsolatot egy kis
+**Apps Script** tartja a saját Google-fiókodban, az app ennek küld és ettől kap adatot. Egyszer kell beállítani,
+utána minden eszközt egy kóddal lehet csatlakoztatni.
+
+## Hogyan működik
+
+- Az app továbbra is **helyben** dolgozik, net nélkül is. Minden változás megjelölve vár, amíg sikerül feltölteni.
+- **Mikor szinkronizál:** az app megnyitásakor, amikor visszaváltasz rá, 4 másodperccel minden módosítás után,
+  és nyitott appnál 5 percenként. Kézzel is indítható (More → Data and sync → Sync now).
+- **Ütközés:** rekordonként a később módosított változat nyer. A törlés is szinkronizálódik.
+- **Első csatlakozás:** a készülék adatai összeolvadnak a Drive-adatbázissal, egyik oldalon sem törlődik semmi.
+- **A Sheet szerkezete:** minden lapon olvasható oszlopok vannak, ezekben szűrhetsz és kimutatást készíthetsz.
+  A sorok végén öt gépi oszlop áll (id, updatedAt, deleted, rev, data). **Szerkeszteni az appban kell:**
+  ha a Sheetben írsz át valamit, azt a következő szinkron felülírja. Saját oszlopot csak a gépi oszlopoktól jobbra
+  vagy külön lapon vegyél fel.
+- **Biztonsági mentés:** vasárnaponként hajnali 3-kor JSON-mentés készül az `Orbit/Backups` mappába (az utolsó 8 marad).
+  Ezen felül ott van a Sheet saját verzióelőzménye is (Fájl → Verzióelőzmények).
+- **Biztonság:**
+  - A script csak a saját maga által létrehozott fájlokat látja; a Drive többi részét, a Gmailt és a többi
+    szolgáltatást nem.
+  - Minden kérésnél egy titkos kulcsot ellenőriz. A kulcs csak a Script Properties tárban és a készülékeiden van,
+    a GitHub-repóban nincs.
+  - Lecserélni a `rotateKey()` futtatásával lehet; utána minden eszközt újra kell csatlakoztatni.
+  - Részletek és a te teendőid: [security.md](security.md).
+
+## 1. Telepítés clasp-pal (ajánlott)
+
+A `v1/backend` mappában, PowerShellben:
+
+1. Kapcsold be az Apps Script API-t: <https://script.google.com/home/usersettings> → **Google Apps Script API: On**.
+2. Jelentkezz be egyszer:
+   ```powershell
+   npm --prefix v1/backend install
+   npm --prefix v1/backend run login
+   ```
+   Megnyílik a böngésző, ott jelentkezz be a Google-fiókoddal, és engedélyezd. A belépés egy tokent ment a
+   `%USERPROFILE%\.clasprc.json` fájlba. Ezt ne oszd meg; kijelentkezés: `npx clasp logout`.
+3. A projekt létrehozása, feltöltése és közzététele (ezt Claude futtatja):
+   ```powershell
+   cd v1/backend
+   npx clasp create-script --type standalone --title "Orbit backend" --rootDir src
+   npx clasp push --force
+   npx clasp create-deployment --description "Orbit backend v1"
+   ```
+   A `create-deployment` kiírja a deployment azonosítóját. A web app címe:
+   `https://script.google.com/macros/s/<deploymentId>/exec`.
+   A `.clasp.json` (script-azonosító) helyi fájl, nem kerül a repóba.
+
+## 1b. Telepítés kézzel (ha nincs clasp)
+
+1. <https://script.google.com> → **New project**, a neve legyen „Orbit backend”.
+2. Project Settings → pipáld be a **Show "appsscript.json" manifest file in editor** opciót. Másold be a
+   `v1/backend/src/appsscript.json` tartalmát.
+3. Hozd létre a `Tables`, `Store`, `Main` és `Setup` fájlokat, és másold beléjük a `src/*.js` fájlok tartalmát.
+4. **Deploy → New deployment** → típus: **Web app**, *Execute as:* **Me**, *Who has access:* **Anyone** → Deploy.
+   Másold ki a web app címét (a vége `/exec`).
+
+## 2. Első futtatás: `setup()`
+
+1. Nyisd meg a projektet: `npx clasp open-script` (vagy a script.google.com-on).
+2. A felső függvényválasztóban válaszd ki a **setup** függvényt, majd **Run**.
+3. A Google engedélyt kér. Mivel ez a saját, nem ellenőrzött scripted, figyelmeztetést mutat:
+   **Advanced → Go to Orbit backend (unsafe) → Allow**. **Pontosan két dolgot kérhet:**
+   - *See, edit, create and delete only the specific Google Drive files you use with this app*: csak az
+     Orbit saját fájljai;
+   - *Allow this application to run when you are not present*: a heti mentés időzítője.
+
+   Ha ennél többet kér (például „all your spreadsheets”, Gmail), ne engedélyezd.
+4. Az **Execution log** kiírja az adatbázis linkjét és a **kulcsot**. A kulcsot a `showKey()` bármikor újra kiírja.
+
+## 3. Eszközök csatlakoztatása
+
+- **Első eszköz (laptop):**
+  1. Orbit → More → Data and sync.
+  2. Add meg a **Web app URL**-t és a **Key**-t, majd **Connect this device**.
+- **További eszközök (például iPhone):**
+  1. Az első eszközön: **Copy connection code**.
+  2. Juttasd át a másik eszközre privát úton, legjobb a jelszókezelőn keresztül.
+     Utána a csevegőből vagy jegyzetből töröld.
+  3. Másold be a másik eszközön a **Connection code** mezőbe.
+  - iPhone-on a **telepített Orbit appban** csináld (főképernyő-ikon), ne a böngészőben, mert a kettőnek külön tárhelye van.
+- A kód az Orbit-adataidhoz ad hozzáférést (a Google-fiókodhoz nem), ezért csak magadnak add át.
+  Olyan kódot, amely nem Google Apps Script címre mutat, az app elutasít.
+
+## Frissítés (amikor a háttérkód változik)
+
+```powershell
+cd v1/backend
+npx clasp push --force
+npx clasp update-deployment <deploymentId> --description "Orbit backend vX"
+```
+
+A cím ugyanaz marad. Új jogosultság esetén (például a 6. mérföldkő egészség-API-ja) a `setup()` újbóli
+futtatásával kell engedélyezni.
+
+## Fejlesztés és tesztek (helyben, Google nélkül)
+
+- `npm --prefix v1/backend test`: a valódi Apps Script-kód fut a Sheets és Drive API szimulált változatán (23 teszt,
+  köztük a biztonságiak is).
+- `npm --prefix v1/backend run dev`: helyi háttérszerver a `http://127.0.0.1:8787` címen, kulcs: `orbit-local-dev-key`.
+  A fejlesztői app (`npm run dev`) ehhez csatlakoztatható. Két eszközt úgy szimulálhatsz, hogy az appot a
+  `http://localhost:5173` és a `http://127.0.0.1:5173` címen is megnyitod: a két cím külön böngészőtárhelyet kap.
+  Az adatok a szerver leállításával elvesznek. A `GET /__dump` az összes lap tartalmát mutatja.
+
+## Hibaelhárítás
+
+| Üzenet az appban | Ok és teendő |
+|------------------|--------------|
+| *Could not reach the backend* | Rossz URL, vagy a deployment nem „Anyone” hozzáférésű. Az URL vége `/exec` legyen (nem `/dev`). |
+| *The backend rejected the key* | Elírt vagy lecserélt kulcs. Futtasd a `showKey()`-t, és csatlakozz újra. |
+| *setup() has not been run yet* | Futtasd a `setup`-ot az Apps Script szerkesztőben (2. lépés). |
+| *Offline · N waiting* | Nincs net. A változások megmaradnak, és visszatéréskor feltöltődnek. |
+| *busy* | Egy másik eszköz épp szinkronizál; az app 15 másodperc múlva újrapróbálja. |
+| *Backend error: server-error* | Belső hiba a scriptben. A részletek az Apps Script szerkesztő **Executions** nézetében vannak. |
+| *This is not an Orbit backend address* | A cím nem `https://script.google.com/macros/s/…/exec` alakú. Az app másfelé nem küld adatot. |

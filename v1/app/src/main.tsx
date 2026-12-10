@@ -6,6 +6,7 @@ import { db, mode } from './lib/db'
 import { generateDemo } from './lib/demo'
 import { runMigrations } from './lib/migrations'
 import { starterData } from './lib/seed'
+import { startSync } from './lib/sync'
 import { applyTheme } from './lib/theme'
 import './styles.css'
 
@@ -13,6 +14,11 @@ applyTheme()
 registerSW({ immediate: true })
 
 async function boot() {
+  // never run inside someone else's frame (clickjacking); GitHub Pages cannot send frame-ancestors
+  if (import.meta.env.PROD && window.top !== window.self) {
+    document.body.textContent = 'Orbit cannot be opened inside another page.'
+    return
+  }
   if (mode === 'demo' && (await db.trackers.count()) === 0) await generateDemo()
   if ((mode === 'local' || mode === 'drive') && (await db.trackers.count()) === 0) {
     const { areas, trackers } = starterData()
@@ -25,6 +31,7 @@ async function boot() {
       <App />
     </StrictMode>,
   )
+  startSync()
 }
 
 boot()

@@ -4,7 +4,7 @@ import {
   areaMinutes, bucketKeys, bucketLabel, bucketValues, consistency, dailyValues, hourWeekdayMatrix, longestStreak, rolling,
   totalMinutesByArea, WEEKDAYS, weekdayAverages, type Bounds, type Bucket,
 } from '../lib/analytics'
-import { barSeries, categoryAxis, grid, lineSeries, mix, seqRamp, stackedBars, tooltip, ttRow, valueAxis, type Chrome, type Option } from '../lib/charts'
+import { barSeries, categoryAxis, esc, grid, lineSeries, mix, seqRamp, stackedBars, tooltip, ttRow, valueAxis, type Chrome, type Option } from '../lib/charts'
 import { fmtMinutes, fmtNumber, fmtValue } from '../lib/format'
 import { go } from '../lib/router'
 import { metricStats, streak, type DayMap } from '../lib/stats'
@@ -331,7 +331,7 @@ export function CalendarWidget({ ctx, actions, tracker }: W & { tracker: Tracker
     return {
       tooltip: tooltip(c, {
         trigger: 'item',
-        formatter: (p: { value: [string, number] }) => `<b>${weekdayName(p.value[0], true)} ${prettyDate(p.value[0])}</b><br/>${binary ? (tracker.polarity === 'bad' ? 'Happened' : 'Done') : fmtValue(tracker, p.value[1])}`,
+        formatter: (p: { value: [string, number] }) => `<b>${weekdayName(p.value[0], true)} ${prettyDate(p.value[0])}</b><br/>${binary ? (tracker.polarity === 'bad' ? 'Happened' : 'Done') : esc(fmtValue(tracker, p.value[1]))}`,
       }),
       visualMap: { show: false, min: 0, max, inRange: { color: binary ? [color, color] : seqRamp(color, c).slice(1) } },
       calendar: {
@@ -501,7 +501,7 @@ export function WeekdayWidget({ ctx, actions, tracker }: W & { tracker?: Tracker
   const option = useMemo<Option>(
     () => ({
       grid: grid(),
-      tooltip: tooltip(c, { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.grid } }, formatter: (ps: { dataIndex: number }[]) => `<b>${WEEKDAYS[ps[0].dataIndex]}</b><br/>${fmt(values[ps[0].dataIndex])} on average` }),
+      tooltip: tooltip(c, { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.grid } }, formatter: (ps: { dataIndex: number }[]) => `<b>${WEEKDAYS[ps[0].dataIndex]}</b><br/>${esc(fmt(values[ps[0].dataIndex]))} on average` }),
       xAxis: categoryAxis(c, WEEKDAYS),
       yAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: `{value}${suffix}` }, max: kind === 'check' ? 100 : kind === 'scale' ? tracker?.scaleMax ?? 5 : undefined }),
       series: [barSeries(c, 'Average', color, values.map(toAxis))],

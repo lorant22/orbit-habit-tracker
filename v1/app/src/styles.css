@@ -625,3 +625,26 @@ html[data-today='rings'] .lab-preview .tiles { grid-template-columns: repeat(aut
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ---------------------------------------------------------------- Drive sync (milestone 5) */
+.sync-badge {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-2);
+  text-decoration: none; padding: 4px 10px; border-radius: 99px; background: color-mix(in srgb, var(--text) 6%, transparent);
+  white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.sync-badge:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.sync-badge.pending, .sync-badge.offline { color: var(--c-amber); }
+.sync-badge.error { color: var(--bad); }
+.side-foot .sync-badge { align-self: flex-start; }
+html[data-nav='rail'] .side-foot .sync-badge { align-self: center; }
+html[data-nav='rail'] .side-foot .sync-badge span { display: none; }
+.mobile-sync { position: absolute; top: calc(env(safe-area-inset-top) + 10px); right: 14px; z-index: 5; }
+.mobile-sync .sync-badge { padding: 5px 8px; background: color-mix(in srgb, var(--surface) 80%, transparent); }
+.main { position: relative; }
+.sync-status { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.sync-status > svg { flex: none; margin-top: 2px; }
+.sync-status.error { color: var(--bad); }
+.sync-status.error .faint, .sync-status.offline .faint { color: var(--text-2); }
+.sync-sub { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sync-error { color: var(--bad); font-size: 13px; margin: 4px 0 10px; }
+.badge.sync-on { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }

@@ -1,0 +1,16 @@
+{
+  "name": "orbit-backend",
+  "private": true,
+  "type": "module",
+  "description": "Orbit Apps Script backend (Google Sheet database + sync). Sources in src/, pushed with clasp.",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "dev": "node tools/dev-server.mjs",
+    "login": "clasp login",
+    "push": "clasp push --force",
+    "deployments": "clasp list-deployments"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1"
+  }
+}

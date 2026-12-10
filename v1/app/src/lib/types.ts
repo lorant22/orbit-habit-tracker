@@ -109,7 +109,15 @@ export interface HealthDay extends SyncFields {
   source: 'google-health' | 'apple-health' | 'manual' | 'demo'
 }
 
+/** Device-local key/value store (never synced). */
 export interface KV {
   key: string
+  value: unknown
+}
+
+/** Synced settings, one record per item (e.g. one saved design variant). */
+export interface Setting extends SyncFields {
+  id: string
+  type: 'variant'
   value: unknown
 }

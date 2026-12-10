@@ -9,6 +9,7 @@ import { generateDemo } from '../lib/demo'
 import { fmtMinutes } from '../lib/format'
 import { useAreas, useTrackers } from '../lib/hooks'
 import { DesignLab } from './DesignLab'
+import { SyncPanel } from './SyncPanel'
 import { colorOf } from '../lib/theme'
 import { toast } from '../lib/toast'
 import { COLOR_NAMES, type Area, type Tracker } from '../lib/types'
@@ -28,9 +29,9 @@ export function More({ sub }: { sub?: string }) {
       <div className="card list">
         <MenuLink href="trackers" icon="target" title="Trackers and areas" sub="Add, edit, reorder, archive" />
         <MenuLink href="design" icon="palette" title="Design Lab" sub="Themes, layouts, saved variants, A/B compare" />
-        <MenuLink href="data" icon="droplet" title="Data and sync" sub={mode === 'demo' ? 'Demo mode · switch to your own data' : 'Local data · Google Drive sync in milestone 5'} />
+        <MenuLink href="data" icon="droplet" title="Data and sync" sub={mode === 'demo' ? 'Demo mode · switch to your own data' : mode === 'drive' ? 'Synced with your Google Drive · backup' : 'Local data · connect Google Drive sync'} />
       </div>
-      <p className="faint" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 24 }}>Orbit v1 · milestones 1–4</p>
+      <p className="faint" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 24 }}>Orbit v1 · milestones 1–5</p>
     </div>
   )
 }
@@ -234,6 +235,7 @@ function DataPage() {
       trackers: await db.trackers.toArray(),
       entries: await db.entries.toArray(),
       health: await db.health.toArray(),
+      settings: await db.settings.toArray(),
     }
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' })
     const a = document.createElement('a')
@@ -251,10 +253,14 @@ function DataPage() {
             <div>
               <div style={{ fontWeight: 650 }}>Current mode</div>
               <div className="faint" style={{ fontSize: 13 }}>
-                {mode === 'demo' ? 'Demo: generated sample data in a separate database.' : 'Your own data, stored on this device.'}
+                {mode === 'demo'
+                  ? 'Demo: generated sample data in a separate database.'
+                  : mode === 'drive'
+                    ? 'Your own data, on this device and in your Drive database.'
+                    : 'Your own data, stored only on this device.'}
               </div>
             </div>
-            <span className={`mode-pill ${mode === 'demo' ? '' : 'local'}`}>{mode === 'demo' ? 'Demo' : 'Local'}</span>
+            <span className={`mode-pill ${mode === 'demo' ? '' : 'local'}`}>{mode === 'demo' ? 'Demo' : mode === 'drive' ? 'Drive' : 'Local'}</span>
           </div>
           <div className="row wrap">
             {mode === 'demo' ? (
@@ -278,13 +284,7 @@ function DataPage() {
             )}
           </div>
         </section>
-        <section className="card">
-          <div style={{ fontWeight: 650, marginBottom: 4 }}>Google Drive sync</div>
-          <p className="faint" style={{ fontSize: 13, marginTop: 0 }}>
-            Coming in milestone 5: a small Apps Script in your Google account keeps everything in a Google Sheet in your Drive. Data you log locally now will be uploaded then.
-          </p>
-          <span className="badge">Not connected</span>
-        </section>
+        <SyncPanel />
         <section className="card">
           <div style={{ fontWeight: 650, marginBottom: 8 }}>Backup</div>
           <button className="btn" onClick={exportJson}>

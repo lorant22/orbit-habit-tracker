@@ -11,7 +11,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 2 | Rögzítés: Ma képernyő, stopper, gyorsbevitel, napi állapot, **Rekordok lap**, tracker-szerkesztő | ✅ kész |
 | 3 | Grafikonok: **Stats** dashboard (testreszabható widgetek), tracker-részletoldal, **Insights** (alvás, egészség) | ✅ kész |
 | 4 | **Design Lab**: 8 téma, elrendezések, mentett változatok, A/B váltó, húzható Stats widgetek | ✅ kész |
-| 5 | Apps Script backend + Google Sheet adatbázis a Drive-on + szinkron | ⏳ következik |
+| 5 | **Drive-szinkron**: Apps Script háttér + „Orbit DB” Google Sheet + szinkronmotor | 🔧 kód kész és helyben tesztelve, telepítés a Google-fiókba folyamatban |
 | 6 | Google Health API (Fitbit Air) integráció | ⏳ |
 | 7 | Összefüggés-labor, Shortcuts/NFC receptek, élesítés | ⏳ |
 
@@ -33,12 +33,15 @@ npm run dev
 
 | Útvonal | Mi ez | Törölhető? |
 |---------|-------|------------|
-| `app/src/lib/` | Adatmodell, adatbázis, statisztika, elemzések (`analytics.ts`), grafikon-alapok (`charts.ts`), dashboard-elrendezés, gyorsbevitel-értelmező, témamotor (`theme.ts`), design-változatok és A/B (`design.ts`) | **nem**, ez a mag |
+| `app/src/lib/` | Adatmodell, adatbázis, statisztika, elemzések (`analytics.ts`), grafikon-alapok (`charts.ts`), dashboard-elrendezés, gyorsbevitel-értelmező, témamotor (`theme.ts`), design-változatok és A/B (`design.ts`), Drive-szinkron (`sync.ts`) | **nem**, ez a mag |
 | `app/src/components/`, `app/src/screens/` | Felület (grafikon-widgetek: `components/widgets.tsx`, `components/Chart.tsx`) | nem |
 | `app/public/` | App ikonok (a `scripts/make_icons.py` generálja) | újragenerálható |
 | `app/dist/`, `app/node_modules/` | Generált | igen |
-| `backend/` | Apps Script (5. mérföldkő, még üres) | – |
-| `docs/` | Telepítési útmutatók (5–7. mérföldkő, még üres) | – |
+| `backend/src/` | Apps Script háttér (Sheet-adatbázis, szinkron, mentés); clasp ezt tölti fel | **nem** |
+| `backend/test/`, `backend/tools/` | Tesztek és helyi háttérszerver szimulált Google-szolgáltatásokkal | nem (fejlesztéshez kell) |
+| `backend/node_modules/` | clasp és függőségei (generált) | igen |
+| `docs/sync-setup.md` | Drive-szinkron beállítása (az appból is erre mutat a „setup guide” link) | **nem** |
+| `docs/security.md` | Biztonsági modell, védelmek, a felhasználó teendői | **nem** |
 
 ## Fontosabb döntések
 
@@ -86,6 +89,8 @@ npm run dev
 - Aktív kinézet: `localStorage['orbit.theme']` (eszközönként; törlése = alapértelmezés: Midnight, csempék).
   Mentett változatok: az adatbázis `kv` táblájában, `design.variants` kulccsal (így az 5. mérföldkő szinkronja viszi őket).
   A/B összehasonlítás állapota: `localStorage['orbit.ab']` (eszközönként).
+- Drive-kapcsolat: `localStorage['orbit.sync']` (web app URL, kulcs, utolsó szerver-revízió, utolsó szinkron ideje) –
+  eszközönként; törlése = leválasztás. Az adatbázis neve mindig `orbit` (helyi és Drive mód ugyanazt használja).
 - Stats dashboard elrendezése: `localStorage['orbit.dashboard']`, kiválasztott időtartam: `localStorage['orbit.statsRange']`
   (mindkettő eszközönként; törlésük = alapértelmezés).
 - Időtartamok: 7D / 30D / 90D / 1Y; a vödrözés automatikus: ≤31 nap napi, ≤120 nap heti, fölötte havi oszlopok.
@@ -144,3 +149,61 @@ Vesszővel elválasztva: `study 45m, gym 1h, pullups 14, mood 4, water 2, yester
   fogaskerékkel „Chart type” választás: Time by area = stacked / lines / share (100%), Where your time went = bar / radar
   („Life balance”), Trend = bars / line.
 - Technikai megjegyzés: a kompakt elrendezésben a csempe `container-type`-ját ki kell kapcsolni, különben a pirula szélessége 0 lesz.
+
+
+## Drive-szinkron (5. mérföldkő)
+
+Beállítás: [`docs/sync-setup.md`](docs/sync-setup.md). Kód: `backend/src/` (Apps Script) és `app/src/lib/sync.ts`.
+
+- **Felépítés:** a háttérszolgáltatás egy Apps Script web app („Execute as: Me”, „Anyone”), ami egy titkos kulccsal védett.
+  A kulcs a Script Propertiesben és az eszközökön van, a repóban nincs. Az app `text/plain` POST-ot küld
+  (így nincs CORS-előkérés). Egy `sync` hívás egyszerre tölt fel és le.
+- **Adatbázis:** „Orbit DB” Sheet a Drive `Orbit` mappájában, lapjai: Areas, Trackers, Entries, Health, Settings.
+  Minden lapon olvasható oszlopok vannak, ezeket öt gépi oszlop követi: `id | updatedAt | deleted | rev | data`.
+  Az igazság a `data` (JSON). Az olvasható oszlopok minden íráskor újraszámolódnak; tracker vagy terület átnevezésekor
+  az egész Entries/Trackers lap nevei frissülnek.
+- **Szinkronmodell:**
+  - Ütközésnél rekordonként a későbbi `updatedAt` nyer (egyenlőnél a tárolt). A törlés puha törlés, tombstone-ként utazik.
+  - Minden elfogadott írás új szerver-revíziót kap (egy számláló minden lapra). Az eszköz a „rev > utolsó látott”
+    sorokat húzza le, 2000-es lapokban.
+  - Feltöltés 500 rekordos adagokban. A saját írásait a szerver nem küldi vissza.
+  - Az elutasított (régebbi) feltöltésre a szerver visszaküldi a tárolt példányt, és az eszköz azt veszi át.
+  - A `dirty` jelzés csak akkor törlődik, ha a rekord a feltöltés óta nem változott.
+- **Írások:**
+  - Az Apps Script zárral sorosít (`LockService`).
+  - A Sheets REST API-t használja (`Sheets`/`Drive` szolgáltatás): egy szinkron = egy olvasó és egy író
+    API-hívás, akárhány sor változik. Minden cella RAW módban íródik.
+  - A lap rácsa 1000 soronként bővül.
+- **Időzítés az appban:** indításkor, előtérbe kerüléskor, 4 s-mal módosítás után, 5 percenként, és amikor
+  visszajön a net. Offline állapotban 60 s, „busy” válasznál 15 s múlva újrapróbál.
+- **Kezdő trackerek:** fix azonosítójuk (`t-study`…) és `updatedAt = 1` időbélyegük van (`STARTER_STAMP`), így egy
+  frissen beállított eszköz kezdőkészlete sosem írja felül a máshol tett módosításokat. A régebbi telepítések
+  szerkesztetlen kezdősorait egy migráció állítja át (`lib/migrations.ts`).
+- **Design-változatok:** a v2 adatbázis-sémában külön szinkronizált `settings` táblába kerültek, egy változat egy rekord.
+  A régi `kv['design.variants']` tömböt a séma-frissítés automatikusan átköltözteti.
+- **Állapot:**
+  - felhő ikon az oldalsáv alján és mobilon a jobb felső sarokban;
+  - feliratok: „Synced 2 min ago”, „N changes waiting”, „Offline”, „Sync problem”;
+  - a More → Data and sync oldalon: Sync now, Open Orbit DB, Copy connection code, Disconnect.
+- **Kapcsolódási kód:** `orbit1:` + base64url(`{u: url, k: key}`). iPhone-on a telepített appba kell beilleszteni,
+  mert a QR-kódos vagy linkes megnyitás a böngészőbe vinne (külön tárhely).
+- **Biztonság** (részletesen: [`docs/security.md`](docs/security.md)):
+  - A script csak két engedélyt kér: `drive.file` (csak a saját fájljai) és `script.scriptapp` (időzítő).
+    A `SpreadsheetApp`/`DriveApp` tilos a kódban, mert az összes fájlhoz kérne hozzáférést; teszt figyeli.
+  - Az app csak `script.google.com/macros/s/…/exec` címre küld (fejlesztői buildben még `127.0.0.1`-re).
+    A lefordított appban CSP van, a tooltipek escape-elnek, a beérkező rekordok formai ellenőrzésen mennek át,
+    és iframe-ben az app nem indul.
+- **Mérések (helyi teszt, 2026-12-10):**
+  - 23 háttérteszt átment (közte 9 biztonsági);
+  - két „eszköz” (localhost és 127.0.0.1) helyi háttérrel: összeolvadás, ütközés (az újabb nyer mindkét irányban),
+    törlés, átnevezés (a Sheet olvasható oszlopa is frissül), régebbi szerkesztés elutasítása és visszaállítása,
+    design-változat szinkronja – mind rendben.
+- Fő JS az 5. mérföldkő után: ~472 kB (gzip ~148 kB).
+- A háttér módosítása után újra lefutott a két eszközös helyi próba: feltöltés, letöltés, olvasható oszlopok,
+  hamis kapcsolódási kód elutasítása. A lefordított app a CSP-vel hibátlanul fut, és idegen címre nem enged
+  kérést.
+
+## Távlati terv
+
+A jegyzet-, teendő- és Claude-tervező bővítés ötletei és javasolt mérföldkövei a projekt gyökerében vannak:
+[`../ROADMAP.md`](../ROADMAP.md).

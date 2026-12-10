@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Area, Entry, HealthDay, KV, Tracker } from './types'
+import type { Area, Entry, HealthDay, KV, Setting, Tracker } from './types'
 
 /**
  * demo  – separate database filled with generated sample data (safe playground)
@@ -26,6 +26,7 @@ class OrbitDB extends Dexie {
   entries!: EntityTable<Entry, 'id'>
   health!: EntityTable<HealthDay, 'date'>
   kv!: EntityTable<KV, 'key'>
+  settings!: EntityTable<Setting, 'id'>
 
   constructor(name: string) {
     super(name)
@@ -36,6 +37,18 @@ class OrbitDB extends Dexie {
       health: 'date, updatedAt, dirty',
       kv: 'key',
     })
+    // v2 (milestone 5): synced settings table; saved design variants move out of the device-only kv store
+    this.version(2)
+      .stores({ settings: 'id, type, updatedAt, dirty' })
+      .upgrade(async (tx) => {
+        const row = (await tx.table('kv').get('design.variants')) as KV | undefined
+        const list = (row?.value as { id: string; updatedAt?: number }[] | undefined) ?? []
+        if (list.length)
+          await tx.table('settings').bulkPut(
+            list.map((v) => ({ id: v.id, type: 'variant', value: v, updatedAt: v.updatedAt ?? Date.now(), deleted: 0, dirty: 1 })),
+          )
+        if (row) await tx.table('kv').delete('design.variants')
+      })
   }
 }
 
@@ -47,6 +60,10 @@ export function stamp<T extends object>(obj: T): T & { updatedAt: number; dirty:
   const o = obj as T & { deleted?: 0 | 1 }
   return { ...obj, updatedAt: Date.now(), dirty: 1, deleted: o.deleted ?? 0 }
 }
+
+/** Tables that sync with the Drive database, in push order (names first, then what refers to them). */
+export const SYNC_TABLES = ['areas', 'trackers', 'entries', 'health', 'settings'] as const
+export type SyncTable = (typeof SYNC_TABLES)[number]
 
 export async function getKV<T>(key: string, fallback: T): Promise<T> {
   const row = await db.kv.get(key)

@@ -10,3 +10,5 @@ Thumbs.db
 orbit-export-*.json
 .clasprc.json
 *.tsbuildinfo
+# clasp: local script id (personal), login token lives in the home folder
+.clasp.json

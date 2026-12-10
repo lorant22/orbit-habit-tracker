@@ -1,36 +1,50 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-10 (4. mérföldkő után)
+Utolsó frissítés: 2026-12-10 (5. mérföldkő kódja kész)
 
 HOL TART
-- v1: az 1–4. mérföldkő kész (alapok + rögzítés + grafikonok + Design Lab). Az app helyben fut, demó adatokkal kipróbálható.
+- v1: az 1–4. mérföldkő kész és élesben fut; az 5. (Drive-szinkron) kódja kész és helyben tesztelve,
+  a Google-fiókba telepítés folyamatban.
 - Kész: Ma képernyő (csempék, széria, heti célgyűrűk, stopper, napi állapot-pöttyök, gyorsbevitel),
-  Records lap (maxok, PR-ok, trend), tracker- és területszerkesztő,
-  JSON export, telepíthető PWA build.
-- 3. mérföldkő (kész): Stats dashboard 10 féle testreszabható widgettel, tracker-részletoldal, Insights lap
-  (alvásfázisok, alvásablak, RHR, HRV, lépés, „Habits and your sleep” korai nézet). Minden grafikonnak van táblázat-nézete.
-  Validált színpaletta (színtévesztő-barát), a területszínek ehhez lettek igazítva (automatikus migrációval).
-- 4. mérföldkő (kész): Design Lab – 8 téma, „kövesse az eszközt” mód, kapcsolók, 4 Ma-elrendezés (tiles/list/rings/compact),
-  3 asztali navigáció, mentett változatok, lebegő A/B váltó, Stats widgetek húzással és grafikontípus-váltással.
-- Még nincs: Drive-szinkron, valódi Google Health adat, összefüggés-labor.
-- Git: helyi repó a projekt gyökerében (main), az 1–4. mérföldkő commitolva.
-  GitHub: https://github.com/lorant22/orbit-habit-tracker (publikus, remote: origin).
-  App címe a feltöltés után: https://lorant22.github.io/orbit-habit-tracker/
+  Records lap, tracker- és területszerkesztő, Stats dashboard 10 widgettel, tracker-részletoldal, Insights,
+  Design Lab (8 téma, elrendezések, változatok, A/B), JSON export, telepíthető PWA.
+- 5. mérföldkő (kód kész, 2026-12-10):
+  - v1/backend: Apps Script háttér (Sheet-adatbázis, kulcsos web app, heti mentés),
+    23 teszt szimulált Google-környezetben, helyi háttérszerver (npm run dev → 127.0.0.1:8787);
+  - app: szinkronmotor (lib/sync.ts), More → Data and sync oldal, felhő-állapotjelző, kapcsolódási kód,
+    design-változatok szinkronizált táblában, kezdő trackerek „régi” időbélyeggel;
+  - két eszközzel helyben végigpróbálva: összeolvadás, ütközés, törlés, átnevezés, változatok;
+  - biztonsági átnézés és keményítés (v1/docs/security.md):
+    - a script csak a saját fájljait látja (drive.file);
+    - RAW cellaírás, bemenet-ellenőrzés;
+    - az app csak Google Apps Script címre küld; CSP, tooltip-escape, iframe-tiltás.
+- Még nincs: a háttér a Google-fiókban (clasp), valódi Google Health adat, összefüggés-labor.
+- Git: main, origin = https://github.com/lorant22/orbit-habit-tracker (publikus). Az 5. mérföldkő még nincs commitolva.
+  ÉLES app: https://lorant22.github.io/orbit-habit-tracker/ (minden main push után ~2 perc alatt frissül).
   Commit-szerző: GitHub noreply cím (a személyes e-mail nem kerül a publikus előzményekbe).
+- Távlati terv (jegyzetek, teendők, Notion, Claude-tervezés): ROADMAP.md – nyitott kérdésekkel, jóváhagyásra vár.
 
 KÖVETKEZŐ LÉPÉSEK
-1. Első feltöltés (git push) – a felhasználó jóváhagyására vár. Utána: repó Settings → Pages → Source: GitHub Actions,
-   majd az app telepítése iPhone-ra (Safari → Megosztás → Főképernyőhöz adás) és Windowsra (Edge → Telepítés).
-2. 5. mérföldkő: Apps Script backend + Google Sheet + szinkron.
-3. 6. mérföldkő: Google Health API (Fitbit Air), Google Cloud beállítási útmutatóval.
-4. 7. mérföldkő: összefüggés-labor (késleltetés, mintaszám), Shortcuts/NFC, élesítés.
+1. Felhasználó: Apps Script API bekapcsolása (script.google.com/home/usersettings) és clasp-belépés
+   (npm --prefix v1/backend run login). Részletek: v1/docs/sync-setup.md.
+2. Claude: clasp create-script + push + create-deployment; felhasználó: setup() futtatása a szerkesztőben (engedély + kulcs).
+3. 5. mérföldkő commit + push (jóváhagyással), majd a laptop és a telefon csatlakoztatása; ellenőrzés a Sheetben.
+4. 6. mérföldkő: Google Health API (Fitbit Air), Google Cloud beállítási útmutatóval.
+5. 7. mérföldkő: összefüggés-labor, Shortcuts/NFC. Utána a ROADMAP 8–12. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
+- GitHub Actions figyelmeztetés: a deploy-pages@v4 még Node 20-ra készült (most Node 24-en fut) – csak figyelmeztetés,
+  egy későbbi frissítéskor érdemes újabb action-verziókra váltani.
 - npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).
 
 FONTOS FÁJLOK
+- ROADMAP.md – távlati terv (jegyzetek, teendők, Notion, Claude)
 - v1/README.md – részletes leírás, döntések, paraméterek
+- v1/docs/sync-setup.md – Drive-szinkron beállítása
+- v1/docs/security.md – biztonsági modell és a felhasználó teendői
+- v1/backend/src/ – Apps Script háttér (clasp tölti fel)
 - v1/app/src/lib/ – adatmodell és logika (a mag)
 - .github/workflows/deploy.yml – automatikus kirakás GitHub Pages-re
 
 FUTTATÁS
   cd v1/app ; npm install ; npm run dev   → http://localhost:5173
+  cd v1/backend ; npm install ; npm test  → háttértesztek; npm run dev → helyi háttér (127.0.0.1:8787)

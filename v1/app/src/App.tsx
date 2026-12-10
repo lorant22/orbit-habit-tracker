@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { ABSwitch } from './components/ABSwitch'
+import { SyncBadge } from './components/SyncBadge'
 import { UI } from './components/Icon'
 import { Toasts } from './components/ui'
 import { mode, switchMode } from './lib/db'
@@ -61,6 +62,7 @@ function Shell() {
           </a>
         ))}
         <div className="side-foot">
+          <SyncBadge />
           {mode === 'demo' && (
             <button className="mode-pill" onClick={() => switchMode('local')} title="Switch to your own data">
               Demo data
@@ -69,11 +71,15 @@ function Shell() {
         </div>
       </nav>
       <main className="main">
-        {mode === 'demo' && (
+        {mode === 'demo' ? (
           <div className="row mobile-only" style={{ justifyContent: 'flex-end', marginBottom: -6 }}>
             <a className="mode-pill" href="#/more/data" style={{ textDecoration: 'none' }}>
               Demo
             </a>
+          </div>
+        ) : (
+          <div className="mobile-sync mobile-only">
+            <SyncBadge compact />
           </div>
         )}
         <Suspense fallback={<div className="empty">Loading…</div>}>{content}</Suspense>
@@ -136,7 +142,7 @@ function Welcome() {
           </span>
           <span>
             <div style={{ fontWeight: 700 }}>Start with my own data</div>
-            <div className="faint" style={{ fontSize: 13 }}>A starter set of trackers you can edit. Drive sync comes later.</div>
+            <div className="faint" style={{ fontSize: 13 }}>A starter set of trackers you can edit. Connect Google Drive sync any time.</div>
           </span>
         </button>
       </div>

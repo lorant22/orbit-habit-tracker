@@ -1,0 +1,46 @@
+// Local stand-in for the deployed web app: runs the real backend sources against in-memory fakes.
+//   npm run dev   → http://127.0.0.1:8787  (data lives only while the server runs)
+// In Orbit (dev build): More → Sync → Backend URL http://127.0.0.1:8787, key = ORBIT_DEV_KEY (default below).
+// GET /__dump shows every tab, for debugging.
+import { createServer } from 'node:http'
+import { loadBackend } from './fakes.mjs'
+
+const PORT = Number(process.env.PORT || 8787)
+const KEY = process.env.ORBIT_DEV_KEY || 'orbit-local-dev-key'
+
+const w = loadBackend()
+w.ctx.setup()
+w.props.set('ORBIT_KEY', KEY)
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+}
+
+createServer((req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, cors).end()
+    return
+  }
+  if (req.method === 'GET' && req.url === '/__dump') {
+    const dump = Object.fromEntries(w.tabs().map((t) => [t.title, w.cells(t.title)]))
+    res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify(dump, null, 1))
+    return
+  }
+  if (req.method === 'GET') {
+    res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(w.ctx.doGet().getContent())
+    return
+  }
+  let body = ''
+  req.on('data', (c) => (body += c))
+  req.on('end', () => {
+    const delay = Number(process.env.ORBIT_DEV_DELAY || 300) // the real web app takes 1–3 s
+    setTimeout(() => {
+      const out = w.ctx.doPost({ postData: { contents: body } }).getContent()
+      res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(out)
+    }, delay)
+  })
+}).listen(PORT, '127.0.0.1', () => {
+  console.log(`Orbit dev backend on http://127.0.0.1:${PORT}  (key: ${KEY})`)
+})

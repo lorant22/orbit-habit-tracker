@@ -73,10 +73,27 @@ export const STARTER_TRACKERS: Tracker[] = [
   tracker('m-weight', 'Body weight', 'a-health', 'metric', 'weight', { unit: 'kg', better: 'none', aliases: ['weight', 'kg'] }),
 ]
 
+/**
+ * Starter rows carry this tiny timestamp instead of "now": every device creates the same starter set
+ * (fixed ids), and with last-write-wins sync a fresh device must never overwrite edits made elsewhere.
+ */
+export const STARTER_STAMP = 1
+
 export function starterData(createdAt = Date.now()) {
-  const now = Date.now()
   return {
-    areas: STARTER_AREAS.map((a) => ({ ...a, updatedAt: now })),
-    trackers: STARTER_TRACKERS.map((t) => ({ ...t, createdAt, updatedAt: now })),
+    areas: STARTER_AREAS.map((a) => ({ ...a, updatedAt: STARTER_STAMP })),
+    trackers: STARTER_TRACKERS.map((t) => ({ ...t, createdAt, updatedAt: STARTER_STAMP })),
   }
+}
+
+const IGNORE = new Set(['createdAt', 'updatedAt', 'dirty', 'deleted'])
+
+/** True when a stored area/tracker is still exactly the starter definition (never edited). */
+export function isUntouchedStarter(row: Area | Tracker): boolean {
+  const def: Area | Tracker | undefined = STARTER_AREAS.find((a) => a.id === row.id) ?? STARTER_TRACKERS.find((t) => t.id === row.id)
+  if (!def || row.deleted) return false
+  const a = def as unknown as Record<string, unknown>
+  const b = row as unknown as Record<string, unknown>
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => !IGNORE.has(k)))
+  return [...keys].every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]))
 }

@@ -5,7 +5,7 @@ import { Seg } from '../components/ui'
 import type { Ctx } from '../components/widgets'
 import { avg, bucketKey, bucketKeys, bucketLabel, clockFromEvening, habitEffects, HEALTH_METRICS, healthMap, rolling, sd, type Bucket, type HealthMetric } from '../lib/analytics'
 import { addDays, prettyDate, rangeDays, weekdayName } from '../lib/dates'
-import { barSeries, categoryAxis, grid, lineSeries, mix, stackedBars, tooltip, ttRow, valueAxis, type Option } from '../lib/charts'
+import { barSeries, categoryAxis, esc, grid, lineSeries, mix, stackedBars, tooltip, ttRow, valueAxis, type Option } from '../lib/charts'
 import { mode } from '../lib/db'
 import { fmtMinutes, fmtNumber } from '../lib/format'
 import { useHealthFrom } from '../lib/hooks'
@@ -355,7 +355,7 @@ function HabitsAndSleep({ ctx, health }: { ctx: Ctx; health: Map<string, HealthD
         trigger: 'item',
         formatter: (p: { dataIndex: number }) => {
           const e = list[p.dataIndex]
-          return `<div style="font-weight:600;margin-bottom:6px">${e.tracker.polarity === 'bad' ? 'After a day with' : 'After a day of'} ${e.tracker.name}</div>${ttRow(tone(e.diff), 'With', `${meta.unit === 'min' ? fmtMinutes(e.withAvg) : fmtNumber(e.withAvg) + ' ' + meta.unit} (${e.nWith} nights)`)}${ttRow(neutral, 'Without', `${meta.unit === 'min' ? fmtMinutes(e.withoutAvg) : fmtNumber(e.withoutAvg) + ' ' + meta.unit} (${e.nWithout} nights)`)}<div style="margin-top:6px"><b>${signed(e.diff)}</b> ${meta.label.toLowerCase()}</div>`
+          return `<div style="font-weight:600;margin-bottom:6px">${e.tracker.polarity === 'bad' ? 'After a day with' : 'After a day of'} ${esc(e.tracker.name)}</div>${ttRow(tone(e.diff), 'With', `${meta.unit === 'min' ? fmtMinutes(e.withAvg) : fmtNumber(e.withAvg) + ' ' + meta.unit} (${e.nWith} nights)`)}${ttRow(neutral, 'Without', `${meta.unit === 'min' ? fmtMinutes(e.withoutAvg) : fmtNumber(e.withoutAvg) + ' ' + meta.unit} (${e.nWithout} nights)`)}<div style="margin-top:6px"><b>${signed(e.diff)}</b> ${meta.label.toLowerCase()}</div>`
         },
       }),
       xAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)}` } }),

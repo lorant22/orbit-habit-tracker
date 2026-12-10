@@ -1,0 +1,120 @@
+// Orbit backend – table layout of the "Orbit DB" spreadsheet.
+//
+// Every tab = readable columns (for looking at / analysing the data in Sheets) followed by five
+// machine columns: id | updatedAt | deleted | rev | data. The `data` cell holds the full record as
+// JSON and is the source of truth; the readable columns are rewritten from it on every change.
+// Edit data in the app, not in the sheet: manual edits to readable cells are overwritten.
+// All cells are written with valueInputOption RAW: text that looks like a formula ("=IMPORTXML(…)")
+// is stored as plain text and never evaluated.
+
+var BACKEND_VERSION = 1;
+
+var META_HEADERS = ['id', 'updatedAt', 'deleted', 'rev', 'data'];
+
+/** Push order matters: names of areas and trackers are needed for the readable entry columns. */
+var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings'];
+
+function fmtGoal_(g) {
+  if (!g) return '';
+  var unit = g.measure === 'days' ? (g.target === 1 ? 'day' : 'days') : 'total';
+  return g.target + ' ' + unit + ' / ' + g.per;
+}
+
+function unitOf_(t) {
+  if (!t) return '';
+  if (t.kind === 'duration') return 'min';
+  if (t.kind === 'check') return 'done';
+  if (t.kind === 'scale') return '/ ' + (t.scaleMax || 5);
+  if (t.format === 'seconds') return 'sec';
+  return t.unit || '';
+}
+
+/** Local date-time as text (cells are written raw, so this stays text and sorts correctly). */
+function dateOrBlank_(ms) {
+  return typeof ms === 'number' && ms > 0 ? Utilities.formatDate(new Date(ms), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') : '';
+}
+
+function hours_(min) {
+  return typeof min === 'number' ? Math.round((min / 60) * 100) / 100 : '';
+}
+
+function val_(v) {
+  return v === undefined || v === null ? '' : v;
+}
+
+var TABLES = {
+  areas: {
+    sheet: 'Areas',
+    key: 'id',
+    cols: [
+      ['Name', function (r) { return val_(r.name); }],
+      ['Colour', function (r) { return val_(r.color); }],
+      ['Icon', function (r) { return val_(r.icon); }],
+      ['Order', function (r) { return val_(r.order); }],
+    ],
+  },
+  trackers: {
+    sheet: 'Trackers',
+    key: 'id',
+    cols: [
+      ['Name', function (r) { return val_(r.name); }],
+      ['Area', function (r, ctx) { var a = ctx.areas[r.areaId]; return a ? a.name : val_(r.areaId); }],
+      ['Kind', function (r) { return val_(r.kind); }],
+      ['Goal', function (r) { return fmtGoal_(r.goal); }],
+      ['Unit', function (r) { return unitOf_(r); }],
+      ['Bad habit', function (r) { return r.polarity === 'bad' ? 'yes' : ''; }],
+      ['Archived', function (r) { return r.archived ? 'yes' : ''; }],
+    ],
+  },
+  entries: {
+    sheet: 'Entries',
+    key: 'id',
+    cols: [
+      ['Date', function (r) { return val_(r.date); }],
+      ['Tracker', function (r, ctx) { var t = ctx.trackers[r.trackerId]; return t ? t.name : val_(r.trackerId); }],
+      ['Area', function (r, ctx) {
+        var t = ctx.trackers[r.trackerId];
+        var a = t ? ctx.areas[t.areaId] : null;
+        return a ? a.name : '';
+      }],
+      ['Value', function (r) { return val_(r.value); }],
+      ['Unit', function (r, ctx) { return unitOf_(ctx.trackers[r.trackerId]); }],
+      ['Start', function (r) { return dateOrBlank_(r.start); }],
+      ['End', function (r) { return dateOrBlank_(r.end); }],
+      ['Note', function (r) { return val_(r.note); }],
+      ['Source', function (r) { return val_(r.source); }],
+    ],
+  },
+  health: {
+    sheet: 'Health',
+    key: 'date',
+    cols: [
+      ['Date', function (r) { return val_(r.date); }],
+      ['Sleep (h)', function (r) { return hours_(r.sleepMin); }],
+      ['Deep (min)', function (r) { return val_(r.deepMin); }],
+      ['REM (min)', function (r) { return val_(r.remMin); }],
+      ['Light (min)', function (r) { return val_(r.lightMin); }],
+      ['Awake (min)', function (r) { return val_(r.awakeMin); }],
+      ['Fell asleep', function (r) { return dateOrBlank_(r.sleepStart); }],
+      ['Woke up', function (r) { return dateOrBlank_(r.sleepEnd); }],
+      ['Resting HR', function (r) { return val_(r.restingHr); }],
+      ['HRV', function (r) { return val_(r.hrv); }],
+      ['Steps', function (r) { return val_(r.steps); }],
+      ['SpO2', function (r) { return val_(r.spo2); }],
+      ['Weight (kg)', function (r) { return val_(r.weightKg); }],
+      ['Source', function (r) { return val_(r.source); }],
+    ],
+  },
+  settings: {
+    sheet: 'Settings',
+    key: 'id',
+    cols: [
+      ['Type', function (r) { return val_(r.type); }],
+      ['Name', function (r) { return r.value && r.value.name ? r.value.name : ''; }],
+    ],
+  },
+};
+
+function headersOf_(def) {
+  return def.cols.map(function (c) { return c[0]; }).concat(META_HEADERS);
+}

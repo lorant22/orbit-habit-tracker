@@ -173,7 +173,15 @@ export function barSeries(c: Chrome, name: string, color: string, data: unknown[
   }
 }
 
+/**
+ * ECharts tooltips are HTML strings. Every piece of text that comes from data (tracker and area names,
+ * units, synced records) goes through esc() so a name like "<img onerror=…>" shows as text, never runs.
+ */
+export function esc(v: unknown): string {
+  return String(v ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`)
+}
+
 /** Tooltip HTML row with a colour key (text stays in text ink). */
 export function ttRow(color: string, label: string, value: string) {
-  return `<div style="display:flex;align-items:center;gap:8px;min-width:150px"><span style="width:9px;height:9px;border-radius:3px;background:${color};flex:none"></span><span style="flex:1;opacity:.8">${label}</span><b style="font-variant-numeric:tabular-nums">${value}</b></div>`
+  return `<div style="display:flex;align-items:center;gap:8px;min-width:150px"><span style="width:9px;height:9px;border-radius:3px;background:${esc(color)};flex:none"></span><span style="flex:1;opacity:.8">${esc(label)}</span><b style="font-variant-numeric:tabular-nums">${esc(value)}</b></div>`
 }
