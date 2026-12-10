@@ -1,9 +1,9 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-10 (5. mérföldkő kódja kész)
+Utolsó frissítés: 2026-12-10 (5. mérföldkő élesben)
 
 HOL TART
-- v1: az 1–4. mérföldkő kész és élesben fut; az 5. (Drive-szinkron) kódja kész és helyben tesztelve,
-  a Google-fiókba telepítés folyamatban.
+- v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
+  a setup() lefutott, a laptop csatlakoztatva (2026-12-10).
 - Kész: Ma képernyő (csempék, széria, heti célgyűrűk, stopper, napi állapot-pöttyök, gyorsbevitel),
   Records lap, tracker- és területszerkesztő, Stats dashboard 10 widgettel, tracker-részletoldal, Insights,
   Design Lab (8 téma, elrendezések, változatok, A/B), JSON export, telepíthető PWA.
@@ -17,19 +17,24 @@ HOL TART
     - a script csak a saját fájljait látja (drive.file);
     - RAW cellaírás, bemenet-ellenőrzés;
     - az app csak Google Apps Script címre küld; CSP, tooltip-escape, iframe-tiltás.
-- Még nincs: a háttér a Google-fiókban (clasp), valódi Google Health adat, összefüggés-labor.
-- Git: main, origin = https://github.com/lorant22/orbit-habit-tracker (publikus). Az 5. mérföldkő még nincs commitolva.
+- 2026-12-10: M5 commit + push (3bb3b6a), élő app frissült.
+  A háttér a Google-fiókban: „Orbit backend” Apps Script projekt, deployment @1 („Orbit backend v1”).
+  A web app címét a `npx clasp list-deployments` mutatja (v1/backend-ben); szándékosan nincs a repóban.
+- 2026-12-10: a felhasználó lefuttatta a setup()-ot (létrejött az Orbit mappa és az „Orbit DB” Sheet),
+  és csatlakoztatta a laptopot. Az élő web app válasza: ready:true.
+- Hátravan: az iPhone csatlakoztatása a kapcsolódási kóddal.
+- Még nincs: valódi Google Health adat, összefüggés-labor.
+- Git: main, origin = https://github.com/lorant22/orbit-habit-tracker (publikus).
   ÉLES app: https://lorant22.github.io/orbit-habit-tracker/ (minden main push után ~2 perc alatt frissül).
   Commit-szerző: GitHub noreply cím (a személyes e-mail nem kerül a publikus előzményekbe).
 - Távlati terv (jegyzetek, teendők, Notion, Claude-tervezés): ROADMAP.md – nyitott kérdésekkel, jóváhagyásra vár.
 
 KÖVETKEZŐ LÉPÉSEK
-1. Felhasználó: Apps Script API bekapcsolása (script.google.com/home/usersettings) és clasp-belépés
-   (npm --prefix v1/backend run login). Részletek: v1/docs/sync-setup.md.
-2. Claude: clasp create-script + push + create-deployment; felhasználó: setup() futtatása a szerkesztőben (engedély + kulcs).
-3. 5. mérföldkő commit + push (jóváhagyással), majd a laptop és a telefon csatlakoztatása; ellenőrzés a Sheetben.
-4. 6. mérföldkő: Google Health API (Fitbit Air), Google Cloud beállítási útmutatóval.
-5. 7. mérföldkő: összefüggés-labor, Shortcuts/NFC. Utána a ROADMAP 8–12. (teendők, jegyzetek, Notion, Claude, napi tervező).
+1. Felhasználó: iPhone csatlakoztatása (laptop: Copy connection code → privát átvitel → a telepített appba beilleszteni).
+2. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon;
+   `npx clasp logout`, ha épp nincs háttérfrissítés (a következő `clasp push` előtt újra `npx clasp login`).
+3. 6. mérföldkő: Google Health API (Fitbit Air), Google Cloud beállítási útmutatóval.
+4. 7. mérföldkő: összefüggés-labor, Shortcuts/NFC. Utána a ROADMAP 8–12. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
 - GitHub Actions figyelmeztetés: a deploy-pages@v4 még Node 20-ra készült (most Node 24-en fut) – csak figyelmeztetés,

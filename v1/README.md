@@ -11,7 +11,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 2 | Rögzítés: Ma képernyő, stopper, gyorsbevitel, napi állapot, **Rekordok lap**, tracker-szerkesztő | ✅ kész |
 | 3 | Grafikonok: **Stats** dashboard (testreszabható widgetek), tracker-részletoldal, **Insights** (alvás, egészség) | ✅ kész |
 | 4 | **Design Lab**: 8 téma, elrendezések, mentett változatok, A/B váltó, húzható Stats widgetek | ✅ kész |
-| 5 | **Drive-szinkron**: Apps Script háttér + „Orbit DB” Google Sheet + szinkronmotor | 🔧 kód kész és helyben tesztelve, telepítés a Google-fiókba folyamatban |
+| 5 | **Drive-szinkron**: Apps Script háttér + „Orbit DB” Google Sheet + szinkronmotor | ✅ kész, élesben (2026-12-10) |
 | 6 | Google Health API (Fitbit Air) integráció | ⏳ |
 | 7 | Összefüggés-labor, Shortcuts/NFC receptek, élesítés | ⏳ |
 
