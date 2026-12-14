@@ -44,6 +44,7 @@ function doPost(e) {
     var db = openDb_();
     if (body.op === 'ping') return json_(handlePing_(db));
     if (body.op === 'sync') return json_(handleSync_(db, body));
+    if (body.op === 'health') return json_(handleHealth_(body));
     return json_({ ok: false, error: 'unknown-op' });
   } catch (err) {
     console.error(err);

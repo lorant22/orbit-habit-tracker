@@ -11,6 +11,13 @@ var BACKEND_VERSION = 1;
 
 var META_HEADERS = ['id', 'updatedAt', 'deleted', 'rev', 'data'];
 
+/**
+ * Layout version of Orbit DB (Script Property ORBIT_SCHEMA; a missing value means 1).
+ * 2: Health got Efficiency, Naps, Breathing and Skin temp columns (milestone 6).
+ * New readable columns are inserted before the machine columns by migrateSchema_ (Store.js).
+ */
+var SCHEMA_VERSION = 2;
+
 /** Push order matters: names of areas and trackers are needed for the readable entry columns. */
 var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings'];
 
@@ -102,6 +109,10 @@ var TABLES = {
       ['Steps', function (r) { return val_(r.steps); }],
       ['SpO2', function (r) { return val_(r.spo2); }],
       ['Weight (kg)', function (r) { return val_(r.weightKg); }],
+      ['Efficiency (%)', function (r) { return val_(r.efficiency); }],
+      ['Naps (min)', function (r) { return val_(r.napMin); }],
+      ['Breathing (/min)', function (r) { return val_(r.breathRate); }],
+      ['Skin temp Δ (°C)', function (r) { return val_(r.skinTempDelta); }],
       ['Source', function (r) { return val_(r.source); }],
     ],
   },

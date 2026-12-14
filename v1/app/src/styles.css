@@ -183,6 +183,14 @@ textarea.input { resize: vertical; min-height: 70px; }
 .area-bar > div { height: 100%; transition: width .4s; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text-2); }
 .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.last-night { display: flex; align-items: center; gap: calc(var(--d) * 12px); color: inherit; text-decoration: none; margin-bottom: calc(var(--d) * 14px); }
+.last-night .ln-icon { color: var(--text-3); flex: none; }
+.ln-label { font-size: 12.5px; font-weight: 650; color: var(--text-3); margin-right: 2px; }
+.ln-bar { display: flex; gap: 2px; height: 8px; margin: 8px 0 7px; }
+.ln-bar i { min-width: 3px; border-radius: 2px; }
+.ln-bar i:first-child { border-radius: 4px 2px 2px 4px; }
+.ln-bar i:last-child { border-radius: 2px 4px 4px 2px; }
+.ln-legend { font-size: 12px; gap: 3px 12px; }
 
 .timers { display: flex; flex-direction: column; gap: 8px; margin-bottom: calc(var(--d) * 14px); }
 .timer-card {

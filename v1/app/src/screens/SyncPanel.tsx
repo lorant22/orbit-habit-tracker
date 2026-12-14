@@ -1,13 +1,28 @@
 import { useState } from 'react'
 import { UI } from '../components/Icon'
 import { ago, SyncIcon, syncLabel, useNow } from '../components/SyncBadge'
+import { prettyDate, weekdayName } from '../lib/dates'
 import { mode } from '../lib/db'
 import {
-  canSync, connect, connectionCode, disconnect, isBackendUrl, parseConnectionCode, syncNow, SyncError, useSyncStatus,
+  canSync, connect, connectionCode, disconnect, fetchHealthNow, isBackendUrl, parseConnectionCode, syncNow, SyncError, useSyncStatus,
+  type HealthStatus,
 } from '../lib/sync'
 import { toast } from '../lib/toast'
 
 const GUIDE = 'https://github.com/lorant22/orbit-habit-tracker/blob/main/v1/docs/sync-setup.md'
+const HEALTH_GUIDE = 'https://github.com/lorant22/orbit-habit-tracker/blob/main/v1/docs/health-setup.md'
+
+const HEALTH_ERRORS: Record<string, string> = {
+  'health-not-linked':
+    'Your Google account is not linked to Google Health. Sign in to the Google Health app on your phone with the same account, then run setupHealth() again.',
+  'health-auth': 'The backend lost its Google Health permission. Run setupHealth() in the Apps Script editor and allow access again.',
+  'health-api-disabled': 'The Google Health API is switched off in your Google Cloud project (setup guide, step 2).',
+  'health-denied': 'Google refused the request. Check which Google Cloud project the script uses (setup guide, step 3).',
+  'health-partial': 'Some values could not be read last time; the rest is up to date. Orbit retries on its own.',
+  'health-bad-request': 'Google Health rejected a request. The Apps Script execution log has the details.',
+}
+const healthError = (code: string) =>
+  HEALTH_ERRORS[code] ?? 'Google Health did not answer last time. Orbit tries again on its own every 2 hours.'
 
 /** "Google Drive sync" card on More → Data and sync. */
 export function SyncPanel() {
@@ -184,6 +199,8 @@ function Connected() {
         )}
       </div>
 
+      <HealthSection health={s.health} />
+
       <div className="sync-sub">
         <div style={{ fontWeight: 600, fontSize: 14 }}>Add another device</div>
         <p className="faint" style={{ fontSize: 13, margin: '2px 0 8px' }}>
@@ -222,5 +239,57 @@ function Connected() {
         )}
       </div>
     </section>
+  )
+}
+
+/** Google Health (Fitbit Air) import status, read by the backend in your Google account. */
+function HealthSection({ health }: { health?: HealthStatus }) {
+  const now = useNow()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchNow = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const h = await fetchHealthNow()
+      toast(h?.error ? 'Google Health checked, with a problem' : 'Google Health checked')
+    } catch (e) {
+      setError(e instanceof SyncError ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const on = health?.enabled === true
+  return (
+    <div className="sync-sub">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div style={{ fontWeight: 600, fontSize: 14 }}>Sleep and health (Google Health)</div>
+        <span className={`badge${on ? ' sync-on' : ''}`}>{on ? 'On' : 'Not set up'}</span>
+      </div>
+      {!on ? (
+        <p className="faint" style={{ fontSize: 13, margin: '2px 0 0' }}>
+          Sleep, heart rate and steps from your Fitbit Air. Your own backend reads them from Google Health with read-only access; this
+          app never sees a Google password or token. One-time setup:{' '}
+          <a href={HEALTH_GUIDE} target="_blank" rel="noreferrer">
+            health setup guide
+          </a>
+          .
+        </p>
+      ) : (
+        <>
+          <p className="faint" style={{ fontSize: 13, margin: '2px 0 8px' }}>
+            {health.latest ? `Latest night: ${weekdayName(health.latest, true)} ${prettyDate(health.latest)}` : 'No nights imported yet'}
+            {health.lastRun ? ` · checked ${ago(health.lastRun, now)}` : ''} · checks every 2 hours
+          </p>
+          {health.error && <p className={health.error === 'health-partial' ? 'faint' : 'sync-error'} style={{ fontSize: 13 }}>{healthError(health.error)}</p>}
+          {error && <p className="sync-error">{error}</p>}
+          <button className="btn" disabled={busy} onClick={fetchNow}>
+            <UI.RefreshCw size={16} className={busy ? 'spin' : ''} /> {busy ? 'Checking…' : 'Fetch now'}
+          </button>
+        </>
+      )}
+    </div>
   )
 }

@@ -1,9 +1,18 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-10 (5. mérföldkő élesben)
+Utolsó frissítés: 2026-12-14 (6. mérföldkő kódja kész)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
   a setup() lefutott, a laptop csatlakoztatva (2026-12-10).
+- 6. mérföldkő (Google Health / Fitbit Air), 2026-12-14: a kód kész és helyben tesztelve, a Google Cloud beállítása
+  és a háttér frissítése hátravan.
+  - háttér: v1/backend/src/Health.js (alvás, pulzus, HRV, SpO2, légzés, bőrhő, lépés, súly → Health lap);
+    setupHealth() 120 napot tölt be, utána 2 óránként az utolsó 4 nap; op 'health' (Fetch now); sémaverzió 2
+    (4 új Health oszlop, automatikus migráció); 34 teszt (11 új) szimulált Google Health API-val;
+  - app: Data and sync → „Sleep and health (Google Health)” szakasz, Ma képernyő → „Last night” kártya;
+  - engedélyek: + script.external_request és 3 csak olvasó googlehealth.* scope; Google Cloud projekt „Personal” típus;
+  - doksi: v1/docs/health-setup.md (új), security.md és README kiegészítve;
+  - GitHub Actions: Node 24-es action-verziók (checkout/setup-node/upload-pages-artifact/deploy-pages v5).
 - Kész: Ma képernyő (csempék, széria, heti célgyűrűk, stopper, napi állapot-pöttyök, gyorsbevitel),
   Records lap, tracker- és területszerkesztő, Stats dashboard 10 widgettel, tracker-részletoldal, Insights,
   Design Lab (8 téma, elrendezések, változatok, A/B), JSON export, telepíthető PWA.
@@ -22,23 +31,24 @@ HOL TART
   A web app címét a `npx clasp list-deployments` mutatja (v1/backend-ben); szándékosan nincs a repóban.
 - 2026-12-10: a felhasználó lefuttatta a setup()-ot (létrejött az Orbit mappa és az „Orbit DB” Sheet),
   és csatlakoztatta a laptopot. Az élő web app válasza: ready:true.
-- Hátravan: az iPhone csatlakoztatása a kapcsolódási kóddal.
-- Még nincs: valódi Google Health adat, összefüggés-labor.
+- Hátravan: a 6. mérföldkő élesítése (lásd KÖVETKEZŐ LÉPÉSEK 1–4).
+- Még nincs: valódi Google Health adat (a beállítás után jön), összefüggés-labor.
 - Git: main, origin = https://github.com/lorant22/orbit-habit-tracker (publikus).
   ÉLES app: https://lorant22.github.io/orbit-habit-tracker/ (minden main push után ~2 perc alatt frissül).
   Commit-szerző: GitHub noreply cím (a személyes e-mail nem kerül a publikus előzményekbe).
 - Távlati terv (jegyzetek, teendők, Notion, Claude-tervezés): ROADMAP.md – nyitott kérdésekkel, jóváhagyásra vár.
 
 KÖVETKEZŐ LÉPÉSEK
-1. Felhasználó: iPhone csatlakoztatása (laptop: Copy connection code → privát átvitel → a telepített appba beilleszteni).
-2. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon;
-   `npx clasp logout`, ha épp nincs háttérfrissítés (a következő `clasp push` előtt újra `npx clasp login`).
-3. 6. mérföldkő: Google Health API (Fitbit Air), Google Cloud beállítási útmutatóval.
-4. 7. mérföldkő: összefüggés-labor, Shortcuts/NFC. Utána a ROADMAP 8–12. (teendők, jegyzetek, Notion, Claude, napi tervező).
+1. M6 commit push-a GitHubra (felhasználói jóváhagyással) → az élő app megkapja a Health szakaszt.
+2. Felhasználó: v1/docs/health-setup.md 0–3. lépés (Google Health app, Personal Cloud projekt, 3 API, Change project),
+   majd `npm --prefix v1/backend run login`.
+3. Claude: `clasp push` + `clasp update-deployment <deploymentId>` (a meglévő web app cím marad); utána felhasználó:
+   setupHealth() a szerkesztőben (csak a health-setup.md 5. lépésében felsorolt engedélyek!).
+4. Ellenőrzés: doGet ready, Fetch now, Health lap vs. Google Health app; végül `npx clasp logout`.
+5. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone csatlakoztatása, ha még nincs meg.
+6. 7. mérföldkő: összefüggés-labor, Shortcuts/NFC. Utána a ROADMAP 8–12. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
-- GitHub Actions figyelmeztetés: a deploy-pages@v4 még Node 20-ra készült (most Node 24-en fut) – csak figyelmeztetés,
-  egy későbbi frissítéskor érdemes újabb action-verziókra váltani.
 - npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).
 
 FONTOS FÁJLOK
@@ -46,6 +56,7 @@ FONTOS FÁJLOK
 - v1/README.md – részletes leírás, döntések, paraméterek
 - v1/docs/sync-setup.md – Drive-szinkron beállítása
 - v1/docs/security.md – biztonsági modell és a felhasználó teendői
+- v1/docs/health-setup.md – Google Health (Fitbit Air) beállítása
 - v1/backend/src/ – Apps Script háttér (clasp tölti fel)
 - v1/app/src/lib/ – adatmodell és logika (a mag)
 - .github/workflows/deploy.yml – automatikus kirakás GitHub Pages-re

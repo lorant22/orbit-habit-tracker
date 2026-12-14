@@ -103,11 +103,50 @@ function ensureRows_(db, t, lastRowNeeded) {
 }
 
 /**
+ * Older databases have fewer readable columns than TABLES defines: inserts the missing columns in front
+ * of the machine columns (their data moves along) and writes the new header. Runs once per version.
+ * Returns the tabs whose readable columns must be rewritten.
+ */
+function migrateSchema_(db) {
+  var p = props_();
+  if (Number(p.getProperty('ORBIT_SCHEMA') || 1) >= SCHEMA_VERSION) return [];
+  var names = TABLE_ORDER.filter(function (n) { return db.tabs[TABLES[n].sheet]; });
+  var heads = batchGet_(db, names.map(function (n) {
+    return a1_(TABLES[n].sheet, 1, 1, 1, db.tabs[TABLES[n].sheet].gridProperties.columnCount);
+  }));
+  var grow = [];
+  names.forEach(function (n, k) {
+    var have = (heads[k][0] || []).indexOf('id');
+    var want = TABLES[n].cols.length;
+    if (have >= 0 && have < want) grow.push({ name: n, at: have, add: want - have });
+  });
+  if (grow.length) {
+    Sheets.Spreadsheets.batchUpdate(
+      {
+        requests: grow.map(function (g) {
+          var id = db.tabs[TABLES[g.name].sheet].sheetId;
+          return { insertDimension: { range: { sheetId: id, dimension: 'COLUMNS', startIndex: g.at, endIndex: g.at + g.add }, inheritFromBefore: true } };
+        }),
+      },
+      db.id,
+    );
+    grow.forEach(function (g) { db.tabs[TABLES[g.name].sheet].gridProperties.columnCount += g.add; });
+    batchWrite_(db, grow.map(function (g) {
+      var h = headersOf_(TABLES[g.name]);
+      return { range: a1_(TABLES[g.name].sheet, 1, 1, 1, h.length), values: [h] };
+    }));
+  }
+  p.setProperty('ORBIT_SCHEMA', String(SCHEMA_VERSION));
+  return grow.map(function (g) { return g.name; });
+}
+
+/**
  * Reads the machine columns of every tab (id | updatedAt | deleted | rev) plus the full records of
  * areas and trackers (needed for the readable names) in one API call.
  */
 function openTables_(db) {
   ensureTabs_(db);
+  var migrated = migrateSchema_(db);
   var ranges = [];
   TABLE_ORDER.forEach(function (name) {
     var def = TABLES[name];
@@ -137,6 +176,7 @@ function openTables_(db) {
       if (r && r.id) ctx[name][r.id] = r;
     });
   });
+  migrated.forEach(function (name) { refreshReadable_(db, tables, name, ctx); });
   return { tables: tables, ctx: ctx };
 }
 
@@ -362,7 +402,7 @@ function handleSync_(db, body) {
 
   var changes = readRecords_(db, tables, wantChanges);
   var rejected = readRecords_(db, tables, rejectedIdx);
-  return { ok: true, version: BACKEND_VERSION, accepted: accepted, rejected: rejected, changes: changes, more: more, rev: cursor };
+  return { ok: true, version: BACKEND_VERSION, accepted: accepted, rejected: rejected, changes: changes, more: more, rev: cursor, health: healthStatus_() };
 }
 
 function handlePing_(db) {
@@ -372,5 +412,5 @@ function handlePing_(db) {
   }));
   var counts = {};
   TABLE_ORDER.forEach(function (name, k) { counts[name] = vals[k] ? vals[k].length : 0; });
-  return { ok: true, version: BACKEND_VERSION, rev: Number(props_().getProperty('ORBIT_REV') || 0), sheetUrl: db.url, counts: counts };
+  return { ok: true, version: BACKEND_VERSION, rev: Number(props_().getProperty('ORBIT_REV') || 0), sheetUrl: db.url, counts: counts, health: healthStatus_() };
 }

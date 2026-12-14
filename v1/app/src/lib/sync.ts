@@ -22,6 +22,17 @@ interface Stored {
   lastRev: number
   lastSyncAt: number | null
   sheetUrl?: string
+  health?: HealthStatus
+}
+
+/** Google Health import as the backend reports it (milestone 6): switches, times and short codes only. */
+export interface HealthStatus {
+  enabled: boolean
+  lastRun: number | null
+  lastOk: number | null
+  error: string | null
+  /** wake-up date of the newest imported night */
+  latest: string | null
 }
 
 export type SyncPhase = 'off' | 'idle' | 'syncing' | 'offline' | 'error'
@@ -34,6 +45,7 @@ export interface SyncStatus {
   error?: string
   progress?: string
   sheetUrl?: string
+  health?: HealthStatus
 }
 
 type Rec = Record<string, unknown> & { updatedAt: number; dirty?: 0 | 1 }
@@ -46,6 +58,7 @@ interface SyncResponse {
   changes: Partial<Record<SyncTable, Rec[]>>
   more: boolean
   rev: number
+  health?: unknown
 }
 
 export interface PingResponse {
@@ -54,6 +67,7 @@ export interface PingResponse {
   rev: number
   sheetUrl: string
   counts: Record<SyncTable, number>
+  health?: unknown
 }
 
 export class SyncError extends Error {
@@ -83,12 +97,32 @@ const safeSheetUrl = (u: unknown) => (typeof u === 'string' && SHEET_URL.test(u)
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const HEALTH_NUM = [
+  'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd', 'efficiency', 'napMin',
+  'restingHr', 'hrv', 'steps', 'spo2', 'weightKg', 'breathRate', 'skinTempDelta',
+]
+const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+
+/** The backend's health status, or undefined if it is missing or malformed. */
+function cleanHealth(h: unknown): HealthStatus | undefined {
+  if (!h || typeof h !== 'object') return undefined
+  const o = h as Record<string, unknown>
+  const time = (v: unknown) => (isNum(v) ? (v as number) : null)
+  return {
+    enabled: o.enabled === true,
+    lastRun: time(o.lastRun),
+    lastOk: time(o.lastOk),
+    error: typeof o.error === 'string' && /^[a-z-]{1,40}$/.test(o.error) ? o.error : null,
+    latest: typeof o.latest === 'string' && DATE_RE.test(o.latest) ? o.latest : null,
+  }
+}
 /** Shape check for records coming from the server; anything odd is ignored instead of stored. */
 function validRemote(t: SyncTable, r: unknown): r is Rec {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return false
   const o = r as Record<string, unknown>
   if (typeof o.updatedAt !== 'number' || !Number.isFinite(o.updatedAt)) return false
-  if (t === 'health') return typeof o.date === 'string' && DATE_RE.test(o.date)
+  if (t === 'health')
+    return typeof o.date === 'string' && DATE_RE.test(o.date) && HEALTH_NUM.every((k) => o[k] === undefined || isNum(o[k]))
   if (typeof o.id !== 'string' || !ID_RE.test(o.id)) return false
   if (t === 'entries') return typeof o.trackerId === 'string' && typeof o.date === 'string' && DATE_RE.test(o.date)
   if (t === 'areas' || t === 'trackers') return typeof o.name === 'string'
@@ -125,6 +159,7 @@ let status: SyncStatus = {
   pending: 0,
   lastSyncAt: load()?.lastSyncAt ?? null,
   sheetUrl: safeSheetUrl(load()?.sheetUrl),
+  health: cleanHealth(load()?.health),
 }
 const listeners = new Set<() => void>()
 
@@ -238,6 +273,7 @@ async function runSync(conn: Stored) {
   let since = conn.lastRev
   let pushed = 0
   let pulled = 0
+  let health: HealthStatus | undefined
   const total = await dirtyCount()
   for (let round = 0; round < 500; round++) {
     const push: Partial<Record<SyncTable, Rec[]>> = {}
@@ -255,6 +291,7 @@ async function runSync(conn: Stored) {
     if (typeof res.rev !== 'number' || !Number.isFinite(res.rev) || res.rev < 0)
       throw new SyncError('bad-response', 'The backend sent an unexpected answer.')
     await apply(push, res)
+    health = cleanHealth(res.health) ?? health
     since = res.rev
     save({ ...conn, lastRev: since })
     pushed += sending
@@ -264,7 +301,7 @@ async function runSync(conn: Stored) {
     // another round only while the server has more for us or this push was a full batch
     if (!res.more && sending < PUSH_BATCH) break
   }
-  return { pushed, pulled }
+  return { pushed, pulled, health }
 }
 
 // ---------------------------------------------------------------- scheduling
@@ -290,10 +327,10 @@ export function syncNow(): Promise<void> {
   running = (async () => {
     setStatus({ phase: 'syncing', progress: undefined })
     try {
-      await runSync(conn)
+      const { health } = await runSync(conn)
       const at = Date.now()
-      save({ ...(load() ?? conn), lastSyncAt: at })
-      setStatus({ phase: 'idle', error: undefined, progress: undefined, lastSyncAt: at })
+      save({ ...(load() ?? conn), lastSyncAt: at, health })
+      setStatus({ phase: 'idle', error: undefined, progress: undefined, lastSyncAt: at, health })
     } catch (e) {
       const err = e instanceof SyncError ? e : new SyncError('error', String(e))
       const offline = err.code === 'offline' || err.code === 'network'
@@ -348,7 +385,7 @@ export async function connect(url: string, key: string): Promise<PingResponse> {
   const conn = { url: url.trim(), key: key.trim() }
   const ping = await testConnection(conn.url, conn.key)
   const sheetUrl = safeSheetUrl(ping.sheetUrl)
-  save({ ...conn, lastRev: 0, lastSyncAt: null, sheetUrl })
+  save({ ...conn, lastRev: 0, lastSyncAt: null, sheetUrl, health: cleanHealth(ping.health) })
   await db.transaction('rw', SYNC_TABLES.map(table), async () => {
     for (const t of SYNC_TABLES) await table(t).toCollection().modify({ dirty: 1 })
   })
@@ -361,6 +398,21 @@ export async function connect(url: string, key: string): Promise<PingResponse> {
   }
   localStorage.setItem('orbit.mode', 'drive')
   return ping
+}
+
+/**
+ * Asks the backend to read Google Health now (it skips the call if it checked in the last 5 minutes),
+ * then syncs so new nights show up. Returns the backend's health status.
+ */
+export async function fetchHealthNow(): Promise<HealthStatus | undefined> {
+  const conn = load()
+  if (!conn || mode === 'demo') return undefined
+  const res = await call<{ ok: true; health?: unknown }>(conn, { op: 'health', run: true }, 90000)
+  const health = cleanHealth(res.health)
+  save({ ...(load() ?? conn), health })
+  setStatus({ health })
+  await syncNow()
+  return health
 }
 
 /** Stops syncing on this device. Local data stays; the Drive database is not touched. */

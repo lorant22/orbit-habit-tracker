@@ -29,6 +29,7 @@ function setup() {
 
   if (!props.getProperty('ORBIT_KEY')) props.setProperty('ORBIT_KEY', newKey_());
   if (!props.getProperty('ORBIT_REV')) props.setProperty('ORBIT_REV', '0');
+  if (created) props.setProperty('ORBIT_SCHEMA', String(SCHEMA_VERSION));
   ensureBackupTrigger_();
 
   console.log(

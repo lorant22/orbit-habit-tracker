@@ -1,35 +1,64 @@
 # Orbit – biztonság
 
 Ez a leírás azt rögzíti, mitől véd az Orbit, hogyan, és mi marad a te feladatod. Az 5. mérföldkő előtt
-(2026-12-10) egy biztonsági átnézés után készült. **Fontos dokumentum, ne töröld.**
+(2026-12-10) egy biztonsági átnézés után készült, a 6. mérföldkőnél (Google Health, 2026-12-14) kiegészült.
+**Fontos dokumentum, ne töröld.**
 
 ## Röviden
 
 - **Az Orbit nem kér hozzáférést a Google-fiókod többi részéhez.** A háttér-script csak a saját maga által
   létrehozott fájlokat látja: az `Orbit` mappát, az „Orbit DB” táblázatot és a mentéseket. Gmailt, Naptárt,
-  Fotókat és a Drive többi fájlját nem éri el. Jelszót vagy Google-tokent sem az app, sem a háttér nem lát.
+  Fotókat és a Drive többi fájlját nem éri el. Jelszót vagy Google-tokent az app nem lát.
+- **Az egészségadatot csak olvassa.** A 6. mérföldkőtől a háttér a Google Health-ből olvassa az alvást, a pulzust
+  és a lépéseket. Írni vagy törölni ott nem tud. A Google Cloud projekt „Personal” típusú, így csak a te fiókod
+  adhat rá engedélyt.
 - **Az Orbit-adatokhoz a titkos kulcs kell.** Kulcs nélkül a háttér semmit nem ad ki és semmit nem fogad el.
 - **A legrosszabb eset**, ha valaki megszerzi a kulcsot: olvashatja és módosíthatja az Orbit-adataidat
   (szokások, idők, alvás). A Google-fiókodhoz ekkor sem fér hozzá. Ellenszer: `rotateKey()`.
 
 ## Mit lát a script a Google-fiókodból
 
-Az `appsscript.json` két engedélyt kér, és csak ezeket:
+Az `appsscript.json` ezeket az engedélyeket kéri, és csak ezeket (egy teszt figyeli a pontos listát):
 
 | Engedély | Mit jelent a jóváhagyó képernyőn | Mire kell |
 |----------|----------------------------------|-----------|
 | `drive.file` | *See, edit, create and delete only the specific Google Drive files you use with this app* | Orbit mappa, Orbit DB, mentések |
-| `script.scriptapp` | *Allow this application to run when you are not present* | heti mentés időzítője |
+| `script.scriptapp` | *Allow this application to run when you are not present* | heti mentés, 2 óránkénti egészség-letöltés |
+| `script.external_request` | *Connect to an external service* | a Google Health API hívása (lásd lent) |
+| `googlehealth.sleep.readonly` | alvásadat **olvasása** | éjszakák, alvásfázisok |
+| `googlehealth.health_metrics_and_measurements.readonly` | egészségmérések **olvasása** | nyugalmi pulzus, HRV, SpO2, légzés, bőrhőmérséklet, súly |
+| `googlehealth.activity_and_fitness.readonly` | aktivitás **olvasása** | napi lépésszám |
 
 Ezért használja a kód a Sheets és Drive REST API-t (`Sheets`, `Drive` szolgáltatás) a kényelmesebb
 `SpreadsheetApp`/`DriveApp` helyett: azok az **összes** táblázatodhoz, illetve fájlodhoz kérnének hozzáférést.
 Egy automatikus teszt figyeli, hogy ezek a széles hozzáférésű szolgáltatások ne kerüljenek vissza a kódba.
 
-**Ha a `setup()` futtatásakor a Google ennél több engedélyt kér (például „all your spreadsheets”, Gmail),
-ne engedélyezd, hanem szólj.**
+**Ha a `setup()` vagy a `setupHealth()` futtatásakor a Google ennél több engedélyt kér (például „all your
+spreadsheets”, Gmail, Google Health írás), ne engedélyezd, hanem szólj.**
 
-A „Google hasn't verified this app” figyelmeztetés várható. A script a sajátod, a te fiókodban fut, és nem
-megy át Google-ellenőrzésen.
+### Google Health (6. mérföldkő)
+
+- **A háttér a saját engedélyével olvas** (`ScriptApp.getOAuthToken`). Nincs OAuth kliens-titok, API-kulcs vagy
+  eltárolt refresh token, amit el lehetne lopni; a tokent a Google kezeli a script mögött.
+- **Az egyetlen kifelé menő hívás:** a `Health.js` `healthFetch_` függvénye.
+  - Csak `https://health.googleapis.com/v4/users/me/` alatti, előre rögzített útvonalakra küld (azonosító,
+    adatpont-lista, napi lépésösszesítő).
+  - Átirányítást nem követ, így a token nem juthat el más címre.
+  - A naplóba csak HTTP-kódot és rövid hibaokot ír (például `ACCOUNT_NOT_LINKED`), egészségadatot és a Google
+    hibaüzenetét nem.
+  - Teszt ellenőrzi, hogy a kódban nincs más `UrlFetchApp` hívás és más cím.
+- **„Personal” Google Cloud projekt** ([health-setup.md](health-setup.md), 1. lépés).
+  - A Google szerint ilyenkor csak a projektet létrehozó fiók adhat engedélyt; más fiók `client_user_mismatch`
+    hibát kap.
+  - Nincs 100 fős korlát és 7 napos lejárat, és nem jelenik meg a „nem ellenőrzött app” képernyő.
+  - Tartalék: „External” projekt *In production* állapotban. Ez is lejárat nélküli, de megjelenik a
+    figyelmeztetés (a script a sajátod, a te fiókodban fut).
+- **Az app semmit nem lát a Google-ból.** Az egészségsorok a meglévő kulcsos szinkronnal jönnek. Az app a
+  háttér egészség-állapotából csak időpontokat és rövid hibakódokat kap. A beérkező egészségsorok minden
+  számmezőjét ellenőrzi.
+- **Kulcs-szivárgás esetén** az illető az Orbit-másolatot (alvás, pulzus, lépés) olvashatná, a Google Health
+  fiókodhoz nem férne hozzá. Ellenszer ugyanaz: `rotateKey()`.
+- **Kikapcsolás:** `disableHealth()` (az időzítő törlődik, a sorok maradnak).
 
 ## A háttér védelme (`v1/backend/src`)
 
@@ -93,8 +122,9 @@ megy át Google-ellenőrzésen.
    - A GitHub különösen fontos: aki a repódba tud pusholni, az megváltoztathatja a telefonodon futó appot.
 2. **A kulcsot és a kapcsolódási kódot csak magadnak add át,** lehetőleg jelszókezelőn keresztül.
    - Ha kiszivárgott: Apps Script szerkesztő → `rotateKey()`, utána az eszközök újracsatlakoztatása.
-3. **Az Apps Script projektet és az Orbit DB táblázatot ne oszd meg senkivel.**
-   - Aki szerkesztheti a scriptet, az a te nevedben futó kódot írhat.
+3. **Az Apps Script projektet, az Orbit DB táblázatot és a Google Cloud projektet ne oszd meg senkivel.**
+   - Aki szerkesztheti a scriptet, az a te nevedben futó kódot írhat, a te engedélyeiddel (most már az
+     egészségadatod olvasásával együtt).
 4. **Zárold a készülékeidet.** A kulcs az eszközön, az app tárhelyén van; aki a feloldott laptopodhoz vagy
    böngészőprofilodhoz hozzáfér, kiolvashatja.
 5. **A `lorant22.github.io` cím közös** az összes GitHub Pages oldaladdal, és a böngésző egy címhez egy tárhelyet ad.
@@ -107,6 +137,8 @@ megy át Google-ellenőrzésen.
 
 1. Apps Script szerkesztő → `rotateKey()`, majd az eszközök újracsatlakoztatása.
 2. A Google-fiók biztonsági ellenőrzése: <https://myaccount.google.com/security-checkup>. A *Third-party connections*
-   alatt csak az „Orbit backend” és a clasp legyen ott, a vártaknál nem több engedéllyel.
-3. Az Apps Script **Executions** nézete mutatja a futásokat és a hibákat.
-4. Régi állapot visszaállítása: az `Orbit/Backups` heti mentései, vagy az Orbit DB *Verzióelőzmények* menüje.
+   alatt csak az „Orbit backend” (a fenti táblázat engedélyeivel) és legfeljebb a clasp legyen ott.
+3. A Google Cloud konzolban az Orbit Health projekt **IAM** oldalán csak a te fiókod szerepeljen, és a
+   *Credentials* oldalon ne legyen API-kulcs vagy OAuth kliens, amit nem te hoztál létre.
+4. Az Apps Script **Executions** nézete mutatja a futásokat és a hibákat.
+5. Régi állapot visszaállítása: az `Orbit/Backups` heti mentései, vagy az Orbit DB *Verzióelőzmények* menüje.

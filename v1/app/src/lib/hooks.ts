@@ -50,6 +50,17 @@ export function useRunningTimers(): Entry[] {
   )
 }
 
+/** The health row of one wake-up date (undefined while loading, null if there is none). */
+export function useHealthDay(date: string): HealthDay | null | undefined {
+  return useLiveQuery(
+    async () => {
+      const h = await db.health.get(date)
+      return h && !h.deleted ? h : null
+    },
+    [date],
+  )
+}
+
 export function useHealthFrom(from: string): HealthDay[] | undefined {
   return useLiveQuery(
     async () => (await db.health.where('date').aboveOrEqual(from).toArray()).filter((h) => !h.deleted),

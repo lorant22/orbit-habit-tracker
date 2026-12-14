@@ -8,10 +8,10 @@ import { Ring } from '../components/ui'
 import { addEntry, setRating, startTimer, stopTimer, toggleCheck } from '../lib/actions'
 import { addDays, prettyDate, relativeDayLabel, weekdayName } from '../lib/dates'
 import { fmtClock, fmtMinutes } from '../lib/format'
-import { useAreas, useEntriesFrom, useIsDesktop, useNow, useRunningTimers, useToday, useTrackers } from '../lib/hooks'
+import { useAreas, useEntriesFrom, useHealthDay, useIsDesktop, useNow, useRunningTimers, useToday, useTrackers } from '../lib/hooks'
 import { aggregate, goalProgress, isDoneFor, isRunning, minutesByArea, streak, type DayMap } from '../lib/stats'
 import { colorOf, useTheme } from '../lib/theme'
-import type { Entry, Tracker } from '../lib/types'
+import type { Entry, HealthDay, Tracker } from '../lib/types'
 
 export function Today() {
   useTheme() // re-render on theme change (colours are resolved in JS for some elements)
@@ -114,6 +114,8 @@ export function Today() {
           </div>
         </div>
       </section>
+
+      <LastNight date={date} isToday={isToday} />
 
       {running.length > 0 && (
         <div className="timers">
@@ -237,5 +239,67 @@ export function Today() {
       />
       <TrackerEditor tracker={editing} areas={areas} onClose={() => setEditing(null)} />
     </div>
+  )
+}
+
+type StageKey = keyof Pick<HealthDay, 'deepMin' | 'lightMin' | 'remMin' | 'awakeMin'>
+
+/** The night that ended on `date` (health rows are dated by wake-up day). Hidden when there is none. */
+function LastNight({ date, isToday }: { date: string; isToday: boolean }) {
+  const h = useHealthDay(date)
+  if (!h || h.sleepMin === undefined) return null
+  // same order and colours as the Insights sleep-stage chart
+  const stages: { k: StageKey; label: string; color: string }[] = [
+    { k: 'deepMin', label: 'Deep', color: colorOf('violet') },
+    { k: 'lightMin', label: 'Light', color: colorOf('teal') },
+    { k: 'remMin', label: 'REM', color: colorOf('blue') },
+    { k: 'awakeMin', label: 'Awake', color: colorOf('amber') },
+  ]
+  const shown = stages.filter((s) => (h[s.k] ?? 0) > 0)
+  const clock = (ms?: number) => (ms ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null)
+  const from = clock(h.sleepStart)
+  const to = clock(h.sleepEnd)
+  return (
+    <a className="card last-night" href="#/insights" aria-label={`${isToday ? 'Last night' : 'That night'}: ${fmtMinutes(h.sleepMin)} asleep. Open Insights`}>
+      <UI.Moon size={18} className="ln-icon" />
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <span>
+            <span className="ln-label">{isToday ? 'Last night' : 'That night'}</span> <b className="num">{fmtMinutes(h.sleepMin)}</b> asleep
+          </span>
+          {from && to && (
+            <span className="faint num" style={{ fontSize: 12.5 }}>
+              {from} → {to}
+            </span>
+          )}
+        </div>
+        {shown.length > 1 && (
+          <div className="ln-bar" aria-hidden="true">
+            {shown.map((s) => (
+              <i key={s.k} style={{ flexGrow: h[s.k], background: s.color }} />
+            ))}
+          </div>
+        )}
+        <div className="legend ln-legend">
+          {shown.map((s) => (
+            <span key={s.k}>
+              <i style={{ background: s.color }} />
+              {s.label} <span className="num">{fmtMinutes(h[s.k] ?? 0)}</span>
+            </span>
+          ))}
+          {h.restingHr !== undefined && (
+            <span>
+              Resting HR <span className="num">{h.restingHr}</span>
+            </span>
+          )}
+          {h.hrv !== undefined && (
+            <span>
+              HRV <span className="num">{Math.round(h.hrv)} ms</span>
+            </span>
+          )}
+        </div>
+      </div>
+      <UI.ChevronRight size={18} className="faint" />
+    </a>
   )
 }

@@ -106,6 +106,12 @@ export interface HealthDay extends SyncFields {
   steps?: number
   spo2?: number
   weightKg?: number
+  /** minutes asleep in naps that day (outside the main sleep) */
+  napMin?: number
+  /** breaths per minute during sleep */
+  breathRate?: number
+  /** nightly skin temperature minus the personal baseline, °C */
+  skinTempDelta?: number
   source: 'google-health' | 'apple-health' | 'manual' | 'demo'
 }
 

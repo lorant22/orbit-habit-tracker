@@ -1,5 +1,6 @@
 // In-memory stand-ins for the Google services the backend uses: the Sheets v4 and Drive v3 advanced
-// services, PropertiesService, LockService, ContentService, ScriptApp, Utilities and Session. Only what the
+// services, PropertiesService, LockService, ContentService, ScriptApp, Utilities, Session and UrlFetchApp
+// (answered by the fake Google Health API in fake-health.mjs). Only what the
 // backend calls is implemented, but strictly: writes past a tab's grid fail like the real API, and every
 // value write records its valueInputOption. Used by the tests and by the local dev server.
 import { randomUUID } from 'node:crypto'
@@ -7,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import { fakeUrlFetch, newHealthState } from './fake-health.mjs'
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src')
 const SHEET_MIME = 'application/vnd.google-apps.spreadsheet'
@@ -27,7 +29,8 @@ export function loadBackend() {
   const files = new Map() // Drive files by id
   const triggers = []
   const logs = []
-  const calls = { valueWrites: [], batchGets: 0, structural: [] }
+  const calls = { valueWrites: [], batchGets: 0, structural: [], fetches: [] }
+  const health = newHealthState()
   let sheetIds = 100
   let clock = Date.parse('2026-12-01T00:00:00Z')
 
@@ -69,6 +72,17 @@ export function loadBackend() {
             if (r.appendDimension) {
               const s = b.sheets.find((x) => x.properties.sheetId === r.appendDimension.sheetId)
               s.properties.gridProperties.rowCount += r.appendDimension.length
+              return {}
+            }
+            if (r.insertDimension) {
+              const { sheetId, dimension, startIndex, endIndex } = r.insertDimension.range
+              const s = b.sheets.find((x) => x.properties.sheetId === sheetId)
+              if (dimension !== 'COLUMNS') throw new Error('only COLUMNS in the fake')
+              const n = endIndex - startIndex
+              s.cells.forEach((line) => {
+                if (line && line.length > startIndex) line.splice(startIndex, 0, ...Array(n).fill(''))
+              })
+              s.properties.gridProperties.columnCount += n
               return {}
             }
             if (r.deleteSheet) {
@@ -174,14 +188,25 @@ export function loadBackend() {
     },
     ScriptApp: {
       WeekDay: { SUNDAY: 'SUNDAY' },
-      getProjectTriggers: () => triggers,
+      getProjectTriggers: () => [...triggers],
+      deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
+      getOAuthToken: () => 'fake-oauth-token',
       newTrigger: (fn) => {
-        const t = { getHandlerFunction: () => fn }
-        const b = { timeBased: () => b, everyWeeks: () => b, onWeekDay: () => b, atHour: () => b, create: () => (triggers.push(t), t) }
+        const t = { getHandlerFunction: () => fn, every: null }
+        const b = {
+          timeBased: () => b,
+          everyWeeks: (n) => ((t.every = `${n}w`), b),
+          everyHours: (n) => ((t.every = `${n}h`), b),
+          onWeekDay: () => b,
+          atHour: () => b,
+          create: () => (triggers.push(t), t),
+        }
         return b
       },
     },
+    UrlFetchApp: fakeUrlFetch(health, calls.fetches),
     Utilities: {
+      sleep: () => {},
       getUuid: () => randomUUID(),
       newBlob: (data) => ({ getDataAsString: () => data }),
       formatDate: (d, _tz, fmt) => (fmt.includes('HH') ? d.toISOString().slice(0, 16).replace('T', ' ') : d.toISOString().slice(0, 10)),
@@ -201,7 +226,7 @@ export function loadBackend() {
     return b?.sheets.find((s) => s.properties.title === title)?.cells ?? null
   }
   const tabs = () => books.get(props.get('ORBIT_SHEET_ID'))?.sheets.map((s) => s.properties) ?? []
-  return { ctx, props, books, files, triggers, logs, calls, cells, tabs }
+  return { ctx, props, books, files, triggers, logs, calls, cells, tabs, health }
 }
 
 /** Calls doPost like the Apps Script runtime does and parses the JSON answer. */

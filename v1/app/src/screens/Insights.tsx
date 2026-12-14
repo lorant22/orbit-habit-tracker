@@ -47,13 +47,19 @@ export function Insights() {
       {mode === 'demo' ? (
         <div className="note">
           <UI.Moon size={16} />
-          <span>Demo sleep data. Real nights arrive from your Fitbit Air through Google Health in milestone 6.</span>
+          <span>Demo sleep data. With your own data, nights come from your Fitbit Air through Google Health.</span>
         </div>
       ) : (
         !healthRows.length && (
           <div className="note">
             <UI.Moon size={16} />
-            <span>No sleep data yet. Google Health sync (Fitbit Air) comes in milestone 6.</span>
+            <span>
+              No sleep data yet. Nights come from your Fitbit Air through Google Health: connect Drive sync, then follow the{' '}
+              <a href="https://github.com/lorant22/orbit-habit-tracker/blob/main/v1/docs/health-setup.md" target="_blank" rel="noreferrer">
+                health setup guide
+              </a>{' '}
+              (More → Data and sync shows the status).
+            </span>
           </div>
         )
       )}
