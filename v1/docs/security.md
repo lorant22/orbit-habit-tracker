@@ -139,6 +139,7 @@ spreadsheets”, Gmail, Google Health írás), ne engedélyezd, hanem szólj.**
 2. A Google-fiók biztonsági ellenőrzése: <https://myaccount.google.com/security-checkup>. A *Third-party connections*
    alatt csak az „Orbit backend” (a fenti táblázat engedélyeivel) és legfeljebb a clasp legyen ott.
 3. A Google Cloud konzolban az Orbit Health projekt **IAM** oldalán csak a te fiókod szerepeljen, és a
-   *Credentials* oldalon ne legyen API-kulcs vagy OAuth kliens, amit nem te hoztál létre.
+   *Credentials* oldalon ne legyen API-kulcs, és OAuth kliensből csak a Personal varázsló által létrehozott
+   (az Orbit ezt sem használja; a titkát nem kell megőrizni).
 4. Az Apps Script **Executions** nézete mutatja a futásokat és a hibákat.
 5. Régi állapot visszaállítása: az `Orbit/Backups` heti mentései, vagy az Orbit DB *Verzióelőzmények* menüje.

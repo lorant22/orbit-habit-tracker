@@ -29,16 +29,24 @@ Ha ez hiányzik, a `setupHealth()` a „not linked to Google Health” hibával 
 
 ## 1. Google Cloud projekt „Personal” módban
 
-1. Böngészőben lépj be a Google-fiókoddal, és nyisd meg:
-   <https://console.cloud.google.com/auth/overview/personal>
-2. Kövesd a varázslót:
-   - **Projekt:** hozz létre egy újat, például `Orbit Health` néven.
-   - **App name:** `Orbit`.
-   - **Support e-mail:** a saját címed. Ez csak a Google-fiókodon belül látszik, a repóba nem kerül.
-   - **Típus: Personal.** Ezt később nem lehet átállítani, és nem is kell.
-   - A felhasználási feltételeket (Terms of Service) neked kell elfogadnod.
-3. Jegyezd fel a **projekt számát** (*Project number*, csak számjegyek). Helye: a konzol tetején a projektválasztó
-   melletti **⋮ → Project settings**, vagy a **Cloud overview → Dashboard** kártyája.
+A laptopon, Chrome-ban (ahol be vagy lépve a Google-fiókodba):
+
+1. Nyisd meg a Personal mód varázslóját: <https://console.cloud.google.com/auth/overview/personal>.
+   Ha a konzolt először használod, előbb az országot és a feltételeket kéri.
+2. A varázsló mezői (a Google leírása szerint, a felirat kicsit eltérhet):
+   - **Personal mode project** → **Create a new project**. Alapból `personal-mode-app` nevű projekt jön létre; ez jó így.
+   - **Application type** → **Desktop app**. Ez a legegyszerűbb, mert nem kér átirányítási címet.
+   - A *„Use this client for an AI-powered agent”* négyzetet **hagyd üresen**.
+   - Pipáld be a felhasználási feltételeket (Terms of Service) → **Continue**.
+   - Ha a varázsló app nevet vagy support e-mailt is kér: `Orbit`, illetve a saját címed (ez csak a Google-fiókodon
+     belül látszik, a repóba nem kerül).
+3. A végén megjelenik egy **„OAuth client created”** ablak *Client ID*-val és *Client secret*-tel.
+   - Az Orbitnak **nincs rá szüksége**: a háttér a script saját engedélyével olvas.
+   - **Ne másold ki és ne töltsd le** (*Download JSON*), csak zárd be az ablakot.
+   - Personal módban ezzel a klienssel úgyis csak a te fiókod adhatna engedélyt.
+4. Jegyezd fel a **projekt számát** (*Project number*, csak számjegyekből áll; a *Project ID* nem jó).
+   - Helye: a konzol jobb felső sarkában **⋮ (More) → Project settings**.
+   - Ellenőrizd, hogy a konzol tetején a projektválasztóban ez a projekt (`personal-mode-app`) van kiválasztva.
 
 **Ha a Personal oldal nem érhető el:** régi típusú „External” projektet is lehet használni, de akkor a
 *Publishing status* legyen **In production**. *Testing* állapotban a Google 7 nap után lejárttá teszi az
@@ -47,7 +55,9 @@ this app” figyelmeztetés: ez a saját scripted, az **Advanced → Go to Orbit
 
 ## 2. A három API bekapcsolása ugyanebben a projektben
 
-**APIs & Services → Library**, keresd meg és kapcsold be (**Enable**) egyenként:
+Ugyanebben a projektben (felül a projektválasztóban `personal-mode-app` legyen): **☰ menü → APIs & Services →
+Enable APIs and Services** (vagy közvetlenül <https://console.cloud.google.com/apis/library>). A keresőbe írd be
+az API nevét → kattints a találatra → **Enable**. Egyenként ezt a hármat:
 
 | API | Mire kell |
 |-----|-----------|
@@ -59,13 +69,18 @@ Ha a konzol a **Data access** oldalon a scope-ok felvételét kéri, add hozzá 
 `googlehealth.sleep.readonly`, `googlehealth.health_metrics_and_measurements.readonly`,
 `googlehealth.activity_and_fitness.readonly`.
 
-API-kulcsot vagy OAuth klienst (*Credentials → Create credentials*) **ne** hozz létre, nincs rá szükség.
+További API-kulcsot vagy OAuth klienst (*Credentials → Create credentials*) **ne** hozz létre, nincs rá szükség.
+(Az 1. lépés varázslója által létrehozott klienst sem használja az Orbit.)
 
 ## 3. Az Apps Script átkötése a projektre
 
-1. Nyisd meg az Orbit háttér projektjét: <https://script.google.com> → **Orbit backend**.
+1. Nyisd meg az Orbit háttér projektjét: <https://script.google.com> → **My Projects** → **Orbit backend**.
 2. Bal oldalt **Project Settings** (fogaskerék) → **Google Cloud Platform (GCP) Project** → **Change project**.
 3. Írd be az 1. lépésben feljegyzett **projektszámot** → **Set project**.
+
+A Google dokumentációja nem írja le kifejezetten, hogy Personal típusú projekt beállítható-e itt. Ha a
+**Set project** hibát ad, ne próbálkozz tovább, hanem szólj: a tartalék megoldás egy „External” projekt
+*In production* állapotban (lásd az 1. lépés végét).
 
 Ez egyirányú lépés: az Apps Script alapértelmezett projektjére nem lehet visszaváltani, de erre nincs is szükség.
 A váltás után az eddigi engedély érvényét veszti. Az 5. lépésig a szinkron „server-error”-t adhat, ez várható.
