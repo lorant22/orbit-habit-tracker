@@ -1,10 +1,11 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-15 (6. mérföldkő: két scriptes felépítés, élesítés folyamatban)
+Utolsó frissítés: 2026-12-15 (6. mérföldkő élesben)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
   a setup() lefutott, a laptop csatlakoztatva (2026-12-10).
-- 6. mérföldkő (Google Health / Fitbit Air):
+- 6. mérföldkő (Google Health / Fitbit Air): ÉLESBEN 2026-12-15. Az „Orbit Health” OAuth kliens kész,
+  authorizeHealth() és setupHealth() lefutott; 15 percenként frissít. A clasp kijelentkezett.
   - 2026-12-14: egy scriptes változat (7dbe638, push-olva). Élesben a Google elutasította az engedélykérést:
     400 invalid_request, „scopes that cannot be requested together” (drive.file + googlehealth.*).
     A háttér addig visszaállt az M5 kódra; a felhasználó a setup()-ot újrafuttatta, a szinkron működött.
@@ -46,19 +47,13 @@ HOL TART
 - 2026-12-10: a felhasználó lefuttatta a setup()-ot (létrejött az Orbit mappa és az „Orbit DB” Sheet),
   és csatlakoztatta a laptopot. Az élő web app válasza: ready:true.
 - Hátravan: a 6. mérföldkő élesítése (lásd KÖVETKEZŐ LÉPÉSEK
-1. Felhasználó (v1/docs/health-setup.md 4., 6–7. lépés):
-   - Cloud konzol → Google Auth Platform → Clients → „Orbit Health” Web application kliens,
-     redirect URI: https://script.google.com/macros/d/<Orbit Health Script ID>/usercallback;
-   - Orbit Health → Script Properties: ORBIT_GOOGLE_CLIENT_ID és ORBIT_GOOGLE_CLIENT_SECRET
-     (ORBIT_BACKEND_URL és ORBIT_HEALTH_KEY már megvan);
-   - Orbit Health → authorizeHealth() → link → csak a 3 Google Health olvasási engedély;
-   - Orbit Health → setupHealth().
-2. Ellenőrzés: Execution log, Health lap vs. Google Health app, az app Health szakasza; végül clasp logout
-   (npm --prefix v1/backend run logout).
-3. Az M6 commitok push-a GitHubra (felhasználói jóváhagyással) → az élő app megkapja az új Health szakaszt.
+1. Az M6 commitok push-a GitHubra (felhasználói jóváhagyással) → az élő app megkapja az új Health szakaszt.
    Addig az élő app régi változatában a Fetch now gomb hibát ad (a háttér már nem ismeri az op 'health'-et).
-4. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone csatlakoztatása, ha még nincs meg.
-5. 7. mérföldkő: összefüggés-labor, Shortcuts/NFC. Utána a ROADMAP 8–12. (teendők, jegyzetek, Notion, Claude, napi tervező).
+2. Ellenőrzés a push után: More → Data and sync → Health „On”, „updated … · checks every 15 minutes”;
+   Ma képernyő „Last night” kártya; a Health lap néhány éjszakája vs. a Google Health app.
+3. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
+   csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
+4. 7. mérföldkő: összefüggés-labor, Shortcuts/NFC. Utána a ROADMAP 8–12. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
 - npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).

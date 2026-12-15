@@ -12,7 +12,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 3 | Grafikonok: **Stats** dashboard (testreszabható widgetek), tracker-részletoldal, **Insights** (alvás, egészség) | ✅ kész |
 | 4 | **Design Lab**: 8 téma, elrendezések, mentett változatok, A/B váltó, húzható Stats widgetek | ✅ kész |
 | 5 | **Drive-szinkron**: Apps Script háttér + „Orbit DB” Google Sheet + szinkronmotor | ✅ kész, élesben (2026-12-10) |
-| 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés egy külön scriptből; „Last night” kártya | 🔧 mindkét script fent van a Google-fiókban; az Orbit Health beállítása (kulcs, `setupHealth()`) hátravan |
+| 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés egy külön scriptből; „Last night” kártya | ✅ élesben (2026-12-15): az Orbit Health belépett, a `setupHealth()` lefutott |
 | 7 | Összefüggés-labor, Shortcuts/NFC receptek, élesítés | ⏳ |
 
 ## Futtatás fejlesztés közben
@@ -346,8 +346,11 @@ Beállítás: [`docs/health-setup.md`](docs/health-setup.md).
     6 órás figyelmeztetés és a „Last night” kártya rendben, konzolhiba nélkül.
   - Élesben: a háttér @3 verziója fut (`ready:true`), hibás kulcsra mindkét műveletnél `unauthorized`. Az
     „Orbit Health” script létrejött és feltöltve.
-- **Nem ellenőrizhető helyben:** a valódi Google Health válaszok. Az első valódi letöltés után össze kell vetni a
-  Health lapot a Google Health app adataival.
+  - **Élesben (2026-12-15):** a felhasználó létrehozta az „Orbit Health” OAuth klienst, lefutott az
+    `authorizeHealth()` és a `setupHealth()`, hiba nélkül. A háttér `ready:true`. A clasp kijelentkezett
+    (a `~/.clasprc.json`-ban nincs token).
+- **Még érdemes ellenőrizni:** a Health lap néhány éjszakáját össze kell vetni a Google Health app adataival
+  (alvásidő, fázisok, pulzus).
 
 ## Távlati terv
 
