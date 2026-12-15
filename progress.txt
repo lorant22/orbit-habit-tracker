@@ -18,6 +18,12 @@ HOL TART
     - Mindkét script a „personal-mode-app” Personal Cloud projektet használja (az Orbit Health-et még át kell kötni).
     - app: Fetch now gomb megszűnt; „updated … · checks every 15 minutes”, 6 óránál régebbi jelzésnél figyelmeztetés.
     - 45 teszt (29 háttér + 16 Orbit Health; a teszt a valódi háttérkódnak küld 302-es átirányítással).
+  - 2026-12-15, második javítás: élesben az Orbit Health 403 DISALLOWED_OAUTH_SCOPES-t kapott (a Google Health
+    csak tisztán Google Health-scope-os tokent fogad el; az Apps Script tokenjében a script.* scope-ok is benne
+    vannak). Megoldás (a felhasználó jóváhagyta): saját Google-belépés (health/Auth.js, PKCE + state token),
+    „Orbit Health” Web application OAuth kliens a Personal projektben; az Orbit Health Apps Script engedélyei
+    csak external_request + scriptapp; refresh token a User Propertiesben (csak Google Health olvasás).
+    53 teszt (29 háttér + 24 Orbit Health).
     - doksi: health-setup.md átírva (két script, 0–8. lépés), security.md, sync-setup.md, README.
   - sémaverzió 2 (4 új Health oszlop, automatikus migráció az első szinkronkor).
   - GitHub Actions: Node 24-es action-verziók (checkout/setup-node/upload-pages-artifact/deploy-pages v5).
@@ -40,14 +46,16 @@ HOL TART
 - 2026-12-10: a felhasználó lefuttatta a setup()-ot (létrejött az Orbit mappa és az „Orbit DB” Sheet),
   és csatlakoztatta a laptopot. Az élő web app válasza: ready:true.
 - Hátravan: a 6. mérföldkő élesítése (lásd KÖVETKEZŐ LÉPÉSEK
-1. Felhasználó (v1/docs/health-setup.md 3., 5–7. lépés):
-   - Orbit Health → Project Settings → Change project → a personal-mode-app projektszáma;
-   - Orbit backend → showHealthKey() → kulcs kimásolása;
-   - Orbit Health → Script Properties: ORBIT_BACKEND_URL (a háttér /exec címe) és ORBIT_HEALTH_KEY;
-   - Orbit Health → setupHealth() (csak a 7. lépésben felsorolt engedélyek; Drive-ot NEM kérhet).
+1. Felhasználó (v1/docs/health-setup.md 4., 6–7. lépés):
+   - Cloud konzol → Google Auth Platform → Clients → „Orbit Health” Web application kliens,
+     redirect URI: https://script.google.com/macros/d/<Orbit Health Script ID>/usercallback;
+   - Orbit Health → Script Properties: ORBIT_GOOGLE_CLIENT_ID és ORBIT_GOOGLE_CLIENT_SECRET
+     (ORBIT_BACKEND_URL és ORBIT_HEALTH_KEY már megvan);
+   - Orbit Health → authorizeHealth() → link → csak a 3 Google Health olvasási engedély;
+   - Orbit Health → setupHealth().
 2. Ellenőrzés: Execution log, Health lap vs. Google Health app, az app Health szakasza; végül clasp logout
    (npm --prefix v1/backend run logout).
-3. A két M6 commit push-a GitHubra (felhasználói jóváhagyással) → az élő app megkapja az új Health szakaszt.
+3. Az M6 commitok push-a GitHubra (felhasználói jóváhagyással) → az élő app megkapja az új Health szakaszt.
    Addig az élő app régi változatában a Fetch now gomb hibát ad (a háttér már nem ismeri az op 'health'-et).
 4. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone csatlakoztatása, ha még nincs meg.
 5. 7. mérföldkő: összefüggés-labor, Shortcuts/NFC. Utána a ROADMAP 8–12. (teendők, jegyzetek, Notion, Claude, napi tervező).

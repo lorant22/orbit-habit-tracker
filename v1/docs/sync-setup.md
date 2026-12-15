@@ -104,7 +104,7 @@ függvényének újbóli futtatásával kell engedélyezni. A Google Health beá
 ## Fejlesztés és tesztek (helyben, Google nélkül)
 
 - `npm --prefix v1/backend test`: a két Apps Script projekt valódi kódja fut szimulált Google-szolgáltatásokon
-  (45 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
+  (53 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
   Health API-ból olvas, és a szimulált háttérnek küld, ugyanazzal az átirányítással, mint élesben.
 - `npm --prefix v1/backend run dev`: helyi háttérszerver a `http://127.0.0.1:8787` címen, kulcs: `orbit-local-dev-key`.
   Egy szimulált Orbit Health 30 generált éjszakát tölt be, és percenként újraolvas (`ORBIT_DEV_HEALTH=0` nélküle indul).

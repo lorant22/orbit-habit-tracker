@@ -1,17 +1,20 @@
 // Orbit Health – reads sleep and health data from Google Health and hands it to the Orbit backend.
 //
 // Why a second script: Google does not let one authorization combine the Google Health scopes with Drive
-// access (the consent fails with "scopes that cannot be requested together"). So this script holds only
-// read-only Google Health access, the right to run on a timer and the right to call the Orbit backend.
-// It cannot see Google Drive, Orbit DB or any other Orbit data, and it has no web app: nothing outside can
-// call it. The Orbit backend (Drive access only) stores what this script sends, using a health key that
-// is good for nothing else (Backend.js).
+// access (the consent fails with "scopes that cannot be requested together"), and Google Health refuses a
+// token that carries any other scope. So this script asks Apps Script only for the right to call out and
+// to run on a timer, and signs in to Google Health separately, read-only (Auth.js). It cannot see Google
+// Drive, Orbit DB or any other Orbit data, and it has no web app: nothing outside can call it. The Orbit
+// backend (Drive access only) stores what this script sends, using a health key that is good for nothing
+// else (Backend.js).
 //
 // Setup (docs/health-setup.md): Project Settings → Script Properties
-//   ORBIT_BACKEND_URL  the web app URL of the Orbit backend (https://script.google.com/macros/s/…/exec)
-//   ORBIT_HEALTH_KEY   printed by showHealthKey() in the Orbit backend
-// then run setupHealth() once. Every HEALTH_TRIGGER_MINUTES the last HEALTH_RECHECK_DAYS days are read
-// again (the watch can sync late and sleep stages are finalised after processing); unchanged data is not
+//   ORBIT_BACKEND_URL           the web app URL of the Orbit backend (https://script.google.com/macros/s/…/exec)
+//   ORBIT_HEALTH_KEY            printed by showHealthKey() in the Orbit backend
+//   ORBIT_GOOGLE_CLIENT_ID      the "Orbit Health" OAuth client of the Personal Cloud project
+//   ORBIT_GOOGLE_CLIENT_SECRET  its secret
+// then authorizeHealth() once (Google sign-in) and setupHealth(). Every HEALTH_TRIGGER_MINUTES the last
+// HEALTH_RECHECK_DAYS days are read again (the watch can sync late and sleep stages are finalised after processing); unchanged data is not
 // sent again, only a short "still alive" status.
 
 var HEALTH_BACKFILL_DAYS = 120; // the Fitbit Air is ~3 months old (2026-12); older days would be empty
@@ -29,6 +32,8 @@ var SENT_MAX_CHARS = 8000;
 function setupHealth() {
   try {
     config_();
+    oauthClient_();
+    healthToken_(false);
     healthFetch_('identity');
   } catch (e) {
     console.log(help_(codeOf_(e)));
@@ -51,19 +56,23 @@ function setupHealth() {
   return r;
 }
 
-/** Stops the import and tells the Orbit backend. The Health rows already in Orbit DB stay. */
+/**
+ * Stops the import, revokes the Google Health sign-in and tells the Orbit backend. The Health rows already
+ * in Orbit DB stay. To turn it on again: authorizeHealth(), then setupHealth().
+ */
 function disableHealth() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'healthPull') ScriptApp.deleteTrigger(t);
   });
   props_().deleteProperty('ORBIT_HEALTH_ON');
   props_().deleteProperty('ORBIT_SENT');
+  forgetHealthLogin_();
   try {
     sendToBackend_({ off: true });
   } catch (e) {
     console.log('The Orbit backend could not be told (' + codeOf_(e) + '); the app will show the import as stale.');
   }
-  console.log('Google Health import is off. Run setupHealth() to turn it on again.');
+  console.log('Google Health import is off and the Google Health sign-in is revoked. Run authorizeHealth(), then setupHealth() to turn it on again.');
 }
 
 /** Time trigger: re-reads the last few days. */
@@ -86,6 +95,7 @@ function runPull_(days) {
   var msg = { error: null };
   var text = null;
   try {
+    healthToken_(false); // a missing or revoked sign-in stops the whole read
     var got = fetchHealth_(from, to);
     if (got.failed.length) {
       msg.error = 'health-partial';
@@ -130,10 +140,12 @@ function help_(code) {
   return (
     {
       'not-configured':
-        'Fill in the Script Properties first (Project Settings → Script Properties): ORBIT_BACKEND_URL = the web app URL of the Orbit backend, ORBIT_HEALTH_KEY = the key printed by showHealthKey() in the Orbit backend.',
+        'Fill in the Script Properties first (Project Settings → Script Properties): ORBIT_BACKEND_URL = the web app URL of the Orbit backend, ORBIT_HEALTH_KEY = the key printed by showHealthKey() in the Orbit backend, ORBIT_GOOGLE_CLIENT_ID and ORBIT_GOOGLE_CLIENT_SECRET = the "Orbit Health" OAuth client (docs/health-setup.md).',
+      'health-not-authorized': 'Orbit Health is not signed in to Google Health yet. Run authorizeHealth(), open the link it prints and allow the three Google Health permissions, then run setupHealth().',
+      'health-token-scope': 'Google Health refused the token because it carries other permissions too. Run authorizeHealth() again and allow only the Google Health permissions.',
       'health-not-linked': 'Your Google account is not linked to Google Health yet. Open the Google Health app on your phone, sign in with this Google account, then run setupHealth() again.',
       'health-api-disabled': 'The Google Health API is not enabled in the Google Cloud project of this script. See docs/health-setup.md.',
-      'health-auth': 'The script is missing the Google Health permission. Run setupHealth() from the editor and allow the requested access.',
+      'health-auth': 'The Google Health sign-in was revoked or has expired. Run authorizeHealth() again, then setupHealth().',
       'health-denied': 'Google refused the request. Check that this script uses your own Google Cloud project (docs/health-setup.md).',
       'backend-unauthorized': 'The Orbit backend did not accept the health key. Run showHealthKey() in the Orbit backend and copy the key into ORBIT_HEALTH_KEY again.',
       'backend-unavailable': 'The Orbit backend did not answer. Check ORBIT_BACKEND_URL (it must end in /exec) and try again.',

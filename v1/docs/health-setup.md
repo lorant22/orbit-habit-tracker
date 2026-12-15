@@ -10,21 +10,37 @@ Fitbit Air → Google Health app (iPhone) → Google Health API
   → egészség-kulccsal → „Orbit backend” → Orbit DB „Health” lap → szinkron → appok
 ```
 
-## Miért két script?
+## Miért két script és külön Google-belépés?
 
-A Google nem engedi, hogy egy engedélykérés egyszerre kérjen Drive- (`drive.file`) és Google Health-engedélyt.
-Ha egy script mindkettőt kéri, az engedélyezés `400 invalid_request` hibával áll meg:
-*„This request contains scopes that cannot be requested together”*. Ezért két script fut a Google-fiókodban:
+A Google két szabálya miatt:
+
+1. **Egy engedélykérés nem kérhet egyszerre Drive- (`drive.file`) és Google Health-engedélyt.** Ha egy script
+   mindkettőt kéri, az engedélyezés `400 invalid_request` hibával áll meg: *„This request contains scopes that
+   cannot be requested together”*.
+2. **A Google Health API csak olyan tokent fogad el, amelyben kizárólag Google Health-engedély van.** Ha más
+   is van benne, a válasz `403 DISALLOWED_OAUTH_SCOPES`. Az Apps Script saját tokenjében mindig benne van a
+   script többi engedélye is (külső hívás, időzítő), ezért azt a Google Health elutasítja.
+
+Ezért két script fut a Google-fiókodban, és az Orbit Health külön Google-belépéssel olvas:
 
 | Script | Engedélyek | Feladat |
 |--------|------------|---------|
-| **Orbit backend** (`v1/backend/src`) | csak az általa létrehozott Drive-fájlok, időzítő | Orbit DB, szinkron, mentések; az egészségsorok tárolása |
-| **Orbit Health** (`v1/backend/health`) | Google Health **olvasás**, külső hívás, időzítő | adatok olvasása a Google Health-ből, átadás a háttérnek |
+| **Orbit backend** (`v1/backend/src`) | Apps Script: csak az általa létrehozott Drive-fájlok, időzítő | Orbit DB, szinkron, mentések; az egészségsorok tárolása |
+| **Orbit Health** (`v1/backend/health`) | Apps Script: külső hívás, időzítő. Saját Google-belépés: Google Health **olvasás** (3 engedély) | adatok olvasása a Google Health-ből, átadás a háttérnek |
 
 ## Röviden a biztonságról
 
-- **Az app soha nem lát Google-jelszót vagy -tokent.** Kliens-titok, API-kulcs vagy tárolt token sem készül:
-  az Orbit Health a script saját engedélyével olvas.
+- **Az app soha nem lát Google-jelszót vagy -tokent.**
+- **Mit tárol az Orbit Health:**
+  - egy OAuth kliens azonosítóját és titkát (a te Cloud projektedé);
+  - egy refresh tokent, amely **csak a Google Health olvasására** jó.
+
+  Mind a te Google-fiókodban, az Orbit Health tárában van, és csak az olvashatja, aki a scriptet
+  szerkesztheti (te). Naplóba, a repóba és a háttérhez nem kerülnek. A `disableHealth()` visszavonja és
+  törli őket.
+- **A belépés védett.** PKCE és egyszer használható, 10 percig érvényes állapotkód akadályozza meg, hogy más
+  által indított belépés itt befejeződjön. Ha a Google a tokenbe bármilyen más engedélyt is tenne, az
+  Orbit Health eldobja.
 - **Az Orbit Health nem lát semmi mást.** Nem fér hozzá a Drive-hoz és az Orbit DB-hez, és nincs web appja,
   így kívülről nem hívható.
 - **Az Orbit backend nem fér hozzá a Google Health-hez.** Csak az általa létrehozott fájlokat látja a Drive-on.
@@ -32,8 +48,8 @@ Ha egy script mindkettőt kéri, az engedélyezés `400 invalid_request` hibáva
   Olvasni, szinkronizálni vagy más adatot módosítani vele nem lehet. Fordítva is áll: az app kulcsával nem lehet
   egészségsort beküldeni. A háttér minden értéket ellenőriz (szám-e, és belefér-e egy életszerű tartományba).
 - **Az egészség-engedélyek csak olvasásra szólnak** (alvás; egészségmérések; aktivitás).
-- **A Google Cloud projekt „Personal” típusú.** Csak a létrehozó Google-fiók adhat engedélyt, nem kell
-  Google-ellenőrzés, és az engedély nem jár le 7 naponta.
+- **A Google Cloud projekt „Personal” típusú.** Csak a létrehozó Google-fiók adhat engedélyt (más fióknak a
+  kliens használhatatlan), nem kell Google-ellenőrzés, és az engedély nem jár le 7 naponta.
 - A részletek a [security.md](security.md) fájlban vannak.
 
 ## 0. Előfeltétel: Google Health app
@@ -56,8 +72,9 @@ A laptopon, Chrome-ban (ahol be vagy lépve a Google-fiókodba):
    - A *„Use this client for an AI-powered agent”* négyzetet **hagyd üresen**.
    - Pipáld be a felhasználási feltételeket (Terms of Service) → **Continue**.
 3. A végén megjelenik egy **„OAuth client created”** ablak *Client ID*-val és *Client secret*-tel.
-   - Az Orbitnak **nincs rá szüksége**: a scriptek a saját engedélyükkel dolgoznak.
-   - **Ne másold ki és ne töltsd le** (*Download JSON*), csak zárd be az ablakot.
+   - Ezt a (*Desktop app*) klienst az Orbit **nem használja**; a sajátját a 4. lépésben hozod létre.
+   - **Ne másold ki és ne töltsd le** (*Download JSON*), csak zárd be az ablakot. Később törölheted is
+     (*Clients* → a kliens → *Delete*).
 4. Jegyezd fel a **projekt számát** (*Project number*, csak számjegyekből áll; a *Project ID* nem jó).
    - Helye: a konzol jobb felső sarkában **⋮ (More) → Project settings**.
 
@@ -78,7 +95,7 @@ kattints a találatra → **Enable**:
 | **Google Drive API** | Orbit backend: Orbit mappa és mentések (mert a háttér is ezt a projektet használja, 3. lépés) |
 | **Google Sheets API** | Orbit backend: az Orbit DB táblázat |
 
-API-kulcsot vagy további OAuth klienst (*Credentials → Create credentials*) **ne** hozz létre, nincs rá szükség.
+API-kulcsot **ne** hozz létre, nincs rá szükség. OAuth kliensből csak az Orbit Health-é kell (4. lépés).
 
 ## 3. Mindkét script átkötése a projektre
 
@@ -86,20 +103,13 @@ Scriptenként egyszer: nyisd meg a scriptet (<https://script.google.com> → **M
 **Project Settings** (fogaskerék) → **Google Cloud Platform (GCP) Project** → **Change project** → írd be a
 **projektszámot** → **Set project**.
 
-- **Orbit backend:** ezt már egyszer átkötötted. Utána a `setup()` újbóli futtatásával engedélyezted újra.
-- **Orbit Health:** a 4. lépésben jön létre. Kösd át ugyanerre a projektszámra.
+- **Orbit backend:** utána a `setup()` újbóli futtatásával engedélyezd újra.
+- **Orbit Health:** Claude hozza létre clasp-pal (lásd lent), utána kösd át ugyanerre a projektszámra.
 
 Ez egyirányú lépés: az Apps Script alapértelmezett projektjére nem lehet visszaváltani, de erre nincs is szükség.
 
-## 4. A kód feltöltése (Claude csinálja)
-
-Neked csak be kell lépned a clasp-ba (a böngészőben az Apps Script projektek kezelését kéri):
-
-```powershell
-npm --prefix v1/backend run login
-```
-
-Utána Claude:
+**A kód feltöltése (Claude csinálja).** Neked csak be kell lépned a clasp-ba:
+`npm --prefix v1/backend run login`. Utána Claude:
 
 - **Orbit backend:** `npm --prefix v1/backend run push`, majd
   `npx --prefix v1/backend clasp update-deployment <deploymentId> --description "…"`. Ez új verziót tesz a
@@ -110,6 +120,22 @@ Utána Claude:
 - **Orbit Health (feltöltés):** `npm --prefix v1/backend run push:health`.
 
 A végén Claude kilépteti a clasp-ot.
+
+## 4. OAuth kliens az Orbit Health-nek
+
+1. Kell az Orbit Health **Script ID**-ja: Orbit Health → **Project Settings** → *IDs* → **Script ID** (másold ki).
+2. A Cloud konzolban (projektválasztóban `personal-mode-app`): **Google Auth Platform → Clients**
+   (<https://console.cloud.google.com/auth/clients>) → **+ Create client**.
+3. Töltsd ki:
+   - **Application type:** *Web application*;
+   - **Name:** `Orbit Health`;
+   - **Authorized JavaScript origins:** hagyd üresen;
+   - **Authorized redirect URIs → Add URI:** `https://script.google.com/macros/d/<Script ID>/usercallback`
+     (a `<Script ID>` helyére az 1. pontban kimásolt azonosító).
+4. **Create**. A megjelenő ablakból a **Client ID** és a **Client secret** kell a 6. lépéshez.
+   - A titkot csak az Orbit Health Script Properties-ébe írd be. Ne mentsd fájlba, ne küldd el senkinek.
+   - Ha később elveszne vagy kiszivárogna: a kliensnél új titkot kérhetsz (*Add secret*, a régit töröld),
+     vagy a klienst törölheted.
 
 ## 5. Az egészség-kulcs a háttérből
 
@@ -123,31 +149,31 @@ A végén Claude kilépteti a clasp-ot.
 
 1. Nyisd meg az **Orbit Health** scriptet → **Project Settings** (fogaskerék).
 2. Görgess le a **Script Properties** részhez → **Add script property** (vagy *Edit script properties*).
-3. Vegyél fel két tulajdonságot:
+3. Ez a négy tulajdonság kell:
 
 | Property | Value |
 |----------|-------|
 | `ORBIT_BACKEND_URL` | az Orbit backend web app címe (`https://script.google.com/macros/s/…/exec`; ugyanaz, amivel az eszközeidet csatlakoztattad) |
 | `ORBIT_HEALTH_KEY` | az 5. lépésben kimásolt kulcs |
+| `ORBIT_GOOGLE_CLIENT_ID` | a 4. lépés *Client ID*-ja (`….apps.googleusercontent.com`) |
+| `ORBIT_GOOGLE_CLIENT_SECRET` | a 4. lépés *Client secret*-je |
 
 4. **Save script properties**.
 
-## 7. `setupHealth()` futtatása az Orbit Health-ben
+## 7. Belépés és `setupHealth()` az Orbit Health-ben
 
-1. Az **Orbit Health** szerkesztőben fent a függvényválasztóban: **setupHealth** → **Run**.
-2. **Review permissions** → válaszd a fiókodat.
-3. **Csak ezek az engedélyek szerepelhetnek** (a pontos szöveg kicsit eltérhet):
-   - Google Health, **olvasás**:
-     - alvásadat;
-     - egészségmérések (pulzus, HRV, SpO2, légzés, súly);
-     - aktivitás és edzés (lépések).
-   - *Connect to an external service*
-   - *Allow this application to run when you are not present*
-
-   **Drive-engedélyt ez a script nem kér.** Ha bármi mást kér (Drive, Gmail, táblázatok, Google Health
-   *írás*), **ne engedélyezd**, hanem szólj.
-4. Az **Execution log** végén ennek kell állnia: `Google Health is connected to Orbit. Imported the last 120 days: …`.
-   A napló számokat és dátumokat ír ki, egészségadatot nem.
+1. **Belépés a Google Health-be:**
+   1. Az Orbit Health szerkesztőben: **authorizeHealth** → **Run**. Az első futáskor az Apps Script
+      engedélyt kér. **Csak ez a kettő szerepelhet:** *Connect to an external service* és *Allow this
+      application to run when you are not present*.
+   2. Az **Execution log** kiír egy `https://accounts.google.com/…` linket. Nyisd meg (10 percig érvényes).
+   3. A Google **csak ezt a hármat** kérheti, mind **olvasás**: Google Health alvásadatok; egészségmérések
+      (pulzus, HRV, SpO2, légzés, súly); tevékenység- és fitneszadatok (lépések). Mindhármat engedélyezd.
+      **Ha bármi mást kér (Drive, Gmail, Google Health írás), ne engedélyezd, hanem szólj.**
+   4. Egy oldal jelzi: *„Orbit Health is connected to Google Health”*. A fület bezárhatod.
+2. **Import:** **setupHealth** → **Run**. Az **Execution log** végén ennek kell állnia:
+   `Google Health is connected to Orbit. Imported the last 120 days: …`. A napló számokat és dátumokat ír ki,
+   egészségadatot és tokent nem.
 
 A `setupHealth()` az utolsó 120 napot tölti be (a Fitbit Air kb. 3 hónapos), és beállít egy 15 percenkénti
 időzítőt (`healthPull`). Újrafuttatni bármikor biztonságos.
@@ -180,15 +206,16 @@ időzítőt (`healthPull`). Újrafuttatni bármikor biztonságos.
 
 ## Kikapcsolás
 
-- **Letöltés leállítása:** Orbit Health → `disableHealth()`. Az időzítő törlődik, az app „Not set up”-ot mutat,
-  a már letöltött sorok maradnak.
-- **Visszakapcsolás:** Orbit Health → `setupHealth()`.
+- **Letöltés leállítása:** Orbit Health → `disableHealth()`. Az időzítő törlődik, a Google Health-belépést a
+  Google-nél visszavonja és a tokeneket törli, az app „Not set up”-ot mutat. A már letöltött sorok maradnak.
+- **Visszakapcsolás:** Orbit Health → `authorizeHealth()` (link), majd `setupHealth()`.
 - **Ha az Orbit Health scriptet törölted:** Orbit backend → `removeHealthKey()`. Ezután egészségsort senki nem
   küldhet be.
 - **Kulcscsere:** Orbit backend → `resetHealthKey()`, majd az új kulcs az Orbit Health `ORBIT_HEALTH_KEY`
   tulajdonságába.
 - **Teljes visszavonás:** Google-fiók → *Security* → *Your connections to third-party apps & services* →
-  **Orbit Health** → hozzáférés törlése. Ez a Drive-szinkront nem érinti.
+  **Orbit Health** → hozzáférés törlése, és a Cloud konzolban az „Orbit Health” OAuth kliens törlése.
+  Ez a Drive-szinkront nem érinti.
 
 ## Hibaelhárítás
 
@@ -197,12 +224,17 @@ Az Orbit Health hibái az **Orbit Health → Executions** nézetben látszanak. 
 | Jelenség (app vagy napló) | Teendő |
 |---------------------------|--------|
 | `400 invalid_request`: *scopes that cannot be requested together* | Egy scriptbe Drive- és Google Health-engedély is került. A két script engedélyei a fenti táblázat szerint legyenek. |
-| `not-configured` | 6. lépés: hiányzik vagy hibás az `ORBIT_BACKEND_URL` vagy az `ORBIT_HEALTH_KEY`. |
+| `not-configured` | 6. lépés: hiányzik vagy hibás valamelyik a négy Script Property közül. |
+| `403 DISALLOWED_OAUTH_SCOPES` / `health-token-scope` | A Google Health-hez menő tokenben más engedély is van. `authorizeHealth()` újra, és csak a három Google Health-engedélyt engedélyezd. |
+| `health-not-authorized` | Az Orbit Health még nincs belépve: 7. lépés, `authorizeHealth()`. |
+| A link megnyitása után `redirect_uri_mismatch` | A 4. lépés redirect URI-ja nem pontosan `https://script.google.com/macros/d/<Script ID>/usercallback` (az Orbit Health Script ID-jával). |
+| A belépési oldal: *„not all three Google Health permissions were allowed”* | A Google engedélykérésén mindhárom Google Health-pipa kell. `authorizeHealth()` újra. |
+| A Google a linknél `invalid_scope`-ot vagy hozzáférési hibát ír | *Google Auth Platform → Data access* → *Add or remove scopes*: vedd fel a három `googlehealth.*.readonly` scope-ot, mást ne. |
 | `backend-unauthorized` | Az egészség-kulcs nem egyezik. Orbit backend → `showHealthKey()`, és másold be újra (6. lépés). |
 | `backend-unavailable` vagy `backend-bad-redirect` | Az `ORBIT_BACKEND_URL` nem a háttér web app címe (`/exec`-re végződik). Másold be újra. |
 | *not linked to Google Health* (`health-not-linked`) | 0. lépés: lépj be a Google Health appba ugyanazzal a fiókkal, majd `setupHealth()` újra. |
 | *Google Health API is switched off* (`health-api-disabled`) | 2. lépés: Google Health API → Enable. |
-| *lost its Google Health permission* (`health-auth`) | Orbit Health → `setupHealth()` újra. Ha hetente visszatér: a projekt *Testing* állapotú (1. lépés vége). |
+| *sign-in was revoked or has expired* (`health-auth`) | Orbit Health → `authorizeHealth()`, majd `setupHealth()`. Ha hetente visszatér: a projekt *Testing* állapotú (1. lépés vége). |
 | *Google refused the request* (`health-denied`) | Ellenőrizd, hogy az Orbit Health a te projektedet használja (3. lépés). |
 | *Some values could not be read* (`health-partial`) | Nem kell tenni semmit; a következő futás újrapróbálja. |
 | *No news from Orbit Health for more than 6 hours* | Orbit Health → *Executions*: mi volt az utolsó hiba? Általában a `setupHealth()` újrafuttatása megoldja. |

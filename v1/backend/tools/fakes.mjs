@@ -7,7 +7,7 @@
 // Only what the scripts call is implemented, but strictly: writes past a tab's grid fail like the real
 // API, every value write records its valueInputOption, unknown hosts throw. Used by the tests and the
 // local dev server.
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +19,15 @@ const SHEET_MIME = 'application/vnd.google-apps.spreadsheet'
 /** the web app URL the fake Orbit Health script is configured with */
 export const FAKE_BACKEND_URL = 'https://script.google.com/macros/s/AKfycbFakeOrbitBackendDeployment0000/exec'
 const ECHO = 'https://script.googleusercontent.com/macros/echo?user_content_key='
+const TOKEN_URL = 'https://oauth2.googleapis.com/token'
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
+export const FAKE_CLIENT = { id: '123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com', secret: 'GOCSPX-fakeClientSecret0123' }
+export const FAKE_SCRIPT_ID = '1FakeOrbitHealthScriptId0000000000000000000000000000000'
+export const HEALTH_SCOPES = [
+  'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
+  'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+  'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
+]
 
 const colNum = (letters) => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0)
 
@@ -33,6 +42,8 @@ const empty = (v) => v === undefined || v === null || v === ''
 /** Services every Apps Script project gets, with their state (props, triggers, logs). */
 function scriptWorld() {
   const props = new Map()
+  const userProps = new Map()
+  const stateTokens = []
   const triggers = []
   const logs = []
   const services = {
@@ -42,7 +53,13 @@ function scriptWorld() {
         setProperty: (k, v) => props.set(k, String(v)),
         deleteProperty: (k) => props.delete(k),
       }),
+      getUserProperties: () => ({
+        getProperty: (k) => (userProps.has(k) ? userProps.get(k) : null),
+        setProperty: (k, v) => userProps.set(k, String(v)),
+        deleteProperty: (k) => userProps.delete(k),
+      }),
     },
+    HtmlService: { createHtmlOutput: (html) => ({ html, getContent: () => html }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
     ContentService: {
       MimeType: { JSON: 'application/json' },
@@ -52,7 +69,23 @@ function scriptWorld() {
       WeekDay: { SUNDAY: 'SUNDAY' },
       getProjectTriggers: () => [...triggers],
       deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
-      getOAuthToken: () => 'fake-oauth-token',
+      // the Apps Script token carries the script's own scopes; the fake Health API refuses it like the real one
+      getOAuthToken: () => 'apps-script-token',
+      getScriptId: () => FAKE_SCRIPT_ID,
+      newStateToken: () => {
+        const t = { method: null, timeout: null }
+        const b = {
+          withMethod: (m) => ((t.method = m), b),
+          withTimeout: (s) => ((t.timeout = s), b),
+          withArgument: () => b,
+          createToken: () => {
+            t.value = `state-${randomUUID()}`
+            stateTokens.push(t)
+            return t.value
+          },
+        }
+        return b
+      },
       newTrigger: (fn) => {
         const t = { getHandlerFunction: () => fn, every: null }
         const b = {
@@ -72,6 +105,11 @@ function scriptWorld() {
       },
     },
     Utilities: {
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      Charset: { US_ASCII: 'ascii', UTF_8: 'utf8' },
+      // Java bytes: signed, like the real Utilities
+      computeDigest: (alg, text, charset) => [...createHash(alg).update(Buffer.from(text, charset)).digest()].map((b) => (b > 127 ? b - 256 : b)),
+      base64EncodeWebSafe: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       sleep: () => {},
       getUuid: () => randomUUID(),
       newBlob: (data) => ({ getDataAsString: () => data }),
@@ -80,12 +118,12 @@ function scriptWorld() {
     Session: { getScriptTimeZone: () => 'Europe/Budapest' },
     console: { log: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push('ERROR ' + a.join(' ')) },
   }
-  return { props, triggers, logs, services }
+  return { props, userProps, stateTokens, triggers, logs, services }
 }
 
 /** Runs every .js file of `dir` (src or health) in one context, like Apps Script does. */
 function runSources(dir, services) {
-  const ctx = vm.createContext({ ...services, JSON, Math, Date, Number, String, Object, Array, Error, isFinite })
+  const ctx = vm.createContext({ ...services, JSON, Math, Date, Number, String, Object, Array, Error, isFinite, encodeURIComponent })
   const folder = join(ROOT, dir)
   for (const f of readdirSync(folder).filter((f) => f.endsWith('.js')).sort()) {
     vm.runInContext(readFileSync(join(folder, f), 'utf8'), ctx, { filename: `${dir}/${f}` })
@@ -251,25 +289,61 @@ export function loadBackend() {
 }
 
 /**
- * The Orbit Health script (health/), configured with FAKE_BACKEND_URL and the backend's health key
- * (pass configure: false to leave the Script Properties empty). `net` changes how the "internet" behaves:
- * { down: true } → the backend answers 500, { redirect: url } → the backend redirects there.
+ * The Orbit Health script (health/), configured with FAKE_BACKEND_URL, the backend's health key and the
+ * fake OAuth client, and signed in to Google Health (configure: false leaves the Script Properties empty,
+ * signIn: false skips authorizeHealth()). `net` changes how the "internet" behaves: { down: true } → the
+ * backend answers 500, { redirect: url } → the backend redirects there. `google` is the fake Google
+ * sign-in: { granted } = the scopes the user allows, { extraScope } = a scope Google adds on refresh,
+ * { revoked } = the sign-in was revoked.
  */
-export function loadHealthScript(backend, { configure = true } = {}) {
-  const { props, triggers, logs, services } = scriptWorld()
+export function loadHealthScript(backend, { configure = true, signIn = true } = {}) {
+  const { props, userProps, stateTokens, triggers, logs, services } = scriptWorld()
   const health = newHealthState()
   const calls = { fetches: [] }
   const net = { down: false, redirect: null }
+  const google = { granted: [...HEALTH_SCOPES], extraScope: null, revoked: false, codes: new Map(), refresh: null, issued: 0, revokes: 0 }
   const api = fakeUrlFetch(health, calls.fetches)
   const echoes = new Map()
   let n = 0
   const reply = (code, text, headers = {}) => ({ getResponseCode: () => code, getContentText: () => text, getHeaders: () => headers })
+  const json = (code, body) => reply(code, JSON.stringify(body), { 'Content-Type': 'application/json' })
+  const accessToken = () => {
+    const t = `fake-health-token-${++google.issued}`
+    health.tokens.add(t)
+    return t
+  }
+
+  /** The fake token endpoint: checks the client, the code, PKCE and the redirect URI like Google does. */
+  const tokenEndpoint = (form) => {
+    if (form.client_id !== FAKE_CLIENT.id || form.client_secret !== FAKE_CLIENT.secret) return json(401, { error: 'invalid_client' })
+    if (form.grant_type === 'authorization_code') {
+      const c = google.codes.get(form.code)
+      google.codes.delete(form.code)
+      const challenge = createHash('sha256').update(String(form.code_verifier)).digest('base64url')
+      if (!c || c.challenge !== challenge || c.redirect !== form.redirect_uri) return json(400, { error: 'invalid_grant' })
+      google.refresh = `fake-refresh-${randomUUID()}`
+      google.revoked = false
+      return json(200, { access_token: accessToken(), expires_in: 3599, refresh_token: google.refresh, scope: c.scopes.join(' '), token_type: 'Bearer' })
+    }
+    if (form.grant_type === 'refresh_token') {
+      if (google.revoked || !google.refresh || form.refresh_token !== google.refresh) return json(400, { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' })
+      const scopes = [...google.granted, ...(google.extraScope ? [google.extraScope] : [])]
+      return json(200, { access_token: accessToken(), expires_in: 3599, scope: scopes.join(' '), token_type: 'Bearer' })
+    }
+    return json(400, { error: 'unsupported_grant_type' })
+  }
 
   const UrlFetchApp = {
     fetch(url, opts = {}) {
       if (url.startsWith(HEALTH_HOST)) return api.fetch(url, opts)
       const method = opts.method ?? 'get'
       calls.fetches.push({ url, method, headers: opts.headers ?? {}, followRedirects: opts.followRedirects, muteHttpExceptions: opts.muteHttpExceptions, payload: opts.payload })
+      if (url === TOKEN_URL && method === 'post') return tokenEndpoint(opts.payload)
+      if (url === REVOKE_URL && method === 'post') {
+        google.revokes++
+        if (opts.payload?.token === google.refresh) google.revoked = true
+        return reply(200, '')
+      }
       if (url === FAKE_BACKEND_URL && method === 'post') {
         if (net.down) return reply(500, '<html>Error</html>')
         const out = backend.ctx.doPost({ postData: { contents: opts.payload } }).getContent()
@@ -288,12 +362,43 @@ export function loadHealthScript(backend, { configure = true } = {}) {
   }
 
   const ctx = runSources('health', { ...services, UrlFetchApp })
+
+  /**
+   * What the owner does with the link authorizeHealth() prints: Google checks it, shows the consent, the
+   * owner allows google.granted, and Google calls the script's usercallback with a code. Returns the page.
+   */
+  const signInWithGoogle = ({ deny = false, state: forged } = {}) => {
+    const url = new URL(ctx.authorizeHealth())
+    const q = url.searchParams
+    assert(url.origin + url.pathname === 'https://accounts.google.com/o/oauth2/v2/auth', 'sign-in host')
+    assert(q.get('client_id') === FAKE_CLIENT.id, 'client_id')
+    assert(q.get('redirect_uri') === `https://script.google.com/macros/d/${FAKE_SCRIPT_ID}/usercallback`, 'redirect_uri')
+    assert(q.get('code_challenge_method') === 'S256' && /^[A-Za-z0-9_-]{43}$/.test(q.get('code_challenge')), 'PKCE')
+    assert(!q.has('include_granted_scopes'), 'include_granted_scopes must not be sent')
+    const asked = q.get('scope').split(' ')
+    assert(asked.length === HEALTH_SCOPES.length && asked.every((x) => HEALTH_SCOPES.includes(x)), 'only the Google Health scopes')
+    // Apps Script runs the callback only for a valid, unexpired state token of this script
+    const t = stateTokens.find((x) => x.value === (forged ?? q.get('state')))
+    if (!t) return null
+    if (deny) return ctx[t.method]({ parameter: { error: 'access_denied', state: t.value } })
+    const code = `code-${randomUUID()}`
+    google.codes.set(code, { challenge: q.get('code_challenge'), redirect: q.get('redirect_uri'), scopes: google.granted.filter((x) => asked.includes(x) || google.extraScope === x) })
+    return ctx[t.method]({ parameter: { code, state: t.value } })
+  }
+
   if (configure) {
     if (!backend.props.get('ORBIT_HEALTH_KEY')) backend.ctx.showHealthKey()
     props.set('ORBIT_BACKEND_URL', FAKE_BACKEND_URL)
     props.set('ORBIT_HEALTH_KEY', backend.props.get('ORBIT_HEALTH_KEY'))
+    props.set('ORBIT_GOOGLE_CLIENT_ID', FAKE_CLIENT.id)
+    props.set('ORBIT_GOOGLE_CLIENT_SECRET', FAKE_CLIENT.secret)
+    if (signIn) signInWithGoogle()
   }
-  return { ctx, props, triggers, logs, calls, health, net }
+  return { ctx, props, userProps, triggers, logs, calls, health, net, google, signInWithGoogle }
+}
+
+function assert(ok, what) {
+  if (!ok) throw new Error('Fake Google sign-in refused: ' + what)
 }
 
 /** Calls doPost like the Apps Script runtime does and parses the JSON answer. */

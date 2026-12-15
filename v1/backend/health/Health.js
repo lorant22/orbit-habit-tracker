@@ -1,16 +1,16 @@
 // Orbit Health – reading sleep and health data from the Google Health API (Fitbit Air → Google Health app).
 //
-// The script calls the API with its own OAuth token (ScriptApp.getOAuthToken, read-only googlehealth.*
-// scopes listed in appsscript.json): no client secret, API key or refresh token is created or stored by
-// Orbit. healthFetch_ accepts nothing but fixed paths under https://health.googleapis.com/v4/users/me/,
-// never follows redirects and never logs response bodies.
+// The API is called with a Google Health-only access token from Orbit Health's own sign-in (Auth.js;
+// the Apps Script token is refused by Google Health because it carries the script's other scopes).
+// healthFetch_ accepts nothing but fixed paths under https://health.googleapis.com/v4/users/me/, never
+// follows redirects and never logs response bodies.
 //
 // One record per wake-up date (the day the main sleep ended) plus that day's daily values.
 
 var HEALTH_BASE = 'https://health.googleapis.com/v4/users/me/';
 var HEALTH_PATH = /^(identity|dataTypes\/[a-z-]+\/dataPoints(:dailyRollUp)?)$/;
 /** errors that stop a pull: nothing else would work either */
-var HEALTH_FATAL = ['health-auth', 'health-not-linked', 'health-api-disabled', 'health-denied'];
+var HEALTH_FATAL = ['health-auth', 'health-not-linked', 'health-api-disabled', 'health-denied', 'health-not-authorized', 'health-token-scope'];
 
 /** Every field Orbit stores in a Health row, grouped by the API call that provides it. */
 var HEALTH_GROUPS = {
@@ -213,7 +213,7 @@ function healthFetch_(path, query, body) {
   var url = HEALTH_BASE + path + (qs ? '?' + qs : '');
   var opts = {
     method: body ? 'post' : 'get',
-    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), Accept: 'application/json' },
+    headers: { Authorization: 'Bearer ' + healthToken_(false), Accept: 'application/json' },
     muteHttpExceptions: true,
     followRedirects: false,
   };
@@ -233,6 +233,11 @@ function healthFetch_(path, query, body) {
       var json = parse_(res.getContentText());
       if (!json || typeof json !== 'object') throw new Error('health-bad-response');
       return json;
+    }
+    if (code === 401 && attempt === 0) {
+      // the cached access token may have run out early: one retry with a fresh one
+      opts.headers.Authorization = 'Bearer ' + healthToken_(true);
+      continue;
     }
     if ((code === 429 || code >= 500) && attempt < 3) {
       Utilities.sleep(1000 * Math.pow(2, attempt) + Math.floor(Math.random() * 500));
@@ -259,6 +264,7 @@ function healthReason_(text) {
 function healthErrorCode_(code, reason) {
   if (reason === 'ACCOUNT_NOT_LINKED') return 'health-not-linked';
   if (reason === 'SERVICE_DISABLED' || reason === 'API_DISABLED') return 'health-api-disabled';
+  if (reason === 'DISALLOWED_OAUTH_SCOPES') return 'health-token-scope';
   if (code === 401 || reason === 'MISSING_OAUTH_SCOPE' || reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || reason === 'UNAUTHENTICATED') return 'health-auth';
   if (code === 403) return 'health-denied';
   if (code === 429) return 'health-rate-limit';

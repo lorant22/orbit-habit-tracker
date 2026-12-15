@@ -29,19 +29,30 @@ Két Apps Script projekt fut a fiókodban. Mindkettő `appsscript.json`-ja ponto
 | `drive.file` | *See, edit, create and delete only the specific Google Drive files you use with this app* | Orbit mappa, Orbit DB, mentések |
 | `script.scriptapp` | *Allow this application to run when you are not present* | heti mentés |
 
-**Orbit Health** (`v1/backend/health`, nincs web appja):
+**Orbit Health** (`v1/backend/health`, nincs web appja). Az Apps Scripttől csak ezt a kettőt kéri:
 
 | Engedély | Mit jelent a jóváhagyó képernyőn | Mire kell |
 |----------|----------------------------------|-----------|
+| `script.external_request` | *Connect to an external service* | a Google Health API, a Google-belépés és az Orbit backend hívása |
+| `script.scriptapp` | *Allow this application to run when you are not present* | 15 percenkénti letöltés |
+
+A Google Health-et külön Google-belépéssel olvassa (`authorizeHealth()`), a saját „Orbit Health” OAuth
+kliensével. Ott csak ez a három engedély szerepelhet:
+
+| Engedély | Mit jelent | Mire kell |
+|----------|------------|-----------|
 | `googlehealth.sleep.readonly` | alvásadat **olvasása** | éjszakák, alvásfázisok |
 | `googlehealth.health_metrics_and_measurements.readonly` | egészségmérések **olvasása** | nyugalmi pulzus, HRV, SpO2, légzés, bőrhőmérséklet, súly |
 | `googlehealth.activity_and_fitness.readonly` | aktivitás **olvasása** | napi lépésszám |
-| `script.external_request` | *Connect to an external service* | a Google Health API és az Orbit backend hívása |
-| `script.scriptapp` | *Allow this application to run when you are not present* | 15 percenkénti letöltés |
 
-**Miért két script?** A Google nem enged egy engedélykérésben Drive- és Google Health-engedélyt
-(`400 invalid_request`: *scopes that cannot be requested together*). Ez biztonsági szempontból előny is: a
-Google Health-hez hozzáférő kód nem látja a Drive-ot, és fordítva.
+**Miért két script és külön belépés?**
+- A Google nem enged egy engedélykérésben Drive- és Google Health-engedélyt (`400 invalid_request`:
+  *scopes that cannot be requested together*).
+- A Google Health API visszautasítja azt a tokent, amelyben más engedély is van
+  (`403 DISALLOWED_OAUTH_SCOPES`). Az Apps Script saját tokenjében mindig benne vannak a script engedélyei.
+
+Ez biztonsági szempontból előny is: a Google Health-hez hozzáférő kód nem látja a Drive-ot, és fordítva, a
+Google Health-token pedig semmi másra nem jó.
 
 A háttér a Sheets és Drive REST API-t (`Sheets`, `Drive` szolgáltatás) használja a kényelmesebb
 `SpreadsheetApp`/`DriveApp` helyett, mert azok az **összes** táblázatodhoz, illetve fájlodhoz kérnének
@@ -53,22 +64,41 @@ spreadsheets”, Gmail, Google Health írás, vagy az Orbit Health Drive-ot kér
 
 ### Google Health (6. mérföldkő)
 
-- **Az Orbit Health a saját engedélyével olvas** (`ScriptApp.getOAuthToken`). Nincs OAuth kliens-titok,
-  API-kulcs vagy eltárolt refresh token, amit el lehetne lopni; a tokent a Google kezeli a script mögött.
-- **Kétféle kifelé menő hívás van, mindkettő egy-egy függvényben:**
+- **Külön Google-belépés, csak Google Health-olvasásra** (`Auth.js`):
+  - `authorizeHealth()` egy Google-linket ír ki. Benne: a te OAuth kliensed, pontosan a 3 olvasási scope,
+    `access_type=offline`, PKCE (S256) és az Apps Script egyszer használható, 10 percig érvényes, a scripthez
+    és a fiókodhoz kötött állapotkódja. `include_granted_scopes` nincs benne, így régebbi engedélyek nem
+    keveredhetnek a tokenbe.
+  - A visszatérő kódot az `authCallback()` cseréli tokenre, és csak akkor fogadja el, ha a kapott engedélyek
+    **pontosan** a három Google Health-engedély. Minden frissítésnél újra ellenőrzi, és ha a Google több
+    engedélyt adna, a tokent eldobja (`health-token-scope`).
+  - **Tárolás:**
+    - a refresh token és a mindenkori access token az Orbit Health **User Properties** tárában van (a te
+      fiókodhoz kötve);
+    - a kliens azonosítója és titka a Script Properties-ben.
+
+    Egyik sem kerül naplóba, a háttérhez vagy a repóba (teszt figyeli).
+  - **Ha a refresh token kiszivárogna:** a kliens-titok nélkül nem használható. Együtt is csak a Google
+    Health olvasására jók, és a Personal projekt miatt csak a te fiókodra. Ellenszer: `disableHealth()`
+    (visszavonja), vagy a kliens törlése a Cloud konzolban.
+- **Háromféle kifelé menő hívás van, mindegyik egy-egy függvényben:**
   - **`healthFetch_` (Health.js):**
     - Csak `https://health.googleapis.com/v4/users/me/` alatti, előre rögzített útvonalakra küld (azonosító,
       adatpont-lista, napi lépésösszesítő).
     - Átirányítást nem követ, így a token nem juthat el más címre.
     - A naplóba csak HTTP-kódot és rövid hibaokot ír (például `ACCOUNT_NOT_LINKED`), egészségadatot és a
       Google hibaüzenetét nem.
+  - **`fetchGoogleAuth_` (Auth.js):** csak a Google tokenkiadó (`oauth2.googleapis.com/token`) és
+    visszavonó (`…/revoke`) címére, űrlapként, átirányítás követése nélkül; a naplóba csak a HTTP-kód és a
+    rövid hibanév kerül (például `invalid_grant`).
   - **`fetchBackend_` (Backend.js):**
     - Csak a Script Properties-ben megadott `ORBIT_BACKEND_URL`-re küld. Ennek Apps Script web app címnek
       kell lennie (`https://script.google.com/macros/s/…/exec`).
     - **Google-tokent nem küld**, csak az egészség-kulcsot a kérés törzsében.
     - Az Apps Script válasz-átirányítását kézzel követi, de csak `https://script.googleusercontent.com/macros/echo?…` címre.
-  - Teszt ellenőrzi, hogy a kódban nincs más `UrlFetchApp` hívás. A Google Health-hívások tokent visznek,
-    a háttér felé menők nem, és idegen címre irányító átirányítást az Orbit Health nem követ.
+  - Teszt ellenőrzi, hogy a kódban nincs más `UrlFetchApp` hívás. Csak a Google Health-hívások visznek
+    tokent (és az csak Google Health-token). A háttér felé menő kérésben Google-titok nincs, és idegen címre
+    irányító átirányítást az Orbit Health nem követ.
 - **Egészség-kulcs (a két script között):**
   - 64 karakteres véletlen kulcs. Az Orbit backend `showHealthKey()` hozza létre. A háttér és az Orbit Health
     Script Properties tárában van, a repóban nincs.
@@ -91,7 +121,8 @@ spreadsheets”, Gmail, Google Health írás, vagy az Orbit Health Drive-ot kér
   számmezőjét ellenőrzi.
 - **Az app kulcsának szivárgása esetén** az illető az Orbit-másolatot (alvás, pulzus, lépés) olvashatná, a
   Google Health-fiókodhoz nem férne hozzá. Ellenszer ugyanaz: `rotateKey()`.
-- **Kikapcsolás:** Orbit Health → `disableHealth()` (az időzítő törlődik, a sorok maradnak).
+- **Kikapcsolás:** Orbit Health → `disableHealth()` (az időzítő törlődik, a Google Health-belépést visszavonja
+  és a tokeneket törli, a sorok maradnak).
 
 ## A háttér védelme (`v1/backend/src`)
 
@@ -173,8 +204,10 @@ spreadsheets”, Gmail, Google Health írás, vagy az Orbit Health Drive-ot kér
 2. A Google-fiók biztonsági ellenőrzése: <https://myaccount.google.com/security-checkup>. A *Third-party connections*
    alatt csak az „Orbit backend” és az „Orbit Health” (a fenti táblázatok engedélyeivel), legfeljebb a clasp
    legyen ott.
-3. A Google Cloud konzolban az Orbit Health projekt **IAM** oldalán csak a te fiókod szerepeljen, és a
-   *Credentials* oldalon ne legyen API-kulcs, és OAuth kliensből csak a Personal varázsló által létrehozott
-   (az Orbit ezt sem használja; a titkát nem kell megőrizni).
+3. A Google Cloud konzolban (`personal-mode-app`) az **IAM** oldalon csak a te fiókod szerepeljen. A
+   *Clients* / *Credentials* oldalon ne legyen API-kulcs. OAuth kliensből az „Orbit Health” (Web application)
+   legyen ott, legfeljebb még a Personal varázsló *Desktop* kliense (az Orbit azt nem használja, törölhető).
+   Ha az „Orbit Health” titka kiszivároghatott: *Add secret*, a régit töröld, és az újat írd be az Orbit Health
+   Script Properties-ébe.
 4. Az Apps Script **Executions** nézete mutatja a futásokat és a hibákat.
 5. Régi állapot visszaállítása: az `Orbit/Backups` heti mentései, vagy az Orbit DB *Verzióelőzmények* menüje.

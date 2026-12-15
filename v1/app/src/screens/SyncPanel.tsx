@@ -19,7 +19,11 @@ const HEALTH_STALE_MS = 6 * 60 * 60 * 1000
 const HEALTH_ERRORS: Record<string, string> = {
   'health-not-linked':
     'Your Google account is not linked to Google Health. Sign in to the Google Health app on your phone with the same account, then run setupHealth() in the Orbit Health script again.',
-  'health-auth': 'Orbit Health lost its Google Health permission. Run setupHealth() in the Orbit Health script and allow access again.',
+  'health-auth':
+    'The Google Health sign-in of Orbit Health was revoked or has expired. Run authorizeHealth() in the Orbit Health script, open the link and allow access, then run setupHealth().',
+  'health-not-authorized': 'Orbit Health is not signed in to Google Health. Run authorizeHealth() in the Orbit Health script, then setupHealth().',
+  'health-token-scope':
+    'Google Health refused the sign-in because it carries other permissions too. Run authorizeHealth() in the Orbit Health script again and allow only the Google Health permissions.',
   'health-api-disabled': 'The Google Health API is switched off in your Google Cloud project (see the health setup guide).',
   'health-denied': 'Google refused the request. Check which Google Cloud project the Orbit Health script uses (see the health setup guide).',
   'health-partial': 'Some values could not be read last time; the rest is up to date. Orbit Health retries on its own.',

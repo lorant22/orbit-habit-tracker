@@ -88,6 +88,8 @@ export function weightPoint(at, kg) {
 
 export function newHealthState() {
   return {
+    /** access tokens the API accepts (handed out by the fake Google sign-in in fakes.mjs) */
+    tokens: new Set(),
     linked: true,
     /** type → [data points] (sleep, daily types, weight) */
     points: {},
@@ -172,7 +174,10 @@ export function fakeUrlFetch(state, calls) {
       const u = new URL(url)
       const path = u.pathname.replace('/v4/users/me/', '')
       const answer = (() => {
-        if (opts.headers?.Authorization !== 'Bearer fake-oauth-token') return err(401, 'UNAUTHENTICATED', 'UNAUTHENTICATED', 'No token')
+        const token = /^Bearer (.+)$/.exec(opts.headers?.Authorization ?? '')?.[1]
+        // like the real API: a token that also carries non-health scopes (e.g. the Apps Script token) is refused
+        if (token === 'apps-script-token') return err(403, 'PERMISSION_DENIED', 'DISALLOWED_OAUTH_SCOPES', 'Request contains disallowed OAuth scope(s)')
+        if (!state.tokens.has(token)) return err(401, 'UNAUTHENTICATED', 'UNAUTHENTICATED', 'No token')
         if (!state.linked) return err(400, 'FAILED_PRECONDITION', 'ACCOUNT_NOT_LINKED', 'The account is not linked to Google Health.')
         const type = /^dataTypes\/([a-z-]+)\//.exec(path)?.[1] ?? path
         if (state.fail[type]) return err(state.fail[type], 'UNAVAILABLE', state.fail[type] === 403 ? 'MISSING_OAUTH_SCOPE' : '', 'Simulated failure <secret detail>')

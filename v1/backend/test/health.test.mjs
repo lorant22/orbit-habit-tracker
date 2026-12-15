@@ -1,10 +1,10 @@
-// Runs the real Orbit Health script (health/) against the fake Google Health API, wired to the real
-// Orbit backend (src/) on its fake Drive:  npm test  (in v1/backend)
+// Runs the real Orbit Health script (health/) against the fake Google Health API and a fake Google sign-in,
+// wired to the real Orbit backend (src/) on its fake Drive:  npm test  (in v1/backend)
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { beforeEach, describe, test } from 'node:test'
 import { addPoints, dailyPoint, HEALTH_HOST, seedDemoHealth, sleepPoint, weightPoint } from '../tools/fake-health.mjs'
-import { FAKE_BACKEND_URL, loadBackend, loadHealthScript, post } from '../tools/fakes.mjs'
+import { FAKE_BACKEND_URL, FAKE_CLIENT, HEALTH_SCOPES, loadBackend, loadHealthScript, post } from '../tools/fakes.mjs'
 
 let b // the Orbit backend
 let h // the Orbit Health script
@@ -17,9 +17,15 @@ const addDays = (s, n) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, 
 const today = new Date().toISOString().slice(0, 10) // the fake script time zone formats in UTC
 const day = (n) => addDays(today, n)
 const hcol = (date, col) => rows('Health').find((r) => r[0] === date)?.[header('Health').indexOf(col)]
-const backendCalls = () => h.calls.fetches.filter((c) => !c.url.startsWith(HEALTH_HOST))
+const ECHO = 'https://script.googleusercontent.com/macros/echo?'
+const TOKEN_URL = 'https://oauth2.googleapis.com/token'
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
+const backendCalls = () => h.calls.fetches.filter((c) => c.url === FAKE_BACKEND_URL || c.url.startsWith(ECHO))
 const apiCalls = () => h.calls.fetches.filter((c) => c.url.startsWith(HEALTH_HOST))
-const pushes = () => backendCalls().filter((c) => c.method === 'post').map((c) => JSON.parse(c.payload))
+const authCalls = () => h.calls.fetches.filter((c) => c.url === TOKEN_URL || c.url === REVOKE_URL)
+const pushes = () => h.calls.fetches.filter((c) => c.url === FAKE_BACKEND_URL).map((c) => JSON.parse(c.payload))
+/** every secret the Orbit Health script holds */
+const secrets = () => [FAKE_CLIENT.secret, h.props.get('ORBIT_HEALTH_KEY'), h.userProps.get('ORBIT_HEALTH_REFRESH'), ...h.health.tokens].filter(Boolean)
 const status = () => ({ ...b.ctx.healthStatus_() })
 
 /** Three nights (woke up 3, 2 and 1 days ago) with daily values, steps and a weight. */
@@ -49,50 +55,46 @@ beforeEach(() => {
 })
 
 describe('security', () => {
-  test('the manifest asks only for read-only Google Health data, outbound calls and triggers', () => {
+  test('the manifest asks Apps Script only for outbound calls and triggers', () => {
     const m = JSON.parse(readFileSync(new URL('../health/appsscript.json', import.meta.url)))
-    assert.deepEqual(m.oauthScopes, [
-      'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
-      'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
-      'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
-      'https://www.googleapis.com/auth/script.external_request',
-      'https://www.googleapis.com/auth/script.scriptapp',
-    ])
+    assert.deepEqual(m.oauthScopes, ['https://www.googleapis.com/auth/script.external_request', 'https://www.googleapis.com/auth/script.scriptapp'])
     assert.equal(m.webapp, undefined, 'no web app: nothing outside can call this script')
     assert.equal(m.dependencies, undefined, 'no advanced services (no Drive, no Sheets)')
   })
 
-  test('the sources use no broad service; only two fetch call sites, Health API URLs only', () => {
+  test('the sources use no broad service; three fetch call sites; known Google URLs only', () => {
     const DIR = new URL('../health/', import.meta.url)
+    const allowed = [HEALTH_HOST, 'https://accounts.google.com/o/oauth2/v2/auth', TOKEN_URL, REVOKE_URL, 'https://script.google.com/macros/d/', ...HEALTH_SCOPES]
     let fetchCalls = 0
     for (const f of readdirSync(DIR).filter((f) => f.endsWith('.js'))) {
       const src = readFileSync(new URL(f, DIR), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/^\s*\/\/.*$/gm, '')
-      assert.doesNotMatch(src, /\b(SpreadsheetApp|DriveApp|Drive|Sheets|GmailApp|MailApp|CalendarApp|DocumentApp|eval|Function\()\b/, f)
+      assert.doesNotMatch(src, /\b(SpreadsheetApp|DriveApp|Drive|Sheets|GmailApp|MailApp|CalendarApp|DocumentApp|getOAuthToken|eval|Function\()\b/, f)
       fetchCalls += (src.match(/UrlFetchApp\.fetch\(/g) ?? []).length
-      for (const url of src.match(/https?:\/\/[^'"\s]*/g) ?? []) assert.ok(url.startsWith(HEALTH_HOST), `${f}: ${url}`)
+      for (const url of src.match(/https?:\/\/[^'"\s]*/g) ?? []) assert.ok(allowed.some((a) => url.startsWith(a)), `${f}: ${url}`)
     }
-    assert.equal(fetchCalls, 2, 'healthFetch_ (Google Health) and fetchBackend_ (Orbit backend)')
+    assert.equal(fetchCalls, 3, 'healthFetch_ (Google Health), fetchGoogleAuth_ (sign-in) and fetchBackend_ (Orbit backend)')
   })
 
-  test('Health API calls carry the script token; backend calls carry none; no redirect is followed blindly', () => {
+  test('Health API calls carry the health-only token; nothing else carries a token; no redirect is followed blindly', () => {
     seedNights()
     h.ctx.setupHealth()
     assert.ok(apiCalls().length > 5)
     for (const c of apiCalls()) {
-      assert.equal(c.headers.Authorization, 'Bearer fake-oauth-token')
+      assert.match(c.headers.Authorization, /^Bearer fake-health-token-\d+$/)
       assert.equal(c.followRedirects, false)
       assert.equal(c.muteHttpExceptions, true)
     }
     assert.ok(backendCalls().length >= 2)
-    for (const c of backendCalls()) {
-      assert.ok(c.url === FAKE_BACKEND_URL || c.url.startsWith('https://script.googleusercontent.com/macros/echo?'), c.url)
-      assert.equal(c.headers.Authorization, undefined)
-      assert.equal(c.followRedirects, false)
+    for (const c of [...backendCalls(), ...authCalls()]) {
+      assert.equal(c.headers.Authorization, undefined, c.url)
+      assert.equal(c.followRedirects, false, c.url)
     }
+    for (const c of backendCalls()) assert.ok(!secrets().some((x) => x !== h.props.get('ORBIT_HEALTH_KEY') && String(c.payload).includes(x)), 'no Google secret goes to the backend')
     assert.throws(() => h.ctx.healthFetch_('../../oauth2/v1/tokeninfo'), /health-bad-path/)
     assert.throws(() => h.ctx.healthFetch_('dataTypes/sleep/dataPoints?x=1'), /health-bad-path/)
+    assert.throws(() => h.ctx.fetchGoogleAuth_('https://attacker.example/token', {}), /health-bad-path/)
   })
 
   test('a redirect anywhere but script.googleusercontent.com is not followed', () => {
@@ -110,6 +112,8 @@ describe('security', () => {
     assert.equal(h.calls.fetches.length, 0)
     h.props.set('ORBIT_BACKEND_URL', 'https://attacker.example/macros/s/AKfycbFakeOrbitBackendDeployment0000/exec')
     h.props.set('ORBIT_HEALTH_KEY', b.props.get('ORBIT_HEALTH_KEY'))
+    h.props.set('ORBIT_GOOGLE_CLIENT_ID', FAKE_CLIENT.id)
+    h.props.set('ORBIT_GOOGLE_CLIENT_SECRET', FAKE_CLIENT.secret)
     assert.throws(() => h.ctx.setupHealth(), /not-configured/, 'only an Apps Script web app URL is accepted')
     assert.equal(h.calls.fetches.length, 0)
   })
@@ -132,10 +136,101 @@ describe('security', () => {
     assert.equal(status().error, 'health-auth')
     assert.equal(b.props.get('ORBIT_REV'), rev)
     assert.deepEqual(pushes().at(-1), { op: 'healthPush', key: h.props.get('ORBIT_HEALTH_KEY'), error: 'health-auth' })
-    const everything = h.logs.join('\n') + b.logs.join('\n') + JSON.stringify(status()) + JSON.stringify(post(b.ctx, { key, op: 'ping' }))
-    assert.doesNotMatch(everything, /secret detail/)
-    assert.doesNotMatch(everything, /fake-oauth-token/)
-    assert.equal(h.logs.join('\n').includes(h.props.get('ORBIT_HEALTH_KEY')), false)
+    const app = JSON.stringify(status()) + JSON.stringify(post(b.ctx, { key, op: 'ping' }))
+    assert.doesNotMatch(h.logs.join('\n') + b.logs.join('\n') + app, /secret detail/)
+    // (the backend's own log shows the health key once, on purpose: showHealthKey())
+    for (const x of secrets()) assert.equal(h.logs.join('\n').includes(x) || app.includes(x), false, 'a secret leaked')
+    for (const x of secrets().filter((x) => x !== h.props.get('ORBIT_HEALTH_KEY'))) assert.equal(b.logs.join('\n').includes(x), false, 'a Google secret reached the backend')
+  })
+})
+
+describe('Google Health sign-in', () => {
+  const DRIVE = 'https://www.googleapis.com/auth/drive.file'
+
+  test('asks only for the three Google Health scopes (PKCE, state token) and keeps the tokens in User Properties', () => {
+    // loadHealthScript already signed in through signInWithGoogle(), which checks the link itself
+    assert.ok(h.userProps.get('ORBIT_HEALTH_REFRESH'))
+    assert.ok(JSON.parse(h.userProps.get('ORBIT_HEALTH_ACCESS')).exp > Date.now())
+    assert.equal(h.userProps.has('ORBIT_PKCE'), false, 'the PKCE verifier is used once')
+    assert.deepEqual([...h.props.keys()].sort(), ['ORBIT_BACKEND_URL', 'ORBIT_GOOGLE_CLIENT_ID', 'ORBIT_GOOGLE_CLIENT_SECRET', 'ORBIT_HEALTH_KEY'], 'no token in Script Properties')
+    const exchange = authCalls()[0]
+    assert.equal(exchange.payload.grant_type, 'authorization_code')
+    assert.ok(exchange.payload.code_verifier.length >= 43)
+    for (const x of secrets()) assert.equal(h.logs.join('\n').includes(x), false, 'a secret is in the log')
+  })
+
+  test('the Apps Script token itself is never sent to Google Health', () => {
+    seedNights()
+    h.ctx.setupHealth()
+    assert.equal(apiCalls().some((c) => c.headers.Authorization === 'Bearer apps-script-token'), false)
+  })
+
+  test('without the sign-in, setup stops before any Health call', () => {
+    h = loadHealthScript(b, { signIn: false })
+    assert.throws(() => h.ctx.setupHealth(), /health-not-authorized/)
+    assert.match(h.logs.join('\n'), /authorizeHealth\(\)/)
+    assert.equal(apiCalls().length, 0)
+    assert.equal(h.triggers.length, 0)
+  })
+
+  test('a refused, partial or too broad consent stores nothing', () => {
+    h = loadHealthScript(b, { signIn: false })
+    assert.match(h.signInWithGoogle({ deny: true }).html, /not connected/)
+    h.google.granted = HEALTH_SCOPES.slice(0, 2) // the user unticked one permission
+    assert.match(h.signInWithGoogle().html, /not all three/)
+    h.google.granted = [...HEALTH_SCOPES, DRIVE]
+    h.google.extraScope = DRIVE // Google added an earlier grant to the token
+    assert.match(h.signInWithGoogle().html, /more than Google Health/)
+    assert.equal(h.userProps.has('ORBIT_HEALTH_REFRESH'), false)
+    assert.equal(h.userProps.has('ORBIT_HEALTH_ACCESS'), false)
+  })
+
+  test('a callback without a sign-in started here is refused without calling Google', () => {
+    h = loadHealthScript(b, { signIn: false })
+    const page = h.ctx.authCallback({ parameter: { code: 'stolen-code' } })
+    assert.match(page.html, /not connected/)
+    assert.equal(authCalls().length, 0)
+    assert.equal(h.ctx.authCallback({ parameter: { error: '<script>alert(1)</script>' } }).html.includes('<script>'), false)
+  })
+
+  test('access tokens are refreshed when they run out, also in the middle of a run', () => {
+    seedNights()
+    h.ctx.setupHealth()
+    const first = JSON.parse(h.userProps.get('ORBIT_HEALTH_ACCESS')).t
+    h.userProps.set('ORBIT_HEALTH_ACCESS', JSON.stringify({ t: first, exp: Date.now() - 1 }))
+    h.health.steps[day(-1)] = 9100
+    h.ctx.healthPull()
+    assert.equal(hcol(day(-1), 'Steps'), 9100)
+    const second = JSON.parse(h.userProps.get('ORBIT_HEALTH_ACCESS')).t
+    assert.notEqual(second, first)
+    h.health.tokens.delete(second) // Google dropped it early: one 401, then a fresh token
+    h.health.steps[day(-1)] = 9200
+    h.ctx.healthPull()
+    assert.equal(hcol(day(-1), 'Steps'), 9200)
+    assert.equal(status().error, null)
+  })
+
+  test('a refreshed token with more than Google Health access is refused before any Health call', () => {
+    seedNights()
+    h.ctx.setupHealth()
+    h.userProps.delete('ORBIT_HEALTH_ACCESS')
+    h.google.extraScope = DRIVE
+    const n = apiCalls().length
+    h.ctx.healthPull()
+    assert.equal(status().error, 'health-token-scope')
+    assert.equal(apiCalls().length, n)
+  })
+
+  test('a revoked sign-in shows up as health-auth; authorizeHealth() fixes it', () => {
+    seedNights()
+    h.ctx.setupHealth()
+    h.google.revoked = true
+    h.userProps.delete('ORBIT_HEALTH_ACCESS')
+    h.ctx.healthPull()
+    assert.equal(status().error, 'health-auth')
+    h.signInWithGoogle()
+    h.ctx.healthPull()
+    assert.equal(status().error, null)
   })
 })
 
@@ -280,12 +375,14 @@ describe('trouble', () => {
     assert.equal(hcol(day(-1), 'Steps'), 15000, 'sent again once the backend is back')
   })
 
-  test('disableHealth stops the import, tells the backend and keeps the rows', () => {
+  test('disableHealth stops the import, revokes the sign-in, tells the backend and keeps the rows', () => {
     seedNights()
     h.ctx.setupHealth()
     h.ctx.disableHealth()
     assert.equal(h.triggers.length, 0)
     assert.equal(status().enabled, false)
+    assert.equal(h.google.revoked, true)
+    assert.equal(h.userProps.size, 0, 'no token is kept')
     const n = h.calls.fetches.length
     h.ctx.healthPull()
     assert.equal(h.calls.fetches.length, n, 'a stray run does nothing')

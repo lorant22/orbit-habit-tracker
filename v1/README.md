@@ -212,8 +212,8 @@ Beállítás: [`docs/sync-setup.md`](docs/sync-setup.md). Kód: `backend/src/` (
 Beállítás: [`docs/health-setup.md`](docs/health-setup.md).
 
 - **Kód:**
-  - `backend/health/` (Orbit Health): `Health.js` (API-olvasás), `Backend.js` (küldés a háttérnek),
-    `Main.js` (`setupHealth`, `healthPull`, `disableHealth`);
+  - `backend/health/` (Orbit Health): `Health.js` (API-olvasás), `Auth.js` (külön Google-belépés),
+    `Backend.js` (küldés a háttérnek), `Main.js` (`setupHealth`, `healthPull`, `disableHealth`);
   - `backend/src/HealthIn.js` (fogadás, ellenőrzés, tárolás, egészség-kulcs);
   - az appban `lib/sync.ts` (állapot), `screens/SyncPanel.tsx` (Health szakasz), `screens/Today.tsx` (`LastNight`).
 
@@ -226,9 +226,28 @@ Beállítás: [`docs/health-setup.md`](docs/health-setup.md).
 
 | | Orbit backend (`src/`) | Orbit Health (`health/`) |
 |---|---|---|
-| Engedélyek | `drive.file`, `script.scriptapp` | 3× `googlehealth.*.readonly`, `script.external_request`, `script.scriptapp` |
+| Apps Script engedélyek | `drive.file`, `script.scriptapp` | `script.external_request`, `script.scriptapp` |
+| Saját Google-belépés | – | 3× `googlehealth.*.readonly` (`authorizeHealth()`) |
 | Web app | igen (az app és az Orbit Health hívja) | **nincs** (kívülről nem hívható) |
 | Időzítő | heti mentés | `healthPull` 15 percenként |
+
+### Döntés: külön Google Health-belépés (2026-12-15)
+
+- **Ok:** a két scriptes változatban az Orbit Health az Apps Script saját tokenjével (`ScriptApp.getOAuthToken`)
+  hívta a Google Health-et. Élesben: `403 DISALLOWED_OAUTH_SCOPES`, mert a Google Health csak olyan tokent fogad
+  el, amelyben kizárólag Google Health-engedély van. Az Apps Script tokenjében mindig benne van a
+  `script.external_request` és a `script.scriptapp` is.
+- **Megoldás:** saját OAuth-folyamat (`Auth.js`, külső könyvtár nélkül):
+  - kliens: „Orbit Health”, *Web application*, a Personal projektben; redirect URI
+    `https://script.google.com/macros/d/<Script ID>/usercallback`;
+  - `authorizeHealth()`: link pontosan a 3 scope-pal, `access_type=offline`, `prompt=consent`, PKCE S256,
+    Apps Script state token (`authCallback`, 10 perc), `include_granted_scopes` nélkül;
+  - `authCallback()`: kódcsere, csak akkor fogadja el, ha a kapott scope-ok pontosan a 3 Google Health scope;
+  - `healthToken_()`: access token a User Propertiesben (lejárat előtt 1 perccel frissít); refresh tokennel
+    frissít, és minden frissítésnél ellenőrzi a scope-ot; 401-re egyszer újra próbálja friss tokennel;
+  - `disableHealth()`: visszavonás (`oauth2.googleapis.com/revoke`) és törlés.
+- **Kompromisszum:** van tárolt refresh token (csak Google Health olvasás) és kliens-titok, a felhasználó
+  fiókjában (User/Script Properties). A felhasználó jóváhagyta (2026-12-15).
 
 - **Kapcsolat:**
   - Az Orbit Health a háttér web app címére küld `op: 'healthPush'` kérést. A címet az `ORBIT_BACKEND_URL`,
@@ -250,8 +269,8 @@ Beállítás: [`docs/health-setup.md`](docs/health-setup.md).
 
 ### Működés
 
-- **Hitelesítés:** az Orbit Health a saját OAuth-tokenjével (`ScriptApp.getOAuthToken`) hívja a
-  `https://health.googleapis.com/v4/users/me/` API-t. Nincs kliens-titok, API-kulcs vagy tárolt refresh token.
+- **Hitelesítés:** az Orbit Health a külön belépésből kapott, csak Google Health-scope-os tokennel hívja a
+  `https://health.googleapis.com/v4/users/me/` API-t (lásd a döntést fent).
 - **Google Cloud projekt: „Personal” típus.** A Google Cloud dokumentáció szerint ilyenkor csak a létrehozó
   fiók adhat engedélyt; nincs 7 napos tokenlejárat, 100 fős korlát és „unverified app” képernyő. A háttér is
   ezt a projektet használja (2026-12-15 óta). Tartalék: External + *In production*.
@@ -302,6 +321,17 @@ Beállítás: [`docs/health-setup.md`](docs/health-setup.md).
   fenti hibával megállt. A háttér addig visszaállt az 5. mérföldkő kódjára (@1), a szinkron közben is működött.
 - **2026-12-15 (két scriptes változat):**
   - 45 teszt átment: 29 háttér (köztük 5 új az egészség-fogadásra) és 16 Orbit Health.
+  - Élesben az Orbit Health első futása: `403 DISALLOWED_OAUTH_SCOPES` (lásd a második döntést).
+  - A külön belépéssel: 53 teszt (29 háttér + 24 Orbit Health). A szimulált Google ellenőrzi a kódcserét,
+    a PKCE-t és a redirect URI-t, a szimulált Google Health pedig az Apps Script tokenjét
+    `DISALLOWED_OAUTH_SCOPES`-szal utasítja el, mint élesben. Új esetek:
+    - elutasított, részleges és túl széles engedély;
+    - visszahívás belépés nélkül;
+    - tokenfrissítés lejáratkor és futás közben;
+    - túl széles frissített token;
+    - visszavont belépés;
+    - visszavonás kikapcsoláskor;
+    - titok nem kerül naplóba vagy a háttérhez.
   - Az Orbit Health tesztjei a valódi háttérkódnak küldenek, ugyanazzal a 302-es átirányítással, mint élesben.
   - Biztonsági tesztek:
     - pontos scope-listák mindkét scriptre;
