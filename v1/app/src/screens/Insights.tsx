@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
-import { ChartCard, EChart, StatTile } from '../components/Chart'
+import { ChartCard, EChart, RingStat, StatTile } from '../components/Chart'
 import { UI } from '../components/Icon'
-import { Seg } from '../components/ui'
+import { Seg, Sheet } from '../components/ui'
 import type { Ctx } from '../components/widgets'
 import { avg, bucketKey, bucketKeys, bucketLabel, clockFromEvening, habitEffects, HEALTH_METRICS, healthMap, rolling, sd, type Bucket, type HealthMetric } from '../lib/analytics'
 import { addDays, prettyDate, rangeDays, weekdayName } from '../lib/dates'
 import { barSeries, categoryAxis, esc, grid, lineSeries, mix, stackedBars, tooltip, ttRow, valueAxis, type Option } from '../lib/charts'
 import { mode } from '../lib/db'
 import { fmtMinutes, fmtNumber } from '../lib/format'
-import { useHealthFrom } from '../lib/hooks'
+import { savePrefs, useHealthFrom, usePrefs } from '../lib/hooks'
 import { colorOf } from '../lib/theme'
 import type { HealthDay } from '../lib/types'
 import { RangeFilter, useRange, useStatsCtx } from './Stats'
@@ -92,31 +92,73 @@ function HealthView({ ctx, health }: { ctx: Ctx; health: Map<string, HealthDay> 
   const hrv = tile('hrv', true)
   const steps = tile('steps', true)
   const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '')
+  const prefs = usePrefs()
+  const [editGoals, setEditGoals] = useState(false)
+  const nightly = (k: Num) => rangeDays(b.from, b.to).map((d) => health.get(d)?.[k]).filter((v): v is number => typeof v === 'number')
+  const vsPrev = b.days >= 365 ? 'previous year' : `previous ${b.days} days`
+  const delta = (t: { diff?: number; good: boolean | null }, text: (v: number) => string) =>
+    t.diff !== undefined && (
+      <span className={`delta ${t.good === null ? '' : t.good ? 'up' : 'down'}`}>
+        {t.diff > 0 ? <UI.TrendingUp size={13} /> : t.diff < 0 ? <UI.TrendingDown size={13} /> : null}
+        {sign(t.diff)}
+        {text(Math.abs(t.diff))}
+      </span>
+    )
 
   return (
     <>
       <div className="overview">
-        <div className="card hero">
-          <div className="stat-label">Average sleep</div>
-          <div className="hero-value num">{sleep.a !== null ? fmtMinutes(sleep.a) : '—'}</div>
-          <div className="stat-foot">
-            {sleep.diff !== undefined && (
-              <span className={`delta ${sleep.good === null ? '' : sleep.good ? 'up' : 'down'}`}>
-                {sleep.diff > 0 ? <UI.TrendingUp size={14} /> : sleep.diff < 0 ? <UI.TrendingDown size={14} /> : null}
-                {sign(sleep.diff)}
-                {fmtMinutes(Math.abs(sleep.diff))}
-              </span>
-            )}
-            <span className="faint">per night vs the {b.days >= 365 ? 'previous year' : `previous ${b.days} days`} · {cur.length} nights</span>
-          </div>
+        <div className="card ring-stats">
+          <RingStat
+            label="Sleep a night"
+            icon={<UI.Moon size={13} />}
+            color={colorOf('violet')}
+            value={sleep.a !== null ? fmtMinutes(sleep.a) : '—'}
+            center={
+              <>
+                {sleep.a !== null ? fmtMinutes(sleep.a) : '—'}
+                <small>of {fmtMinutes(prefs.sleepGoalMin)}</small>
+              </>
+            }
+            pct={sleep.a !== null ? sleep.a / prefs.sleepGoalMin : null}
+            spark={nightly('sleepMin')}
+            foot={
+              <>
+                {delta(sleep, fmtMinutes)}
+                <span className="faint">vs the {vsPrev} · {cur.length} nights</span>
+              </>
+            }
+          />
+          <RingStat
+            label="Steps a day"
+            color={colorOf('teal')}
+            value={steps.a !== null ? Math.round(steps.a).toLocaleString('en-US') : '—'}
+            center={
+              <>
+                {steps.a !== null ? `${(steps.a / 1000).toFixed(1)}k` : '—'}
+                <small>of {(prefs.stepGoal / 1000).toLocaleString('en-US')}k</small>
+              </>
+            }
+            pct={steps.a !== null ? steps.a / prefs.stepGoal : null}
+            spark={nightly('steps')}
+            foot={
+              <>
+                {delta(steps, (v) => Math.round(v).toLocaleString('en-US'))}
+                <span className="faint">vs the {vsPrev}</span>
+              </>
+            }
+          />
+          <button className="icon-btn ring-stats-edit" onClick={() => setEditGoals(true)} title="Sleep and step goals" aria-label="Edit sleep and step goals">
+            <UI.Pencil size={14} />
+          </button>
         </div>
-        <div className="tile-grid four">
+        <div className="tile-grid three">
           <StatTile label="Deep sleep" value={deep.a !== null ? fmtMinutes(deep.a) : '—'} delta={deep.diff !== undefined ? `${sign(deep.diff)}${fmtMinutes(Math.abs(deep.diff))}` : undefined} deltaGood={deep.good} />
           <StatTile label="Resting HR" value={rhr.a !== null ? fmtNumber(rhr.a) : '—'} unit="bpm" delta={rhr.diff !== undefined ? `${sign(rhr.diff)}${fmtNumber(Math.abs(rhr.diff))}` : undefined} deltaGood={rhr.good} hint="lower is better" />
           <StatTile label="HRV" value={hrv.a !== null ? fmtNumber(hrv.a, 0) : '—'} unit="ms" delta={hrv.diff !== undefined ? `${sign(hrv.diff)}${fmtNumber(Math.abs(hrv.diff), 0)}` : undefined} deltaGood={hrv.good} />
-          <StatTile label="Steps" value={steps.a !== null ? Math.round(steps.a).toLocaleString('en-US') : '—'} unit="/ day" delta={steps.diff !== undefined ? `${sign(steps.diff)}${Math.abs(Math.round(steps.diff)).toLocaleString('en-US')}` : undefined} deltaGood={steps.good} />
         </div>
       </div>
+      <GoalsSheet open={editGoals} onClose={() => setEditGoals(false)} />
 
       <div className="dash">
         <div className="dash-item full">
@@ -160,6 +202,50 @@ function bucketed(health: Map<string, HealthDay>, from: string, to: string, b: B
     })
   }
   return { keys, values: acc.map((perKey) => perKey.map((vs) => avg(vs))) }
+}
+
+// ---------------------------------------------------------------- personal goals
+
+function GoalsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const prefs = usePrefs()
+  const [sleepH, setSleepH] = useState('')
+  const [stepsN, setStepsN] = useState('')
+  const num = (s: string) => parseFloat(s.replace(',', '.'))
+  return (
+    <Sheet open={open} onClose={onClose} label="Health goals">
+      <h2 style={{ marginTop: 0 }}>Health goals</h2>
+      <p className="muted" style={{ marginTop: -6 }}>The rings on Insights show your average against these. They sync to your other devices.</p>
+      <label className="field">
+        <span>Sleep a night (hours)</span>
+        <input className="input" inputMode="decimal" placeholder={String(prefs.sleepGoalMin / 60)} value={sleepH} onChange={(e) => setSleepH(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>Steps a day</span>
+        <input className="input" inputMode="numeric" placeholder={String(prefs.stepGoal)} value={stepsN} onChange={(e) => setStepsN(e.target.value)} />
+      </label>
+      <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+        <button className="btn ghost" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          className="btn primary"
+          onClick={async () => {
+            const h = num(sleepH)
+            const st = num(stepsN)
+            const patch: { sleepGoalMin?: number; stepGoal?: number } = {}
+            if (h >= 3 && h <= 14) patch.sleepGoalMin = Math.round(h * 60)
+            if (st >= 500 && st <= 100000) patch.stepGoal = Math.round(st)
+            if (Object.keys(patch).length) await savePrefs(patch)
+            setSleepH('')
+            setStepsN('')
+            onClose()
+          }}
+        >
+          Save
+        </button>
+      </div>
+    </Sheet>
+  )
 }
 
 // ---------------------------------------------------------------- sleep stages
@@ -277,8 +363,6 @@ function DailyLine({ ctx, health, field, title, unit, color, note }: { ctx: Ctx;
     return { days, values, avg7: rolling(values, 7) }
   }, [health, b, field])
   const option = useMemo<Option>(() => {
-    const vals = model.values.filter((v): v is number => v !== null)
-    const lo = Math.floor(Math.min(...vals, Infinity) / 5) * 5
     return {
       grid: grid(),
       tooltip: tooltip(c, {
@@ -290,7 +374,8 @@ function DailyLine({ ctx, health, field, title, unit, color, note }: { ctx: Ctx;
         },
       }),
       xAxis: categoryAxis(c, model.days.map((d) => bucketLabel(d, 'day', true))),
-      yAxis: valueAxis(c, { min: isFinite(lo) ? lo : undefined, scale: true }),
+      // fits the visible lines (a hidden series no longer stretches the axis)
+      yAxis: valueAxis(c, { scale: true, min: (v: { min: number }) => Math.floor(v.min / 5) * 5 }),
       series: [
         lineSeries(c, 'Night', mix(c.surface, color, 0.45), model.values, { smooth: false, lineStyle: { width: 1.5, color: mix(c.surface, color, 0.45) } }),
         lineSeries(c, '7-day average', color, model.avg7.map((v) => (v === null ? null : Math.round(v * 10) / 10))),
@@ -380,7 +465,8 @@ function HabitsAndSleep({ ctx, health }: { ctx: Ctx; health: Map<string, HealthD
   return (
     <ChartCard
       title="Habits and your sleep · early look"
-      subtitle="The night after a day with the habit vs without it, last 12 months. Correlation, not proof: the full lab comes in milestone 7."
+      subtitle="The night after a day with the habit vs without it, last 12 months. Correlation, not proof: the full lab comes in milestone 11."
+      staticLegend
       legend={[
         { label: 'Better night', color: better },
         { label: 'Worse night', color: worse },

@@ -5,7 +5,7 @@ import {
   Ellipsis, FaceSlightlySmiling, Flame, FlaskConical, Flower, Gamepad2, Gauge, GlassWater, GraduationCap,
   GripVertical, Guitar, Hand, Headphones, Heart, HeartPulse, Hourglass, House, Keyboard, Languages, Laptop,
   LayoutGrid, Leaf, Library, Lightbulb, List, Medal, Mic, Minus, MonitorOff, Moon, Mountain, NotebookPen,
-  Orbit, Paintbrush, Palette, Pause, PenLine, Pencil, PersonArmsSpread, PersonCycling, PersonRunning,
+  Orbit, Paintbrush, Palette, Pause, PenLine, Pencil, PersonArmsSpread, PersonCycling, PersonRunning, Save,
   PersonSwimming, PersonWalking, Pill, Play, Plus, Puzzle, RefreshCw, Repeat, Rocket, Ruler, Salad, Scale,
   Search, Settings, Smartphone, Sparkles, Sprout, Square, Star, Sun, SunMoon, Target, Terminal, Timer, Trash,
   TrendingDown, TrendingUp, Trophy, Undo2, Upload, Users, Utensils, Weight, Wine, X, Zap,
@@ -93,7 +93,7 @@ export const UI = {
   Archive, ArrowDown, ArrowUp, CalendarDays, ChartColumn, ChartLine, Check, ChevronLeft, ChevronRight, Circle,
   Cloud, CloudOff, Command, Download, Ellipsis, GripVertical, House, LayoutGrid, List, Minus, Orbit, Paintbrush,
   Pause, Pencil, Play, Plus, RefreshCw, Repeat, Search, Settings, Sparkles, Square, SunMoon, Trash, TrendingDown,
-  TrendingUp, Trophy, Undo2, Upload, X, Flame, Timer, Moon,
+  TrendingUp, Trophy, Undo2, Upload, X, Flame, Timer, Moon, Save,
 }
 
 export function Icon({ name, size = 20, strokeWidth = 2, className }: { name: string; size?: number; strokeWidth?: number; className?: string }) {

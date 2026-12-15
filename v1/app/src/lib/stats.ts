@@ -1,4 +1,4 @@
-import { addDays, diffDays, periodEnd, periodStart, rangeDays, toISO, weekStart } from './dates'
+import { addDays, diffDays, periodEnd, periodStart, rangeDays, toISO, today, weekStart } from './dates'
 import type { Entry, Tracker } from './types'
 
 export type DayMap = Map<string, number>
@@ -7,8 +7,16 @@ export function isRunning(e: Entry) {
   return e.start !== undefined && e.end === undefined
 }
 
-/** Aggregate a tracker's entries into one value per day. */
-export function aggregate(t: Tracker, entries: Entry[]): DayMap {
+/** A "done by default" check habit on this day: done unless skipped. */
+export function isDefaultDone(t: Tracker, date: string) {
+  return t.kind === 'check' && t.polarity !== 'bad' && !!t.defaultDoneFrom && date >= t.defaultDoneFrom
+}
+
+/**
+ * Aggregate a tracker's entries into one value per day. A "done by default" habit counts every day from
+ * defaultDoneFrom up to `until` (today) as done, except the days it was marked skipped (value 0).
+ */
+export function aggregate(t: Tracker, entries: Entry[], until: string = today()): DayMap {
   const m: DayMap = new Map()
   const sorted = [...entries].sort((a, b) => a.createdAt - b.createdAt)
   for (const e of sorted) {
@@ -16,7 +24,7 @@ export function aggregate(t: Tracker, entries: Entry[]): DayMap {
     const prev = m.get(e.date)
     switch (t.kind) {
       case 'check':
-        m.set(e.date, 1)
+        m.set(e.date, e.value > 0 ? 1 : 0) // the latest log of the day wins
         break
       case 'scale':
         m.set(e.date, e.value) // latest rating wins
@@ -30,6 +38,9 @@ export function aggregate(t: Tracker, entries: Entry[]): DayMap {
       default:
         m.set(e.date, (prev ?? 0) + e.value)
     }
+  }
+  if (t.kind === 'check' && t.defaultDoneFrom && t.polarity !== 'bad') {
+    for (let d = t.defaultDoneFrom, n = 0; d <= until && n < 4000; d = addDays(d, 1), n++) if (!m.has(d)) m.set(d, 1)
   }
   return m
 }

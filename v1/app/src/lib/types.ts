@@ -42,7 +42,10 @@ export interface Goal {
   per: 'day' | 'week' | 'month'
   /** days = number of days the habit is done; total = summed amount (minutes / count) */
   measure: 'days' | 'total'
+  /** days, or the amount (minutes for duration trackers) */
   target: number
+  /** duration totals: how the editor shows the target (the value is always minutes) */
+  unit?: 'h' | 'min'
 }
 
 export interface Tracker extends SyncFields {
@@ -58,6 +61,13 @@ export interface Tracker extends SyncFields {
   aliases?: string[]
   /** quick-add buttons (minutes for duration, amount for count) */
   quick?: number[]
+  /** count / duration: one tap on Today logs this amount (a long press opens the details) */
+  defaultValue?: number
+  /**
+   * check (good habits): from this logical day on, a day counts as done unless it is marked as skipped
+   * (an entry with value 0). Days before it keep their own logs.
+   */
+  defaultDoneFrom?: string
   goal?: Goal
   /** bad habits: doing them breaks the streak, not doing them builds it */
   polarity: 'good' | 'bad'
@@ -79,7 +89,7 @@ export interface Entry extends SyncFields {
   trackerId: string
   /** logical day (YYYY-MM-DD), respects the "day starts at" setting */
   date: string
-  /** check: 1, duration: minutes, count: amount, scale: rating, metric: measured value */
+  /** check: 1 (0 = skipped a "done by default" habit), duration: minutes, count: amount, scale: rating, metric: measured value */
   value: number
   /** timed sessions: epoch ms. start without end = timer still running */
   start?: number
@@ -121,9 +131,9 @@ export interface KV {
   value: unknown
 }
 
-/** Synced settings, one record per item (e.g. one saved design variant). */
+/** Synced settings, one record per item (one saved design variant, or the 'prefs' record). */
 export interface Setting extends SyncFields {
   id: string
-  type: 'variant'
+  type: 'variant' | 'prefs'
   value: unknown
 }

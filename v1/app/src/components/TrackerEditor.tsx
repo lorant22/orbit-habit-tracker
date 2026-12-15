@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { deleteTracker, saveTracker } from '../lib/actions'
+import { prettyDate, today } from '../lib/dates'
 import { colorOf } from '../lib/theme'
 import { COLOR_NAMES, type Area, type ColorName, type Goal, type Tracker, type TrackerKind } from '../lib/types'
 import { Icon, TRACKER_ICONS, UI } from './Icon'
@@ -25,6 +26,7 @@ function Form({ initial, areas, onClose }: { initial: Tracker; areas: Area[]; on
   const [t, setT] = useState<Tracker>(initial)
   const [quick, setQuick] = useState((initial.quick ?? []).join(', '))
   const [aliases, setAliases] = useState((initial.aliases ?? []).join(', '))
+  const [defaultValue, setDefaultValue] = useState(initial.defaultValue ? String(initial.defaultValue) : '')
   const [error, setError] = useState('')
   const set = (patch: Partial<Tracker>) => setT((cur) => ({ ...cur, ...patch }))
   const area = areas.find((a) => a.id === t.areaId)
@@ -46,18 +48,36 @@ function Form({ initial, areas, onClose }: { initial: Tracker; areas: Area[]; on
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
+    const dv = parseFloat(defaultValue.replace(',', '.'))
     await saveTracker({
       ...t,
       name: t.name.trim(),
       quick: q.length ? q : undefined,
       aliases: al.length ? al : undefined,
       showOnToday: t.kind === 'metric' ? false : t.showOnToday,
+      defaultValue: (t.kind === 'count' || t.kind === 'duration') && dv > 0 ? dv : undefined,
+      defaultDoneFrom: t.kind === 'check' && t.polarity === 'good' ? t.defaultDoneFrom : undefined,
     })
     onClose()
   }
 
   const goal = t.goal
   const setGoal = (g: Partial<Goal> | null) => set({ goal: g === null ? undefined : ({ per: 'week', measure: 'days', target: 3, ...goal, ...g } as Goal) })
+  /** a daily goal has no "days": a check habit is simply done every day, the others reach an amount */
+  const setPer = (per: Goal['per'] | 'none') => {
+    if (per === 'none') return setGoal(null)
+    if (per === 'day') {
+      if (t.kind === 'check') return setGoal({ per, measure: 'days', target: 1 })
+      return setGoal({ per, measure: 'total', target: goal?.per === 'day' ? goal.target : t.kind === 'duration' ? 30 : 1, unit: t.kind === 'duration' ? goal?.unit ?? 'min' : undefined })
+    }
+    if (!goal || goal.per === 'day') return setGoal({ per, measure: 'days', target: 3 })
+    setGoal({ per })
+  }
+  // duration totals are stored in minutes and shown in hours or minutes
+  const hours = t.kind === 'duration' && goal?.measure === 'total' && (goal.unit ?? 'h') === 'h'
+  const shownTarget = goal ? (hours ? Math.round((goal.target / 60) * 100) / 100 : goal.target) : 0
+  // the text being typed, so "1." or "0," survive until the next digit
+  const [targetText, setTargetText] = useState<string | null>(null)
 
   return (
     <div style={{ '--c': color } as CSSProperties}>
@@ -146,21 +166,60 @@ function Form({ initial, areas, onClose }: { initial: Tracker; areas: Area[]; on
         <div className="field">
           <span>Goal</span>
           <div className="row wrap" style={{ gap: 8 }}>
-            <Seg label="Goal period" value={goal ? goal.per : 'none'} options={[{ value: 'none', label: 'None' }, { value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }]} onChange={(per) => setGoal(per === 'none' ? null : { per: per as Goal['per'] })} />
+            <Seg label="Goal period" value={goal ? goal.per : 'none'} options={[{ value: 'none', label: 'None' }, { value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }]} onChange={setPer} />
           </div>
-          {goal && (
-            <div className="row" style={{ gap: 8, marginTop: 4 }}>
-              <input className="input" style={{ width: 96 }} inputMode="decimal" value={goal.measure === 'total' && t.kind === 'duration' ? goal.target / 60 : goal.target} onChange={(e) => {
-                const n = parseFloat(e.target.value.replace(',', '.')) || 0
-                setGoal({ target: goal.measure === 'total' && t.kind === 'duration' ? Math.round(n * 60) : n })
-              }} aria-label="Goal target" />
-              {t.kind === 'check' ? (
-                <span className="muted">days</span>
-              ) : (
-                <Seg label="Goal measure" value={goal.measure} options={[{ value: 'days', label: 'days' }, { value: 'total', label: t.kind === 'duration' ? 'hours' : t.unit || 'total' }]} onChange={(measure) => setGoal({ measure, target: measure === 'total' && t.kind === 'duration' ? 600 : 3 })} />
+          {goal && goal.per === 'day' && t.kind === 'check' && <small className="faint">Every day.</small>}
+          {goal && !(goal.per === 'day' && t.kind === 'check') && (
+            <div className="row wrap" style={{ gap: 8, marginTop: 4 }}>
+              <input
+                className="input"
+                style={{ width: 96 }}
+                inputMode="decimal"
+                value={targetText ?? String(shownTarget)}
+                onChange={(e) => {
+                  setTargetText(e.target.value)
+                  const n = parseFloat(e.target.value.replace(',', '.')) || 0
+                  setGoal({ target: hours ? Math.round(n * 60) : n })
+                }}
+                onBlur={() => setTargetText(null)}
+                aria-label="Goal target"
+              />
+              {t.kind === 'check' && <span className="muted">days</span>}
+              {t.kind !== 'check' && goal.per !== 'day' && (
+                <Seg
+                  label="Goal measure"
+                  value={goal.measure}
+                  options={[{ value: 'days', label: 'days' }, { value: 'total', label: t.kind === 'duration' ? 'time' : t.unit || 'total' }]}
+                  onChange={(measure) => setGoal({ measure, target: measure === 'total' && t.kind === 'duration' ? 600 : 3, unit: measure === 'total' && t.kind === 'duration' ? 'h' : undefined })}
+                />
+              )}
+              {t.kind === 'count' && goal.per === 'day' && <span className="muted">{t.unit || 'total'}</span>}
+              {t.kind === 'duration' && goal.measure === 'total' && (
+                <Seg label="Goal unit" value={goal.unit ?? 'h'} options={[{ value: 'min', label: 'min' }, { value: 'h', label: 'hours' }]} onChange={(unit) => setGoal({ unit })} />
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {(t.kind === 'duration' || t.kind === 'count') && (
+        <label className="field">
+          <span>One-tap amount ({t.kind === 'duration' ? 'minutes' : t.unit || 'amount'})</span>
+          <input className="input" style={{ width: 120 }} value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} placeholder="none" inputMode="decimal" />
+          <small className="faint">Tapping the habit on Today logs this; a long press opens the details. Empty: a tap opens the details.</small>
+        </label>
+      )}
+
+      {t.kind === 'check' && t.polarity === 'good' && (
+        <div className="row" style={{ justifyContent: 'space-between', margin: '6px 0 14px', gap: 12 }}>
+          <div>
+            <div style={{ fontWeight: 600 }}>Done by default</div>
+            <small className="faint">
+              For habits you normally do: a day counts as done unless you mark it skipped.{' '}
+              {t.defaultDoneFrom ? `On since ${prettyDate(t.defaultDoneFrom)}; earlier days keep their own logs.` : 'Applies from today; earlier days keep their own logs.'}
+            </small>
+          </div>
+          <Switch label="Done by default" checked={!!t.defaultDoneFrom} onChange={(v) => set({ defaultDoneFrom: v ? initial.defaultDoneFrom ?? today() : undefined })} />
         </div>
       )}
 

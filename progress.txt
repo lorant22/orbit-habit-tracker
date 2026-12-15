@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-15 (6. mérföldkő élesben, alvással)
+Utolsó frissítés: 2026-12-15 (7. mérföldkő kész helyben; feltöltésre vár)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -55,10 +55,23 @@ HOL TART
   ÉLES app: https://lorant22.github.io/orbit-habit-tracker/ (minden main push után ~2 perc alatt frissül).
   Commit-szerző: GitHub noreply cím (a személyes e-mail nem kerül a publikus előzményekbe).
 - Távlati terv (jegyzetek, teendők, Notion, Claude-tervezés): ROADMAP.md – nyitott kérdésekkel, jóváhagyásra vár.
+- 7. mérföldkő (Finomhangolás) KÉSZ helyben, 2026-12-15 (részletek: v1/README.md „Finomhangolás”):
+  - Today: vékony szokásgyűrű-sor, a rögzített idő és a területsáv a Stats-ra került.
+  - Stats teteje: szokásteljesítés-vonal (összes + területenként, 7 napos átlag), gyűrűk (szokás/nap, idő/nap),
+    leghosszabb széria, területi megoszlás.
+  - Minden grafikon jelmagyarázata ki-be kapcsolja a sorozatot, az y-tengely igazodik.
+  - Szerkesztő: egykoppintásos mennyiség, „Done by default”, időcél percben is, napi célnál nincs „napok”.
+  - Laptopon nagyobb check-in és kompakt pirulák.
+  - Insights: alvás- és lépésgyűrű saját céllal (szinkronizált „prefs” rekord).
+  - Design Lab: „Highlights: Rings / Numbers + trend”; a mentett változatok szerkeszthetők (Save to / Save as new / Discard).
+  - Ellenőrizve: tsc, production build, böngészőben demó adattal (laptop és telefon méret).
+  - Backend-változás nem kellett (a „prefs” rekord a Settings lapra kerül, Type = prefs).
+  - Commit helyben; a push a felhasználó engedélyére vár (a 6c3ed36 tervcommittal együtt).
 
 KÖVETKEZŐ LÉPÉSEK
-1. 7. mérföldkő (Finomhangolás) – folyamatban; a jóváhagyott 7–11. terv a ROADMAP.md-ben.
-2. Utána 8. Fókusz-stopper → 9. Célok → 10. iPhone képernyőidő (a Shortcuts-próba sikerült) → 11. Összefüggés-labor.
+1. A 7. mérföldkő commitjainak feltöltése (engedéllyel), utána kipróbálás telefonon és laptopon élesben.
+2. 8. Fókusz-stopper → 9. Célok → 10. iPhone képernyőidő (a Shortcuts-próba sikerült) → 11. Összefüggés-labor.
+   A jóváhagyott 7–11. terv a ROADMAP.md-ben.
 3. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
 4. Utána a ROADMAP 12–16. (teendők, jegyzetek, Notion, Claude, napi tervező).

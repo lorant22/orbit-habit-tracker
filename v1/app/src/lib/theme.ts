@@ -49,6 +49,8 @@ export interface ThemeConfig {
   /** desktop navigation (phones always use the bottom tab bar) */
   nav: NavStyle
   today: TodayLayout
+  /** headline figures on Stats and Insights: rings (share of a target) or numbers with a trend line */
+  highlights?: 'rings' | 'numbers'
   /** optional accent override */
   accent?: string
 }
@@ -242,6 +244,7 @@ export const DEFAULT_THEME: ThemeConfig = {
   cards: 'flat',
   backdrop: 'aurora',
   tiles: 'tint',
+  highlights: 'rings',
 }
 
 const KEY = 'orbit.theme'

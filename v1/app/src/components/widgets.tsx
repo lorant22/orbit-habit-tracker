@@ -402,7 +402,7 @@ export function TrendWidget({ ctx, actions, tracker, height = 220, variant = 'ba
         },
       }),
       xAxis: categoryAxis(c, labels),
-      yAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: `{value}${unitLabel}` }, max: tracker?.kind === 'scale' ? tracker.scaleMax ?? 5 : undefined }),
+      yAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: `{value}${unitLabel}` } }),
       series,
     }
   }, [model, b, c, color, tracker, variant])
@@ -447,7 +447,8 @@ export function CheckinWidget({ ctx, actions }: W) {
           `<div style="font-weight:600;margin-bottom:6px">${title(model.keys[ps[0]?.dataIndex ?? 0])}</div>${ps.filter((p) => p.value !== null && p.value !== undefined).map((p) => ttRow(p.color, p.seriesName, `${fmtNumber(p.value as number)}/5`)).join('')}`,
       }),
       xAxis: categoryAxis(c, model.keys.map((k) => bucketLabel(k, daily ? 'day' : b.bucket, true))),
-      yAxis: valueAxis(c, { min: 1, max: 5, interval: 1 }),
+      // fits the visible lines within the 1–5 scale
+      yAxis: valueAxis(c, { scale: true, min: (v: { min: number }) => Math.max(1, Math.floor(v.min * 2) / 2), max: (v: { max: number }) => Math.min(5, Math.ceil(v.max * 2) / 2) }),
       series: model.lines.map((m) => lineSeries(c, m.t.name, m.color, m.values, daily ? {} : { showSymbol: true })),
     }),
     [model, c, daily, b.bucket], // title() only depends on these
@@ -503,7 +504,7 @@ export function WeekdayWidget({ ctx, actions, tracker }: W & { tracker?: Tracker
       grid: grid(),
       tooltip: tooltip(c, { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.grid } }, formatter: (ps: { dataIndex: number }[]) => `<b>${WEEKDAYS[ps[0].dataIndex]}</b><br/>${esc(fmt(values[ps[0].dataIndex]))} on average` }),
       xAxis: categoryAxis(c, WEEKDAYS),
-      yAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: `{value}${suffix}` }, max: kind === 'check' ? 100 : kind === 'scale' ? tracker?.scaleMax ?? 5 : undefined }),
+      yAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: `{value}${suffix}` } }),
       series: [barSeries(c, 'Average', color, values.map(toAxis))],
     }),
     [values, c, color, kind],

@@ -1,6 +1,7 @@
 import { db, stamp } from './db'
 import { logicalDate } from './dates'
 import { fmtMinutes, fmtValue } from './format'
+import { isDefaultDone } from './stats'
 import { uid } from './ids'
 import { toast } from './toast'
 import type { Area, Entry, Tracker } from './types'
@@ -51,15 +52,25 @@ export async function addEntry(
   return e
 }
 
+/**
+ * Flips a check habit for a day. A "done by default" habit is done unless skipped: tapping it stores a
+ * skip (value 0); tapping again removes the skip.
+ */
 export async function toggleCheck(t: Tracker, date: string) {
-  const existing = await liveEntries(t.id, date)
-  if (existing.length) {
-    const ids = existing.map((e) => e.id)
-    await softDelete(ids)
-    toast(`${t.name} · unchecked`, { undo: () => restore(ids) })
-  } else {
-    await addEntry(t, date, 1)
-  }
+  const existing = (await liveEntries(t.id, date)).sort((a, b) => a.createdAt - b.createdAt)
+  const byDefault = isDefaultDone(t, date)
+  const last = existing[existing.length - 1]
+  const doneNow = last ? last.value > 0 : byDefault
+  const ids = existing.map((e) => e.id)
+  if (ids.length) await softDelete(ids)
+  // a log is needed only where the new state differs from the default
+  const added = doneNow ? (byDefault ? await addEntry(t, date, 0, {}, { silent: true }) : null) : byDefault ? null : await addEntry(t, date, 1, {}, { silent: true })
+  toast(`${t.name} · ${doneNow ? (byDefault ? 'skipped' : 'unchecked') : 'done'}`, {
+    undo: async () => {
+      if (added) await softDelete([added.id])
+      if (ids.length) await restore(ids)
+    },
+  })
 }
 
 /** One rating per day: tapping the same value again clears it. */

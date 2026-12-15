@@ -9,6 +9,8 @@ export interface TileProps {
   tracker: Tracker
   color: string
   value: number | undefined
+  /** a "done by default" habit on this day */
+  byDefault?: boolean
   goal: GoalProgress | null
   streak: Streak
   running?: Entry
@@ -43,7 +45,9 @@ export function TrackerTile(p: TileProps) {
   if (goal) sub = goalLabel(t, goal)
   else if (t.kind === 'duration' && running && value) sub = `+ ${fmtMinutes(value)} earlier`
   else if (bad) sub = done ? 'tap again to undo' : 'not today'
+  else if (t.kind === 'check' && p.byDefault) sub = done ? 'done by default · tap if skipped' : 'skipped · tap to undo'
   else if (t.kind === 'check') sub = done ? 'tap to undo' : 'tap to check'
+  else if (t.defaultValue && !value) sub = `tap to log ${t.kind === 'duration' ? fmtMinutes(t.defaultValue) : fmtValue(t, t.defaultValue)}`
   else if (t.kind === 'duration') sub = running ? 'running…' : 'today'
   else sub = 'today'
 

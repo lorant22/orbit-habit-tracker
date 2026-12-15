@@ -7,9 +7,10 @@ import { TrackerTile } from '../components/TrackerTile'
 import { Ring } from '../components/ui'
 import { addEntry, setRating, startTimer, stopTimer, toggleCheck } from '../lib/actions'
 import { addDays, prettyDate, relativeDayLabel, weekdayName } from '../lib/dates'
+import { ringHabits } from '../lib/analytics'
 import { fmtClock, fmtMinutes } from '../lib/format'
 import { useAreas, useEntriesFrom, useHealthDay, useIsDesktop, useNow, useRunningTimers, useToday, useTrackers } from '../lib/hooks'
-import { aggregate, goalProgress, isDoneFor, isRunning, minutesByArea, streak, type DayMap } from '../lib/stats'
+import { aggregate, goalProgress, isDefaultDone, isDoneFor, isRunning, minutesByArea, streak, type DayMap } from '../lib/stats'
 import { colorOf, useTheme } from '../lib/theme'
 import type { Entry, HealthDay, Tracker } from '../lib/types'
 
@@ -44,10 +45,9 @@ export function Today() {
   const visible = trackers.filter((t) => !t.archived && t.showOnToday && t.kind !== 'metric')
   const checkins = visible.filter((t) => t.kind === 'scale' && t.checkin)
   const tiles = visible.filter((t) => !(t.kind === 'scale' && t.checkin))
-  const goodOnes = tiles.filter((t) => t.polarity === 'good')
+  const goodOnes = ringHabits(trackers)
   const doneCount = goodOnes.filter((t) => isDoneFor(t, dayMaps.get(t.id)?.get(date))).length
   const areaMinutes = minutesByArea(trackers, entries, date)
-  const totalMin = [...areaMinutes.values()].reduce((a, b) => a + b, 0)
   const colorFor = (t: Tracker) => colorOf(t.color ?? areas.find((a) => a.id === t.areaId)?.color)
   const isToday = date === todayIso
   const sheetTracker = trackers.find((t) => t.id === sheetId) ?? null
@@ -78,41 +78,18 @@ export function Today() {
 
       {isDesktop && <QuickBar trackers={trackers} areas={areas} date={date} isDesktop />}
 
-      <section className="card summary" aria-label="Day summary">
-        <div className="summary-ring">
-          <Ring pct={goodOnes.length ? doneCount / goodOnes.length : 0} size={78} stroke={7} color="var(--accent)" />
-          <div className="center">
-            <div>
-              <b className="num">
-                {doneCount}/{goodOnes.length}
-              </b>
-              <br />
-              <small>habits</small>
-            </div>
-          </div>
+      {/* time per area lives on Stats; here only the day's habits */}
+      <section className="card summary slim" aria-label="Day summary">
+        <Ring pct={goodOnes.length ? doneCount / goodOnes.length : 0} size={40} stroke={5} color="var(--accent)" />
+        <div className="grow">
+          <b className="num">
+            {doneCount}/{goodOnes.length}
+          </b>{' '}
+          habits done
         </div>
-        <div style={{ minWidth: 0 }}>
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <span style={{ fontWeight: 650 }}>{totalMin ? `${fmtMinutes(totalMin)} tracked` : 'No time tracked yet'}</span>
-            {running.length > 0 && <span className="faint" style={{ fontSize: 12.5 }}>+ {running.length} running</span>}
-          </div>
-          <div className="area-bar" role="img" aria-label="Time by area">
-            {areas.map((a) => {
-              const m = areaMinutes.get(a.id) ?? 0
-              return m ? <div key={a.id} style={{ width: `${(m / Math.max(totalMin, 1)) * 100}%`, background: colorOf(a.color) }} title={`${a.name}: ${fmtMinutes(m)}`} /> : null
-            })}
-          </div>
-          <div className="legend">
-            {areas
-              .filter((a) => areaMinutes.get(a.id))
-              .map((a) => (
-                <span key={a.id}>
-                  <i style={{ background: colorOf(a.color) }} />
-                  {a.name} <span className="num faint">{fmtMinutes(areaMinutes.get(a.id) ?? 0)}</span>
-                </span>
-              ))}
-          </div>
-        </div>
+        <a className="faint summary-link" href="#/stats">
+          Stats <UI.ChevronRight size={15} />
+        </a>
       </section>
 
       <LastNight date={date} isToday={isToday} />
@@ -195,11 +172,18 @@ export function Today() {
                     tracker={t}
                     color={colorFor(t)}
                     value={days.get(date)}
+                    byDefault={isDefaultDone(t, date)}
                     goal={goalProgress(t, days, date)}
                     streak={streak(t, days, date)}
                     running={run}
                     now={now}
-                    onPrimary={() => (t.kind === 'check' ? toggleCheck(t, date) : setSheetId(t.id))}
+                    onPrimary={() =>
+                      t.kind === 'check'
+                        ? toggleCheck(t, date)
+                        : (t.kind === 'count' || t.kind === 'duration') && t.defaultValue
+                          ? addEntry(t, date, t.defaultValue)
+                          : setSheetId(t.id)
+                    }
                     onDetails={() => setSheetId(t.id)}
                     onQuick={(q) => addEntry(t, date, q)}
                     onTimer={() => (run ? stopTimer(run, t) : startTimer(t))}

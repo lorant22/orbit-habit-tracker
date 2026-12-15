@@ -5,7 +5,7 @@ import { TrackerTile } from '../components/TrackerTile'
 import { Seg, Sheet } from '../components/ui'
 import {
   applyVariant, deleteVariant, renameVariant, sameLook, saveVariant, setSlot, shuffleTheme, startCompare, stopCompare, updateVariant,
-  useAB, useVariants, type DesignVariant,
+  useAB, useEditingVariant, useVariants, type DesignVariant,
 } from '../lib/design'
 import {
   activePreset, applyPreset, colorOf, DEFAULT_THEME, getTheme, PRESETS, replaceTheme, setScheme, setTheme, useTheme,
@@ -58,7 +58,7 @@ export function DesignLab() {
 
       <div className="lab">
         <div className="stack">
-          <VariantsSection onRename={(v) => setNaming({ id: v.id, name: v.name })} />
+          <VariantsSection onRename={(v) => setNaming({ id: v.id, name: v.name })} onSaveNew={(name) => setNaming({ name })} />
           <ThemeSection th={th} />
           <LayoutSection th={th} />
           <Section title="Shape and feel">
@@ -121,22 +121,48 @@ export function DesignLab() {
 
 // ---------------------------------------------------------------- variants + A/B
 
-function VariantsSection({ onRename }: { onRename: (v: DesignVariant) => void }) {
+function VariantsSection({ onRename, onSaveNew }: { onRename: (v: DesignVariant) => void; onSaveNew: (name: string) => void }) {
   const variants = useVariants()
   const ab = useAB()
   const th = useTheme()
+  const editingId = useEditingVariant()
   if (!variants) return null
   const a = variants.find((v) => v.id === ab.a)
   const b = variants.find((v) => v.id === ab.b)
+  const edited = variants.find((v) => v.id === editingId)
+  const unsaved = !!edited && !sameLook(edited, th)
+  // applying another variant replaces what is on screen: keep a way back to unsaved changes
+  const apply = (v: DesignVariant) => {
+    const before = getTheme()
+    applyVariant(v)
+    if (unsaved) toast(`Applied “${v.name}”`, { undo: () => replaceTheme(before) })
+  }
   return (
-    <Section title="Saved variants" note="A variant remembers the whole look, the Today layout and your Stats widgets. Variants are stored with your data, so they will sync to your other devices with Drive sync (milestone 5); each device keeps its own active choice.">
+    <Section title="Saved variants" note="A variant remembers the whole look, the Today layout and your Stats widgets. Apply one to edit it: change anything, then save the changes into it or keep them as a new variant. Variants sync to your other devices; each device keeps its own active choice.">
       {!variants.length && <div className="faint" style={{ fontSize: 13.5 }}>No variants yet. Set up a look you like and press “Save as variant”.</div>}
+      {unsaved && edited && (
+        <div className="variant-edit-bar">
+          <span className="grow">
+            Editing <b>{edited.name}</b> · changes not saved yet
+          </span>
+          <button className="btn sm primary" onClick={async () => { await updateVariant(edited.id); toast(`Saved changes to “${edited.name}”`) }}>
+            <UI.Check size={14} /> Save to “{edited.name}”
+          </button>
+          <button className="btn sm" onClick={() => onSaveNew(`${edited.name} (2)`)}>
+            <UI.Plus size={14} /> Save as new
+          </button>
+          <button className="btn sm ghost" onClick={() => { const before = getTheme(); applyVariant(edited); toast('Changes discarded', { undo: () => replaceTheme(before) }) }}>
+            <UI.Undo2 size={14} /> Discard
+          </button>
+        </div>
+      )}
       <div className="variant-list">
         {variants.map((v) => {
           const p = PRESETS[v.theme.scheme === 'system' ? v.theme.lightPreset : v.theme.preset]?.palette ?? PRESETS.midnight.palette
-          const active = sameLook(v, th)
+          const isEdited = v.id === editingId
+          const active = isEdited ? true : sameLook(v, th)
           return (
-            <div key={v.id} className={`variant${active ? ' active' : ''}`}>
+            <div key={v.id} className={`variant${active ? ' active' : ''}${isEdited && unsaved ? ' changed' : ''}`}>
               <span className="v-swatch" aria-hidden="true">
                 <i style={{ background: p.bg }} />
                 <i style={{ background: v.theme.accent ?? p.accent }} />
@@ -144,7 +170,10 @@ function VariantsSection({ onRename }: { onRename: (v: DesignVariant) => void })
                 <i style={{ background: p.colors.coral }} />
               </span>
               <span className="grow" style={{ minWidth: 0 }}>
-                <div className="v-name">{v.name}</div>
+                <div className="v-name">
+                  {v.name}
+                  {isEdited && unsaved && <span className="v-badge">edited</span>}
+                </div>
                 <div className="faint" style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{describe({ ...DEFAULT_THEME, ...v.theme })}</div>
               </span>
               <button className="slot-btn" aria-pressed={ab.a === v.id} onClick={() => setSlot('a', ab.a === v.id ? null : v.id)} title="Use as A">
@@ -154,11 +183,17 @@ function VariantsSection({ onRename }: { onRename: (v: DesignVariant) => void })
                 B
               </button>
               {active ? (
-                <button className="icon-btn" onClick={async () => { await updateVariant(v.id); toast(`Updated “${v.name}”`) }} title="Save current changes into this variant" aria-label="Update variant">
-                  <UI.RefreshCw size={16} />
+                <button
+                  className="icon-btn"
+                  disabled={isEdited && !unsaved}
+                  onClick={async () => { await updateVariant(v.id); toast(`Saved changes to “${v.name}”`) }}
+                  title={isEdited && !unsaved ? 'No changes to save' : 'Save what is on screen into this variant'}
+                  aria-label="Save changes into variant"
+                >
+                  <UI.Save size={16} />
                 </button>
               ) : (
-                <button className="btn sm" onClick={() => applyVariant(v)}>
+                <button className="btn sm" onClick={() => apply(v)}>
                   Apply
                 </button>
               )}
@@ -367,6 +402,17 @@ function LayoutSection({ th }: { th: ThemeConfig }) {
             </button>
           ))}
         </div>
+      </Knob>
+      <Knob label="Highlights on Stats and Insights">
+        <Seg<'rings' | 'numbers'>
+          label="Highlights"
+          value={th.highlights ?? 'rings'}
+          options={[
+            { value: 'rings', label: 'Rings' },
+            { value: 'numbers', label: 'Numbers + trend' },
+          ]}
+          onChange={(highlights) => setTheme({ highlights })}
+        />
       </Knob>
       <Knob label="Navigation on the laptop (the phone always uses the bottom bar)">
         <Seg<NavStyle>

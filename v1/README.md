@@ -13,7 +13,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 4 | **Design Lab**: 8 téma, elrendezések, mentett változatok, A/B váltó, húzható Stats widgetek | ✅ kész |
 | 5 | **Drive-szinkron**: Apps Script háttér + „Orbit DB” Google Sheet + szinkronmotor | ✅ kész, élesben (2026-12-10) |
 | 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés egy külön scriptből; „Last night” kártya | ✅ élesben (2026-12-15), alvással együtt |
-| 7 | **Finomhangolás**: áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok | 🔧 folyamatban |
+| 7 | **Finomhangolás**: áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok | ✅ kész (2026-12-15, helyben; élesben a feltöltés után) |
 | 8 | Fókusz-stopper (teljes képernyő, szünet) | ⏳ |
 | 9 | Célok (Goals + Records) | ⏳ |
 | 10 | iPhone képernyőidő (Shortcuts) | ⏳ |
@@ -84,8 +84,11 @@ npm run dev
 - **Tracker** típusai: `check` (pipa), `duration` (perc, stopperrel), `count` (összeadódó mennyiség),
   `scale` (1–5 értékelés, pl. hangulat), `metric` (állapotmérés → Records lap).
   Opcionális cél: napi/heti/havi, „napok száma” vagy „összeg”. Lehet „rossz szokás” (a széria a kimaradt napokat számolja).
+  7. mérföldkő óta: `defaultValue` (egy koppintás ennyit rögzít), `defaultDoneFrom` („alapból kész” ettől a naptól),
+  `goal.unit` (időcélnál `min` vagy `h`, csak a kijelzés; az érték mindig perc).
 - **Entry**: egy bejegyzés (`date` = logikai nap, `value`, opcionálisan `start`/`end` időpont; `start` vége nélkül = futó stopper).
 - **HealthDay**: egy sor ébredési naponként (alvás és fázisai, nyugalmi pulzus, HRV, lépés, SpO2, súly).
+- **Setting** (szinkronizált): `variant` (mentett kinézet) és egyetlen `prefs` rekord (`sleepGoalMin`, `stepGoal`).
 
 ## Paraméterek
 
@@ -94,8 +97,9 @@ npm run dev
 - Demó: 180 nap, rögzített seed (`20261206`). A demóba szándékosan beépített összefüggések vannak
   (edzés → több mélyalvás; késői tanulás, alkohol, délutáni koffein → rosszabb alvás), hogy legyen mit felfedezni.
 - Aktív kinézet: `localStorage['orbit.theme']` (eszközönként; törlése = alapértelmezés: Midnight, csempék).
-  Mentett változatok: az adatbázis `kv` táblájában, `design.variants` kulccsal (így az 5. mérföldkő szinkronja viszi őket).
-  A/B összehasonlítás állapota: `localStorage['orbit.ab']` (eszközönként).
+  Mentett változatok: a szinkronizált `settings` táblában (`type: 'variant'`, a Sheet „Settings” lapján).
+  A/B összehasonlítás állapota: `localStorage['orbit.ab']`, a szerkesztett változat: `localStorage['orbit.editingVariant']` (eszközönként).
+- Egészségcélok (Insights gyűrűi): alvás **8 óra**, lépés **10 000** – Insights → ceruza; a `prefs` rekordban szinkronizálódnak.
 - Drive-kapcsolat: `localStorage['orbit.sync']` (web app URL, kulcs, utolsó szerver-revízió, utolsó szinkron ideje) –
   eszközönként; törlése = leválasztás. Az adatbázis neve mindig `orbit` (helyi és Drive mód ugyanazt használja).
 - Stats dashboard elrendezése: `localStorage['orbit.dashboard']`, kiválasztott időtartam: `localStorage['orbit.statsRange']`
@@ -114,6 +118,53 @@ Vesszővel elválasztva: `study 45m, gym 1h, pullups 14, mood 4, water 2, yester
 - A felismert szavak trackerenként bővíthetők (szerkesztő → „Quick-log words”).
 - Prefix is elég, ha egyértelmű (`stu 25` → Study 25 perc).
 
+
+## Finomhangolás (7. mérföldkő, 2026-12-15)
+
+A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-változás nem kellett: a `data` JSON minden mezőt megőriz.
+
+- **Today**: a felső kártya csak egy vékony sor: a nap szokásgyűrűje (x/y) és egy „Stats” link. A rögzített idő és a
+  területsáv a Stats-ra költözött. A futó stopperek, a „Last night” kártya és a napi check-in maradt.
+- **Szokásgyűrű definíciója** (`ringHabits` + `habitDays`, `lib/analytics.ts`):
+  - Benne vannak a Today-n látszó, nem archivált, jó szokások. Kimaradnak a rekordok (metric) és a check-in értékelések.
+  - Egy nap „kész”, ha teljesül a napi összegcél (ha van), különben ha van értéke.
+  - Egy szokás attól a naptól számít, amelyik korábbi: a létrehozás napja vagy az első bejegyzés.
+- **Stats teteje** (követi a 7D/30D/90D/1Y választót):
+  - „Habit completion” vonal: a nap szokásainak hány %-a kész. Napi nézetben 7 napos mozgóátlag, hetiben/haviban a napok átlaga.
+    Van egy „All habits” vonal és területenként egy-egy vonal. Az y-tengely a látható vonalakhoz igazodik, 0 és 100% között.
+  - Gyűrűk: „Habits a day” (átlagos kész/összes, pl. 5.3/12) és „Time a day”. A „Time a day” gyűrű az időcélok
+    napi részének összegéhez mér: a napi cél teljes egészében számít, a heti cél /7, a havi /30.
+    Mindkettő mellett ott az eltérés az előző ugyanilyen hosszú időszakhoz képest.
+  - Mellettük a leghosszabb futó széria, alattuk a „Split by area” sáv (óra és %).
+- **Jelmagyarázat = kapcsoló** (`ChartCard` + `applyHidden`, `components/Chart.tsx`):
+  - Kettő vagy több sorozatnál a jelmagyarázat elemei gombok. Az utolsó látható sorozat nem kapcsolható ki.
+  - Halmozott oszlopnál a lekerekített tető a legfelső látható szegmensre kerül.
+  - Tengelyszabályok:
+    - oszlopnál 0-tól automatikus maximumig;
+    - vonalnál mindkét vég a látható adathoz igazodik (`scale: true`);
+    - a 100%-os „share” nézet marad 0–100;
+    - a Mood/Energy vonal az 1–5 tartományon belül szűkül.
+  - Ahol a jelmagyarázat csak színkulcs (Habits and your sleep), ott `staticLegend`.
+  - Szabály új grafikonhoz: a jelmagyarázat címkéje egyezzen a sorozat nevével.
+- **Szokásbeállítások** (szerkesztő):
+  - *One-tap amount*: időnél és darabnál egy koppintás ennyit rögzít. A hosszú nyomás (asztalon jobb klikk) megnyitja a részleteket.
+  - *Done by default* (jó, pipás szokásnál): a bekapcsolás napjától minden nap kész, kivéve amit kihagyottnak jelölsz.
+    Koppintás = kihagyás: egy `value: 0` bejegyzés jön létre, és a nap legutolsó bejegyzése dönt. Újabb koppintás = a kihagyás törlése.
+    A korábbi napokhoz nem nyúl. Kikapcsolva a `defaultDoneFrom` törlődik, a régi kihagyások maradnak (0 = nem kész).
+  - Időcél percben vagy órában (`goal.unit`). Napi célnál nincs „napok” mérték: a pipás szokásnál a napi cél
+    egyszerűen „Every day”, a többinél napi mennyiség.
+- **Laptop** (≥900 px): nagyobb check-in pöttyök (34 px) és nagyobb kompakt pirulák (44 px ikon, 15,5 px betű).
+- **Gyűrű vagy szám**: Design Lab → Layout → „Highlights on Stats and Insights”:
+  - *Rings* (alap): gyűrű, ahol van természetes cél;
+  - *Numbers + trend*: szám kis trendvonallal.
+- **Insights teteje**: alvásgyűrű és lépésgyűrű a saját célodhoz mérve (ceruza ikon → Health goals).
+  Alatta mélyalvás, nyugalmi pulzus, HRV.
+- **Szerkeszthető változatok**: az Apply-jal betöltött (vagy most mentett) változat lesz a „szerkesztett”.
+  Ha a kinézet eltér tőle, megjelenik egy sáv („changes not saved yet”) három gombbal:
+  - *Save to „név”*;
+  - *Save as new*;
+  - *Discard*.
+  Másik változat alkalmazásakor a mentetlen módosítás visszavonható (Undo).
 
 ## Stats és Insights (3. mérföldkő)
 
@@ -148,8 +199,8 @@ Vesszővel elválasztva: `study 45m, gym 1h, pullups 14, mood 4, water 2, yester
 - **Ma képernyő elrendezése**: Tiles (alap), List (soros, mobilon csak az első gyorsgomb + stopper), Rings (nagy gyűrűk),
   Compact (pirulák, sok tracker egy képernyőn).
 - **Asztali navigáció**: Sidebar (alap), Icon rail (84 px), Bottom bar (lebegő alsó sáv). Mobilon mindig alsó sáv.
-- **Mentett változatok**: a teljes kinézet + a Ma elrendezés + a Stats widgetek elrendezése egy névvel. Apply / Update
-  (ha az aktív változatot módosítottad) / átnevezés / törlés. Shuffle = véletlen kombináció, Reset = alapértelmezés (mindkettő visszavonható).
+- **Mentett változatok**: a teljes kinézet + a Ma elrendezés + a Stats widgetek elrendezése egy névvel. Apply / mentés a
+  változatba (7. mérföldkő óta szerkeszthető, lásd fent) / átnevezés / törlés. Shuffle = véletlen kombináció, Reset = alapértelmezés (mindkettő visszavonható).
 - **A/B**: két változat kijelölése (A és B gomb a sorban) → „Start A/B” → minden képernyőn lebegő `A · név | B · név` kapcsoló;
   az ✕ leállítja, és a képernyőn lévő változat marad.
 - **Stats widgetek**: Customize módban a fogantyúval húzhatók (egér és érintés, a képernyő szélén automatikus görgetés),

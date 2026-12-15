@@ -179,6 +179,11 @@ textarea.input { resize: vertical; min-height: 70px; }
 .summary-ring .center { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; line-height: 1.05; }
 .summary-ring b { font-size: 20px; }
 .summary-ring small { font-size: 10.5px; color: var(--text-3); font-weight: 600; }
+/* slim habits row (time per area moved to Stats) */
+.summary.slim { grid-template-columns: auto 1fr auto; gap: 12px; padding-top: calc(var(--d) * 10px); padding-bottom: calc(var(--d) * 10px); }
+.summary.slim b { font-size: 17px; }
+.summary-link { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; text-decoration: none; }
+.summary-link:hover { color: var(--text); }
 .area-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--text) 7%, transparent); margin: 8px 0 8px; }
 .area-bar > div { height: 100%; transition: width .4s; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text-2); }
@@ -214,6 +219,13 @@ textarea.input { resize: vertical; min-height: 70px; }
 .rate-dot.on { background: var(--c); color: var(--bg); }
 .rate-dot.sel { transform: scale(1.12); color: var(--bg); }
 .rate-dot:active { transform: scale(.85); }
+/* laptop: bigger check-in controls (they do not scale with density) */
+@media (min-width: 900px) {
+  .checkin { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 28px; }
+  .rate-label { font-size: 15px; }
+  .rate-dots { gap: 8px; }
+  .rate-dot { width: 34px; height: 34px; font-size: 13px; }
+}
 
 .area { margin-bottom: calc(var(--d) * 22px); }
 .area-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
@@ -347,6 +359,32 @@ html[data-tiles='solid'] .tile.done .qbtn { background: color-mix(in srgb, var(-
 .tile-grid.four { margin-bottom: calc(var(--d) * 12px); }
 .overview .tile-grid.four { margin-bottom: 0; }
 
+/* headline rings (Stats and Insights); Design Lab → Highlights switches them to numbers */
+.overview:has(> .ring-stats) { grid-template-columns: minmax(0, 1fr); }
+.ring-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: calc(var(--d) * 14px) 10px; align-items: start; --rs: 84px; }
+.ring-stat { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; min-width: 0; }
+.ring-stat:not(.as-ring) { align-items: flex-start; text-align: left; }
+.ring-stats:has(.as-ring) > .ring-stat:not(.as-ring) { align-self: center; }
+.ring-stat .stat-label { justify-content: center; }
+.ring-stat:not(.as-ring) .stat-label { justify-content: flex-start; }
+.ring-stat-ring { position: relative; width: var(--rs); height: var(--rs); }
+.ring-stat-ring svg.ring { width: 100%; height: 100%; }
+.ring-stat-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 16px; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
+.ring-stat-center small { font-size: 10.5px; font-weight: 600; color: var(--text-3); letter-spacing: 0; }
+.ring-stat-spark { width: 100%; max-width: 180px; }
+.ring-stat-spark svg { width: 100%; height: auto; display: block; }
+.ring-stat .stat-foot { font-size: 11.5px; gap: 2px 8px; }
+.ring-stat.as-ring .stat-foot { justify-content: center; }
+.ring-stat .stat-foot .faint { white-space: normal; }
+.ring-stats { position: relative; }
+.ring-stats-edit { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; }
+@media (min-width: 900px) {
+  .ring-stats { --rs: 108px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .ring-stat-center { font-size: 20px; }
+  .ring-stat-center small { font-size: 11.5px; }
+  .ring-stat .stat-foot { font-size: 12.5px; }
+}
+
 /* ---------- dashboard ---------- */
 .dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--d) * 12px); }
 .dash-item { min-width: 0; }
@@ -377,6 +415,13 @@ html[data-tiles='solid'] .tile.done .qbtn { background: color-mix(in srgb, var(-
 .chart-legend i.square { width: 10px; height: 10px; border-radius: 3px; }
 .chart-legend i.line { width: 16px; height: 0; border-top: 2px solid; border-radius: 2px; }
 .chart-legend i.dashed { width: 16px; height: 0; border-top: 2px dashed; }
+/* legend items as switches: a hidden series greys out */
+.chart-legend .legend-item { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 3px 0; margin: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 4px; }
+.chart-legend .legend-item:hover { color: var(--text); }
+.chart-legend .legend-item[aria-pressed='false'] { color: var(--text-3); }
+.chart-legend .legend-item[aria-pressed='false'] i { opacity: .3; }
+.chart-legend .legend-item[aria-pressed='false'] { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-3) 60%, transparent); }
+.chart-legend .legend-item:disabled { cursor: default; color: inherit; }
 .scale-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 11.5px; color: var(--text-3); }
 .scale-legend i { width: 14px; height: 10px; border-radius: 2px; }
 .scale-legend span { margin: 0 4px; }
@@ -553,6 +598,15 @@ html[data-today='compact'] .tile-name { font-size: 13.5px; white-space: nowrap; 
 html[data-today='compact'] .tile-valbox { display: flex; align-items: center; }
 html[data-today='compact'] .tile-value { font-size: 13px; font-weight: 650; color: var(--text-2); letter-spacing: 0; white-space: nowrap; }
 html[data-tiles='solid'][data-today='compact'] .tile.done .tile-value { color: inherit; }
+/* laptop: bigger compact chips */
+@media (min-width: 900px) {
+  html[data-today='compact'] .tiles { gap: 9px; }
+  html[data-today='compact'] .tile { padding: 6px 20px 6px 6px; gap: 8px; }
+  html[data-today='compact'] .ring-ico { width: 44px; height: 44px; }
+  html[data-today='compact'] .ring-ico > svg:not(.ring) { width: 20px; height: 20px; }
+  html[data-today='compact'] .tile-name { font-size: 15.5px; }
+  html[data-today='compact'] .tile-value { font-size: 14.5px; }
+}
 
 /* ---------- navigation styles (desktop) ---------- */
 @media (min-width: 900px) {
@@ -617,6 +671,10 @@ body.dragging-widget { user-select: none; -webkit-user-select: none; cursor: gra
 .variant-list { display: flex; flex-direction: column; gap: 8px; }
 .variant { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); }
 .variant.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.variant.changed { border-style: dashed; }
+.variant .v-badge { margin-left: 6px; font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--text-2); vertical-align: 1px; }
+.variant .icon-btn:disabled { opacity: .35; pointer-events: none; }
+.variant-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 13.5px; }
 .variant .v-swatch { width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--line); }
 .variant .v-name { font-weight: 650; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slot-btn { min-width: 30px; height: 30px; border-radius: 8px; font-weight: 800; font-size: 12.5px; color: var(--text-3); border: 1.5px solid var(--line); }

@@ -38,10 +38,35 @@ async function put(v: DesignVariant, deleted: 0 | 1 = 0) {
   await db.settings.put(stamp({ id: v.id, type: 'variant' as const, value: v, deleted }))
 }
 
+// ---------- the variant being edited ----------
+// Per device: the variant that was last applied or saved here. Changes on screen are offered to be saved
+// back into it ("Save to …") or kept as a new variant; until then the variant itself stays unchanged.
+
+const EDIT_KEY = 'orbit.editingVariant'
+let editing: string | null = localStorage.getItem(EDIT_KEY)
+const editListeners = new Set<() => void>()
+function setEditing(id: string | null) {
+  editing = id
+  if (id) localStorage.setItem(EDIT_KEY, id)
+  else localStorage.removeItem(EDIT_KEY)
+  editListeners.forEach((l) => l())
+}
+
+export function useEditingVariant(): string | null {
+  return useSyncExternalStore(
+    (cb) => {
+      editListeners.add(cb)
+      return () => editListeners.delete(cb)
+    },
+    () => editing,
+  )
+}
+
 export async function saveVariant(name: string): Promise<DesignVariant> {
   const now = Date.now()
   const v: DesignVariant = { id: uid('v'), name, theme: { ...getTheme() }, dashboard: dashboard.get(), createdAt: now, updatedAt: now }
   await put(v)
+  setEditing(v.id)
   return v
 }
 
@@ -63,11 +88,13 @@ export async function deleteVariant(id: string) {
   const v = (await all()).find((x) => x.id === id)
   if (v) await put(v, 1)
   if (ab.a === id || ab.b === id) stopCompare()
+  if (editing === id) setEditing(null)
 }
 
 export function applyVariant(v: DesignVariant) {
   replaceTheme(v.theme)
   if (v.dashboard?.length) dashboard.replace(v.dashboard)
+  setEditing(v.id)
 }
 
 /** True when what is on screen equals the variant's look (dashboard ignored). */
@@ -156,5 +183,6 @@ export function shuffleTheme(): Partial<ThemeConfig> {
     font: pick(fonts),
     headingFont: pick(fonts),
     today: pick<TodayLayout>(['tiles', 'list', 'rings', 'compact']),
+    highlights: pick(['rings', 'numbers'] as const),
   }
 }

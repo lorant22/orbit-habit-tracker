@@ -112,6 +112,48 @@ export function totalMinutesByArea(trackers: Tracker[], dayMaps: Map<string, Day
   return m
 }
 
+/** The habits in Today's ring: visible good habits (no records, no check-in ratings). */
+export function ringHabits(trackers: Tracker[]) {
+  return trackers.filter((t) => !t.archived && t.showOnToday && t.kind !== 'metric' && !(t.kind === 'scale' && t.checkin) && t.polarity === 'good')
+}
+
+export interface HabitDay {
+  date: string
+  done: number
+  total: number
+  /** areaId → done / total */
+  byArea: Map<string, { done: number; total: number }>
+}
+
+/**
+ * Today's ring for every day of [from, to]: how many of the ring habits were done, out of those that
+ * existed that day (from the earlier of their creation and their first log).
+ */
+export function habitDays(habits: Tracker[], dayMaps: Map<string, DayMap>, from: string, to: string): HabitDay[] {
+  const since = new Map<string, string>()
+  for (const t of habits) {
+    let first = toISO(new Date(t.createdAt))
+    for (const d of (dayMaps.get(t.id) ?? new Map()).keys()) if (d < first) first = d
+    since.set(t.id, first)
+  }
+  return rangeDays(from, to).map((date) => {
+    const byArea = new Map<string, { done: number; total: number }>()
+    let done = 0
+    let total = 0
+    for (const t of habits) {
+      if (since.get(t.id)! > date) continue
+      const ok = isDoneFor(t, dayMaps.get(t.id)?.get(date))
+      total++
+      if (ok) done++
+      const a = byArea.get(t.areaId) ?? { done: 0, total: 0 }
+      a.total++
+      if (ok) a.done++
+      byArea.set(t.areaId, a)
+    }
+    return { date, done, total, byArea }
+  })
+}
+
 export interface Consistency {
   done: number
   days: number

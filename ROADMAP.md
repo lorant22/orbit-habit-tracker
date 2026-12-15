@@ -97,7 +97,7 @@ Naptárba csak jóváhagyással ír.
 A felhasználó javaslatai néhány nap használat után. A megjegyzések a **compact** módra vonatkoznak, telefonon és
 asztalon is.
 
-### 7. Finomhangolás
+### 7. Finomhangolás – ✅ kész (2026-12-15), részletek: v1/README.md „Finomhangolás”
 - **Today:** felülről lekerül a „X tracked” sor és a területenkénti sáv. Marad egy keskeny sor a mai szokásokkal
   (gyűrű, pl. 5/8), a futó stopperek és a Last night kártya.
 - **Stats teteje** (a 7D/30D/90D/1Y választót követi, alapból 30 nap):

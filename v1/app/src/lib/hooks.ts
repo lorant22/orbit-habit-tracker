@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { db } from './db'
+import { db, stamp } from './db'
 import { addDays, today } from './dates'
 import { isRunning } from './stats'
 import type { Area, Entry, HealthDay, Tracker } from './types'
@@ -103,4 +103,24 @@ export function useIsDesktop(): boolean {
     },
     () => !!mq?.matches,
   )
+}
+
+// ---------- personal goals (synced: one 'prefs' record in the settings table) ----------
+
+export interface Prefs {
+  /** minutes of sleep a night */
+  sleepGoalMin: number
+  stepGoal: number
+}
+export const DEFAULT_PREFS: Prefs = { sleepGoalMin: 480, stepGoal: 10000 }
+
+export function usePrefs(): Prefs {
+  const row = useLiveQuery(() => db.settings.get('prefs'), [])
+  return { ...DEFAULT_PREFS, ...(row && !row.deleted ? (row.value as Partial<Prefs>) : {}) }
+}
+
+export async function savePrefs(patch: Partial<Prefs>) {
+  const row = await db.settings.get('prefs')
+  const cur = row && !row.deleted ? (row.value as Partial<Prefs>) : {}
+  await db.settings.put(stamp({ id: 'prefs', type: 'prefs' as const, value: { ...cur, ...patch }, deleted: 0 as const }))
 }
