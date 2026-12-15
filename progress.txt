@@ -57,13 +57,11 @@ HOL TART
 - Távlati terv (jegyzetek, teendők, Notion, Claude-tervezés): ROADMAP.md – nyitott kérdésekkel, jóváhagyásra vár.
 
 KÖVETKEZŐ LÉPÉSEK
-1. Az alvásjavítás commitjainak push-a GitHubra (felhasználói jóváhagyással; az élő appot nem érinti,
-   csak az Orbit Health kódját és a dokumentációt).
-2. A felhasználó 2026-12-15-i javaslatai alapján a következő mérföldkövek terve (v1/README.md / ROADMAP.md),
-   jóváhagyásra vár.
+1. 7. mérföldkő (Finomhangolás) – folyamatban; a jóváhagyott 7–11. terv a ROADMAP.md-ben.
+2. Utána 8. Fókusz-stopper → 9. Célok → 10. iPhone képernyőidő (a Shortcuts-próba sikerült) → 11. Összefüggés-labor.
 3. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
-4. 7. mérföldkő: összefüggés-labor, Shortcuts/NFC. Utána a ROADMAP 8–12. (teendők, jegyzetek, Notion, Claude, napi tervező).
+4. Utána a ROADMAP 12–16. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
 - npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).

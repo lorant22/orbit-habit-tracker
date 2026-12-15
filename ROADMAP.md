@@ -1,12 +1,16 @@
 # Orbit – hosszú távú terv: az életem egy helyen
 
-Állapot: **ötletek és terv, jóváhagyásra vár** (2026-12-10). Nincs még belőle kód.
+Állapot:
+- A 7–11. mérföldkő a felhasználó jóváhagyott terve (2026-12-15), a használat utáni javaslatai alapján
+  (lásd lent: *Jóváhagyott terv: 7–11. mérföldkő*).
+- A 12–16. (teendők, jegyzetek, Notion, Claude, napi tervező): ötletek és terv, jóváhagyásra vár (2026-12-10).
+
 A futó munkát a `progress.txt` követi; ez a fájl a nagy irány.
 
 ## A cél
 
 Az Orbit legyen az a hely, ahol a napjaimat szervezem:
-- szokások, idő, rekordok, alvás (1–7. mérföldkő),
+- szokások, idő, rekordok, célok, alvás, képernyőidő (1–11. mérföldkő),
 - **teendők és projektek** (a Notion feladatlistája helyett vagy mellett),
 - **jegyzetek** (napló, projektjegyzetek, ötletek),
 - és **Claude** ezekből segít megtervezni a napot és a hetet. Lát hozzá mindent: a teendőket, a naptárat, az energiaszintet és az alvást.
@@ -43,7 +47,7 @@ A kulcs: minden adat egy helyen van, és a „mit csináltam” (időkövetés) 
   - Kérésre a Google Naptárba is bekerülhet, minden alkalommal külön jóváhagyással.
 - **Este („Review”):** mi készült el, mi csúszik; a csúszó teendők átkerülnek; rövid napló.
 - **Hetente:** projektek áttekintése, a jövő hét súlypontjai.
-- **Az összefüggés-labor (M7) itt kap értelmet:** például „a késő esti mélymunka rontja az alvásodat”.
+- **Az összefüggés-labor (M11) itt kap értelmet:** például „a késő esti mélymunka rontja az alvásodat”.
   Claude ezt beépíti a javaslataiba.
 
 ## Adattárolás
@@ -88,26 +92,104 @@ Fokozatosan, a legegyszerűbbtől:
 **Adatvédelem:** a privát jegyzetek nem kerülnek Claude elé. Claude írni csak teendőt és tervet tud, törölni nem.
 Naptárba csak jóváhagyással ír.
 
+## Jóváhagyott terv: 7–11. mérföldkő (2026-12-15)
+
+A felhasználó javaslatai néhány nap használat után. A megjegyzések a **compact** módra vonatkoznak, telefonon és
+asztalon is.
+
+### 7. Finomhangolás
+- **Today:** felülről lekerül a „X tracked” sor és a területenkénti sáv. Marad egy keskeny sor a mai szokásokkal
+  (gyűrű, pl. 5/8), a futó stopperek és a Last night kártya.
+- **Stats teteje** (a 7D/30D/90D/1Y választót követi, alapból 30 nap):
+  - napi átlagos rögzített idő az előző időszakhoz képest;
+  - eloszlás területenként (óra és %);
+  - **szokások átlaga:** a Today gyűrűjének napi értékeiből (kész/összes) vett átlag, pl. *6,5/15*, gyűrűként;
+  - legfelül vonalgrafikon: a szokások napi teljesítése %-ban, 7 napos mozgóátlaggal, összesen és területenként.
+- **Minden grafikon:** a jelmagyarázat elemeire kattintva az adatsorok ki- és bekapcsolhatók, a y tengely igazodik.
+  Oszlopoknál a 0 alap marad (különben félrevezető), a felső határ igazodik; vonalaknál mindkét vég igazodik.
+- **Szokás-beállítások:**
+  - alapérték (számláló, időtartam): egy koppintás ezt rögzíti, hosszú nyomás nyitja a részletes lapot;
+  - „alapból kész” (pipás szokás): a nap teljesítettnek számít, hacsak nem jelölöd „kihagytam”-ra; a beállítás
+    napjától érvényes, visszamenőleg nem írja át a régi napokat;
+  - időtartam-cél percben is;
+  - napi célnál nincs „days” mező (pipás szokásnál a napi cél „minden nap”, a többinél csak a mennyiség).
+- **Asztali nézet (compact):** nagyobb mood/energy/… választó felül, nagyobb szokásgombok a Today oldalon.
+- **Grafikon a puszta számok helyett:**
+  - gyűrű ott, ahol van természetes cél: szokások (átlag/összes); rögzített idő (a napi időcélok összegéhez);
+    alvás az Insights tetején (alváscél, alapból 8 óra, beállítható); lépés (lépéscél, alapból 10 000);
+  - a többi számhoz kis trendvonal;
+  - a Design Labban kapcsoló: „Kiemelések: gyűrű / szám”.
+- **Design Lab:** a mentett variáns szerkeszthető („Mentés ide” / „Mentés újként”). Eddig azért nem lehetett,
+  mert az app nem jegyezte meg, melyik variánson dolgozol.
+
+### 8. Fókusz-stopper
+- Indításkor teljes képernyő: nagy óra, haladási gyűrű a munkamenet céljáig (25/50/90 perc vagy a napi cél
+  maradéka), Szünet/Folytatás, Leállítás, Elvetés.
+- A szüneteket az app tárolja; a rögzített idő a szünetek nélküli idő.
+- Motiváció: a napi és heti cél élő állása, összegző kártya a végén (pl. „+50 perc Study, heti cél 62% → 75%”),
+  sorozat.
+- Figyelemelterelés ellen:
+  - a képernyő ébren marad (Wake Lock);
+  - az app elhagyása megszakításnak számít, a végén látszik a száma; szigorú módban a stopper ilyenkor szünetel;
+  - más appokat a webapp nem tud letiltani. A tanulós stopper indíthat egy felhasználó által beállított
+    „Orbit Focus” parancsot, amely iOS Fókusz módot kapcsol (előbb ki kell próbálni, visszahoz-e az iOS az Orbitba).
+
+### 9. Célok a Records fülön (Goals + Records)
+- **Céltípusok:**
+  - **érték-cél** egy rekordon (pl. 10 mp front lever → a front lever rekord);
+  - **mennyiség-cél** egy szokás összegére (pl. 100 óra olasz);
+  - **mérföldkő-cél** pipálható lépésekkel (pl. olasz C1 nyelvvizsga; egy nagyobb projekt vagy munka határidőre).
+- **Kapcsolt szokások:** pl. C1 → olasztanulás; front lever → calisthenics edzés.
+- **Határidő nem kötelező** (nyitott cél is lehet). Ha van: tervezett ütem, előrébb/lemaradva jelzés, a legutóbbi
+  4 hét tempójából becsült befejezés.
+- **Részletes oldal:** felül a haladás a tervezett ütemmel; alatta külön grafikonon a kapcsolt szokások heti
+  teljesítése (két skála nem kerül egy grafikonra).
+- **Archívum:** a teljesült cél automatikusan archiválódik, a lista alján lenyíló **Past goals** rész.
+  **Lejárt határidőnél** az app felajánlja: archiválás, határidő áthelyezése vagy teljesítettnek jelölés.
+- Csak a nagy célok kerülnek ide; a kisebbek a teendőkhöz (12.).
+- Szinkron: új *Goals* lap az Orbit DB-ben (a háttér egyszeri frissítése).
+- „Később finomítunk rajta” – a felhasználó szerint a 3 típus jó kiindulás.
+
+### 10. iPhone képernyőidő
+- **Próba sikerült (2026-12-15):** az iOS 26 Shortcuts **„Get app and website activity”** művelete (Apple
+  listájában „Get App & Website Data”) appokra és weboldalakra bontva adja a perceket. Paraméterek: időszak
+  (pl. *Today*), *Device* (pl. „iPhone (2)”), *Type* (*Apps & Websites*). Példa kimenet: „lorant22.github.io 26m”,
+  „Web 21m”, „Notes 14m”. A home screenre tett Orbit webapp a saját címén szerepel.
+- **Terv:**
+  - esti automatizmus (pl. 23:55) elküldi a napi app-perceket az Orbit háttérnek, külön képernyőidő-kulccsal
+    (csak erre jó, mint az egészség-kulcs);
+  - új *ScreenTime* lap (dátum, app, perc);
+  - az appban napi összeg, top appok, trend; később hatás az alvásra.
+- Nyitott: milyen formában adja a művelet az elemeket a parancsnak (név + időtartam szétszedhető-e), és
+  megy-e a tegnapi nap (ha az automatizmus éjfél után fut).
+
+### 11. Összefüggés-labor és gyorsrögzítés (a korábbi 7.)
+- Az Insights „Habits and your sleep” része az alap; ide jön a képernyőidő és a késő esti stopperek hatása az
+  alvásra, valamint a Shortcuts/NFC gyorsrögzítés.
+
 ## Javasolt sorrend (mérföldkövek)
 
 | # | Mérföldkő | Mit ad |
 |---|-----------|--------|
-| 6 | Google Health (Fitbit Air) | valódi alvás- és egészségadat (eredeti terv) |
-| 7 | Összefüggés-labor, Shortcuts/NFC | mi hat az alvásra; gyorsabb rögzítés |
-| 8 | **Teendők és projektek** | Inbox/Today/Projects, gyorsbevitel, stopper → időkövetés, Drive-szinkron |
-| 9 | **Jegyzetek** | Markdown, napi jegyzet, keresés, `.md` fájlok a Drive-on |
-| 10 | **Notion-szinkron** | import + kétirányú feladatszinkron az átállás idejére |
-| 11 | **Claude-kapcsolat** | Drive-olvasás → Orbit MCP-szerver → „Plan my day” skill |
-| 12 | **Napi tervező** | idővonal a Today-en, reggeli terv, esti visszatekintés, naptárintegráció |
+| 6 | Google Health (Fitbit Air) | valódi alvás- és egészségadat – **kész (2026-12-15)** |
+| 7 | Finomhangolás | áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok |
+| 8 | Fókusz-stopper | teljes képernyős stopper szünettel, motiváció, kevesebb elterelés |
+| 9 | Célok | nagy célok kapcsolt szokásokkal és rekordokkal, archívum |
+| 10 | iPhone képernyőidő | appokra bontott napi képernyőidő a Shortcuts-on át |
+| 11 | Összefüggés-labor, Shortcuts/NFC | mi hat az alvásra; gyorsabb rögzítés |
+| 12 | **Teendők és projektek** | Inbox/Today/Projects, gyorsbevitel, stopper → időkövetés, Drive-szinkron |
+| 13 | **Jegyzetek** | Markdown, napi jegyzet, keresés, `.md` fájlok a Drive-on |
+| 14 | **Notion-szinkron** | import + kétirányú feladatszinkron az átállás idejére |
+| 15 | **Claude-kapcsolat** | Drive-olvasás → Orbit MCP-szerver → „Plan my day” skill |
+| 16 | **Napi tervező** | idővonal a Today-en, reggeli terv, esti visszatekintés, naptárintegráció |
 
-A 8–9. akár a 6–7. elé is kerülhet, ha a teendők sürgetőbbek, mint az egészségadat.
-Ez a bővítés akkora, hogy indokolhat egy **v2** mappát; erről az elején döntünk.
+A 12–16. bővítés akkora, hogy indokolhat egy **v2** mappát; erről az elején döntünk.
 
-## Nyitott kérdések (a 8. mérföldkő előtt)
+## Nyitott kérdések (a 12. mérföldkő előtt)
 
 1. Melyik Notion-adatbázisok jönnek át (Task Database, Project Hub, mások)? Hosszú távon megmarad a Notion?
 2. Melyik Claude-felületről tervezel: a telefonos Claude appból, az asztali appból vagy a Claude Code-ból?
    Ettől függ, kell-e távoli MCP.
 3. Írhat-e Claude közvetlenül a Google Naptáradba (mindig jóváhagyással), vagy csak javasol?
 4. Mi legyen privát alapból (például a napló)?
-5. Sorrend: előbb egészség és összefüggések (6–7), vagy előbb teendők és jegyzetek (8–9)?
+5. (Eldőlt 2026-12-15: előbb a 7–11., utána a teendők és jegyzetek.)

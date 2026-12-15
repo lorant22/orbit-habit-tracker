@@ -12,8 +12,12 @@ Az app felülete angol, a dokumentáció magyar.
 | 3 | Grafikonok: **Stats** dashboard (testreszabható widgetek), tracker-részletoldal, **Insights** (alvás, egészség) | ✅ kész |
 | 4 | **Design Lab**: 8 téma, elrendezések, mentett változatok, A/B váltó, húzható Stats widgetek | ✅ kész |
 | 5 | **Drive-szinkron**: Apps Script háttér + „Orbit DB” Google Sheet + szinkronmotor | ✅ kész, élesben (2026-12-10) |
-| 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés egy külön scriptből; „Last night” kártya | ✅ élesben (2026-12-15): az Orbit Health belépett, a `setupHealth()` lefutott |
-| 7 | Összefüggés-labor, Shortcuts/NFC receptek, élesítés | ⏳ |
+| 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés egy külön scriptből; „Last night” kártya | ✅ élesben (2026-12-15), alvással együtt |
+| 7 | **Finomhangolás**: áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok | 🔧 folyamatban |
+| 8 | Fókusz-stopper (teljes képernyő, szünet) | ⏳ |
+| 9 | Célok (Goals + Records) | ⏳ |
+| 10 | iPhone képernyőidő (Shortcuts) | ⏳ |
+| 11 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
 
 ## Futtatás fejlesztés közben
 
@@ -101,7 +105,7 @@ npm run dev
 - Egészségadat párosítása: a HealthDay sor az **ébredés napjára** van datálva, így a „d” nap szokása a „d+1” sorral párosul.
 - „Habits and your sleep” (Insights): az utolsó 12 hónapban a szokásos nap utáni éjszaka átlaga vs. a szokás nélküli napok utáni éjszaka.
   Csak akkor jelenik meg egy szokás, ha mindkét oldalon legalább 6 éjszaka van; a ±3%-on belüli eltérés szürke („nincs valódi különbség”).
-  Ez korreláció, nem ok-okozat; a rendes összefüggés-labor (késleltetés, mintaszám, konfidencia) a 7. mérföldkő.
+  Ez korreláció, nem ok-okozat; a rendes összefüggés-labor (késleltetés, mintaszám, konfidencia) a 11. mérföldkő.
 
 ## Gyorsbevitel (Ctrl+K a laptopon)
 
