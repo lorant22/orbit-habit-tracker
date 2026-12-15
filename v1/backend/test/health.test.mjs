@@ -305,6 +305,36 @@ describe('import', () => {
     assert.deepEqual(sync({ since: Number(rev) }).changes.health.map((x) => x.date), [day(-1)])
   })
 
+  test('a night is dated by its local wake-up time, also without civil times in the answer', () => {
+    // 20:00 + 4.5 h = 00:30 local (CET) = 23:30 UTC the day before: the local date counts
+    addPoints(h.health, 'sleep', sleepPoint({ start: `${day(-3)}T20:00`, deep: 60, rem: 60, light: 120, awake: 30 }))
+    // a source that also sends civilEndTime
+    addPoints(h.health, 'sleep', sleepPoint({ start: `${day(-2)}T23:00`, civil: true }))
+    h.ctx.setupHealth()
+    assert.equal(hcol(day(-2), 'Deep (min)'), 60)
+    assert.equal(hcol(day(-1), 'Deep (min)'), 80)
+    assert.equal(hcol(day(-3), 'Deep (min)'), undefined)
+    assert.match(h.logs.join('\n'), /Days with a value: sleepMin 2, deepMin 2,/)
+  })
+
+  test('checkHealth shows the answer structure and the day counts, never values, tokens or keys; sends nothing', () => {
+    seedNights()
+    h.ctx.setupHealth()
+    const sent = h.props.get('ORBIT_SENT')
+    const before = h.calls.fetches.length
+    const out = h.ctx.checkHealth()
+    const fresh = h.calls.fetches.slice(before)
+    assert.equal(fresh.some((c) => !c.url.startsWith(HEALTH_HOST) && c.url !== TOKEN_URL), false, 'only Google Health (and a token refresh) is called')
+    assert.equal(h.props.get('ORBIT_SENT'), sent)
+    assert.match(out, /- sleep: 3; \{name:s sleep:\{interval:\{startTime:s endTime:s startUtcOffset:s endUtcOffset:s\} type:s stages:\[\] metadata:/)
+    assert.match(out, /- daily-resting-heart-rate: 3; \{name:s dailyRestingHeartRate:\{date:\{year:n month:n day:n\} beatsPerMinute:s\}\}/)
+    assert.match(out, /- daily-oxygen-saturation: 1;/)
+    assert.match(out, /- steps \(daily totals\): 3;/)
+    assert.match(out, /Orbit reads, days with a value: sleepMin 3, .*restingHr 3, hrv 3, spo2 1, .*steps 3, weightKg 1\./)
+    for (const v of ['96.44', '41.27', '8001', '72.9', '34.1', '1234567890', 'dataPoints/s']) assert.equal(out.includes(v), false, v)
+    for (const x of secrets()) assert.equal(h.logs.join('\n').includes(x), false, 'a secret is in the log')
+  })
+
   test('one main sleep per wake-up day; duplicates are ignored and naps counted once', () => {
     addPoints(h.health, 'sleep',
       sleepPoint({ start: `${day(-2)}T23:00` }),

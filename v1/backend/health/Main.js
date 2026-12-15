@@ -50,6 +50,7 @@ function setupHealth() {
   console.log(
     'Google Health is connected to Orbit.\n' +
       'Imported the last ' + HEALTH_BACKFILL_DAYS + ' days: ' + r.written + ' day(s) written' + (r.latest ? ', latest night ' + r.latest : '') + '.\n' +
+      (r.counts ? 'Days with a value: ' + r.counts + '.\n' : '') +
       (r.error ? 'Some values could not be read this time; the next check retries them.\n' : '') +
       'From now on this script checks for new data every ' + HEALTH_TRIGGER_MINUTES + ' minutes.',
   );
@@ -75,6 +76,46 @@ function disableHealth() {
   console.log('Google Health import is off and the Google Health sign-in is revoked. Run authorizeHealth(), then setupHealth() to turn it on again.');
 }
 
+/**
+ * Run from the editor when values are missing in Orbit. Shows what Google Health returns for the last 7
+ * days: per data type the number of data points and the field names of one (never the values, never a
+ * token), then how many days Orbit reads a value from. Nothing is sent to the backend and nothing is stored.
+ */
+function checkHealth() {
+  try {
+    healthToken_(false);
+  } catch (e) {
+    console.log(help_(codeOf_(e)));
+    throw e;
+  }
+  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  var from = addDays_(today, -6);
+  var to = addDays_(today, 1);
+  var lines = ['Google Health, ' + from + ' to ' + today + ' (data points; fields of one, no values):'];
+  var probe = function (label, list) {
+    try {
+      var pts = list();
+      lines.push('- ' + label + ': ' + pts.length + (pts.length ? '; ' + shapeOf_(pts[0], 0) : ''));
+    } catch (e) {
+      lines.push('- ' + label + ': failed (' + codeOf_(e) + ')');
+    }
+  };
+  probe('sleep', function () { return listSleep_(from, to); });
+  HEALTH_DAILY.forEach(function (t) {
+    probe(t.type, function () { return listDaily_(t, from, to); });
+  });
+  probe('steps (daily totals)', function () {
+    var r = stepsRollUp_(from, to, '');
+    return Array.isArray(r.rollupDataPoints) ? r.rollupDataPoints : [];
+  });
+  probe('weight', function () { return listWeight_(from, to); });
+  var got = fetchHealth_(from, to);
+  lines.push('Orbit reads, days with a value: ' + countsOf_(got.data) + '.');
+  if (got.failed.length) lines.push('Failed: ' + got.failed.join(', '));
+  console.log(lines.join('\n'));
+  return lines.join('\n');
+}
+
 /** Time trigger: re-reads the last few days. */
 function healthPull() {
   if (props_().getProperty('ORBIT_HEALTH_ON') !== '1') return;
@@ -94,6 +135,7 @@ function runPull_(days) {
   var to = addDays_(today, 1);
   var msg = { error: null };
   var text = null;
+  var counts = null;
   try {
     healthToken_(false); // a missing or revoked sign-in stops the whole read
     var got = fetchHealth_(from, to);
@@ -101,6 +143,7 @@ function runPull_(days) {
       msg.error = 'health-partial';
       console.error('Google Health: some data types failed: ' + got.failed.join(', '));
     }
+    counts = countsOf_(got.data);
     text = JSON.stringify({ from: from, to: to, days: got.data, ok: Object.keys(got.ok) });
     if (text !== p.getProperty('ORBIT_SENT')) {
       msg.from = from;
@@ -119,16 +162,41 @@ function runPull_(days) {
   } catch (e) {
     var code = codeOf_(e);
     console.error('Orbit backend: ' + code);
-    return { error: code, written: 0, latest: null };
+    return { error: code, written: 0, latest: null, counts: counts };
   }
   if (msg.days) {
     if (text.length <= SENT_MAX_CHARS) p.setProperty('ORBIT_SENT', text);
     else p.deleteProperty('ORBIT_SENT');
   }
-  return { error: msg.error, written: res.written || 0, latest: res.latest || null };
+  return { error: msg.error, written: res.written || 0, latest: res.latest || null, counts: counts };
 }
 
 // ---------------------------------------------------------------- helpers
+
+/** For each Orbit field, on how many days it has a value: "sleepMin 30, deepMin 28, …" (no values). */
+function countsOf_(data) {
+  var n = {};
+  Object.keys(data).forEach(function (d) {
+    Object.keys(data[d]).forEach(function (f) { n[f] = (n[f] || 0) + 1; });
+  });
+  var out = [];
+  Object.keys(HEALTH_GROUPS).forEach(function (g) {
+    HEALTH_GROUPS[g].forEach(function (f) { out.push(f + ' ' + (n[f] || 0)); });
+  });
+  return out.join(', ');
+}
+
+/** The structure of an API answer without its values: {sleep:{interval:{endTime:s …} …}}; s/n/b = text/number/yes-no. */
+function shapeOf_(v, depth) {
+  if (Array.isArray(v)) return v.length ? '[' + shapeOf_(v[0], depth + 1) + ']' : '[]';
+  if (v && typeof v === 'object') {
+    if (depth >= 6) return '{…}';
+    return '{' + Object.keys(v).map(function (k) {
+      return (/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k) ? k : '?') + ':' + shapeOf_(v[k], depth + 1);
+    }).join(' ') + '}';
+  }
+  return typeof v === 'string' ? 's' : typeof v === 'number' ? 'n' : typeof v === 'boolean' ? 'b' : '-';
+}
 
 /** A short error code from any thrown error (unknown messages are not passed on). */
 function codeOf_(e) {

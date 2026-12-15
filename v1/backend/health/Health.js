@@ -73,9 +73,7 @@ function fetchHealth_(from, to) {
   });
   HEALTH_DAILY.forEach(function (t) {
     step(t.group, function () {
-      var name = t.type.replace(/-/g, '_');
-      var pts = healthList_(t.type, name + '.date >= "' + from + '" AND ' + name + '.date < "' + to + '"', 1000);
-      pts.forEach(function (pt) {
+      listDaily_(t, from, to).forEach(function (pt) {
         var d = pt && pt[t.wrap];
         if (!d || typeof d !== 'object') return;
         put(ymd_(d.date), HEALTH_GROUPS[t.group][0], t.value(d));
@@ -87,12 +85,11 @@ function fetchHealth_(from, to) {
     Object.keys(steps).forEach(function (d) { put(d, 'steps', steps[d]); });
   });
   step('weight', function () {
-    var pts = healthList_('weight', 'weight.sample_time.civil_time >= "' + from + 'T00:00:00" AND weight.sample_time.civil_time < "' + to + 'T00:00:00"', 1000);
     var newest = {};
-    pts.forEach(function (pt) {
+    listWeight_(from, to).forEach(function (pt) {
       var w = pt && pt.weight;
       if (!w || !w.sampleTime) return;
-      var d = ymd_(w.sampleTime.civilTime && w.sampleTime.civilTime.date);
+      var d = localDate_(w.sampleTime.civilTime, w.sampleTime.physicalTime, w.sampleTime.utcOffset);
       var at = Date.parse(w.sampleTime.physicalTime) || 0;
       var kg = num_(w.weightGrams, 0);
       if (!d || kg === undefined || kg <= 0) return;
@@ -105,12 +102,12 @@ function fetchHealth_(from, to) {
 
 /** Main sleep of each wake-up date (+ naps), from sleep sessions that ended in [from, to). */
 function sleepByDate_(from, to) {
-  var pts = healthList_('sleep', 'sleep.interval.civil_end_time >= "' + from + 'T00:00:00" AND sleep.interval.civil_end_time < "' + to + 'T00:00:00"', 25);
   var byDate = {};
-  pts.forEach(function (pt) {
+  listSleep_(from, to).forEach(function (pt) {
     var s = pt && pt.sleep;
     if (!s || !s.interval) return;
-    var date = ymd_(s.interval.civilEndTime && s.interval.civilEndTime.date);
+    // the wake-up date in the user's own time zone (Google Health sends the UTC time and its offset)
+    var date = localDate_(s.interval.civilEndTime, s.interval.endTime, s.interval.endUtcOffset);
     var start = Date.parse(s.interval.startTime);
     var end = Date.parse(s.interval.endTime);
     if (!date || !isFinite(start) || !isFinite(end) || end <= start) return;
@@ -171,12 +168,7 @@ function stepsByDate_(from, to) {
     var token = '';
     var pages = 0;
     do {
-      var res = healthFetch_('dataTypes/steps/dataPoints:dailyRollUp', null, {
-        range: { start: civil_(s), end: civil_(e) },
-        windowSizeDays: 1,
-        pageSize: 90,
-        pageToken: token || undefined,
-      });
+      var res = stepsRollUp_(s, e, token);
       (Array.isArray(res.rollupDataPoints) ? res.rollupDataPoints : []).forEach(function (r) {
         var d = ymd_(r && r.civilStartTime && r.civilStartTime.date);
         var n = num_(r && r.steps && r.steps.countSum, 0);
@@ -186,6 +178,33 @@ function stepsByDate_(from, to) {
     } while (token && ++pages < 20);
   }
   return out;
+}
+
+// The calls themselves (checkHealth() in Main.js makes the same ones).
+
+/** Sleep sessions that ended in [from, to) (local time; Google Health filters sleep on its end). */
+function listSleep_(from, to) {
+  return healthList_('sleep', 'sleep.interval.civil_end_time >= "' + from + 'T00:00:00" AND sleep.interval.civil_end_time < "' + to + 'T00:00:00"', 25);
+}
+
+/** The data points of one HEALTH_DAILY type for the dates [from, to). */
+function listDaily_(t, from, to) {
+  var name = t.type.replace(/-/g, '_');
+  return healthList_(t.type, name + '.date >= "' + from + '" AND ' + name + '.date < "' + to + '"', 1000);
+}
+
+function listWeight_(from, to) {
+  return healthList_('weight', 'weight.sample_time.civil_time >= "' + from + 'T00:00:00" AND weight.sample_time.civil_time < "' + to + 'T00:00:00"', 1000);
+}
+
+/** One page of daily step totals for [from, to) (at most 90 days). */
+function stepsRollUp_(from, to, token) {
+  return healthFetch_('dataTypes/steps/dataPoints:dailyRollUp', null, {
+    range: { start: civil_(from), end: civil_(to) },
+    windowSizeDays: 1,
+    pageSize: 90,
+    pageToken: token || undefined,
+  });
 }
 
 /** All data points of a list call, following nextPageToken. */
@@ -292,6 +311,20 @@ function ymd_(d) {
   var day = Number(d.day);
   if (!(y >= 1970 && y <= 9999 && m >= 1 && m <= 12 && day >= 1 && day <= 31)) return '';
   return y + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+}
+
+/**
+ * The local date of a moment: from its civil form when the API sends one, otherwise from the UTC time and
+ * its offset ("3600s"), otherwise in the script's time zone. '' if the time is unusable.
+ */
+function localDate_(civil, time, offset) {
+  var d = ymd_(civil && civil.date);
+  if (d) return d;
+  var ms = Date.parse(time);
+  if (typeof time !== 'string' || !isFinite(ms)) return '';
+  var m = /^(-?\d{1,5})(\.\d+)?s$/.exec(typeof offset === 'string' ? offset : '');
+  if (m && Math.abs(Number(m[1])) <= 18 * 3600) return new Date(ms + Number(m[1]) * 1000).toISOString().slice(0, 10);
+  return Utilities.formatDate(new Date(ms), Session.getScriptTimeZone(), 'yyyy-MM-dd');
 }
 
 function addDays_(s, n) {

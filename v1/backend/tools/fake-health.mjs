@@ -24,8 +24,11 @@ const addDays = (s, n) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, 
 
 let seq = 0
 
-/** A sleep session that starts at local time `start` ('YYYY-MM-DDTHH:MM'). */
-export function sleepPoint({ start, deep = 80, rem = 95, light = 240, awake = 35, nap = false, main = !nap, processed = true, classic = false }) {
+/**
+ * A sleep session that starts at local time `start` ('YYYY-MM-DDTHH:MM'). Like Google Health's own examples
+ * the interval has only UTC times and offsets; `civil: true` adds civilStartTime/civilEndTime as well.
+ */
+export function sleepPoint({ start, deep = 80, rem = 95, light = 240, awake = 35, nap = false, main = !nap, processed = true, classic = false, civil = false }) {
   const startMs = localMs(start)
   const inPeriod = deep + rem + light + awake
   const endMs = startMs + inPeriod * 60000
@@ -46,8 +49,7 @@ export function sleepPoint({ start, deep = 80, rem = 95, light = 240, awake = 35
         endTime: new Date(endMs).toISOString(),
         startUtcOffset: `${OFFSET_MIN * 60}s`,
         endUtcOffset: `${OFFSET_MIN * 60}s`,
-        civilStartTime: civilOf(startMs),
-        civilEndTime: civilOf(endMs),
+        ...(civil ? { civilStartTime: civilOf(startMs), civilEndTime: civilOf(endMs) } : {}),
       },
       type: classic ? 'CLASSIC' : 'STAGES',
       stages: [],
@@ -82,7 +84,7 @@ export function weightPoint(at, kg) {
   const ms = localMs(at)
   return {
     name: `users/me/dataTypes/weight/dataPoints/w${++seq}`,
-    weight: { sampleTime: { physicalTime: new Date(ms).toISOString(), utcOffset: `${OFFSET_MIN * 60}s`, civilTime: civilOf(ms) }, weightGrams: kg * 1000 },
+    weight: { sampleTime: { physicalTime: new Date(ms).toISOString(), utcOffset: `${OFFSET_MIN * 60}s` }, weightGrams: kg * 1000 },
   }
 }
 
@@ -118,10 +120,17 @@ function filterField(type) {
   return DAILY_WRAP[type] ? `${type.replace(/-/g, '_')}.date` : null
 }
 
+/** local time of a UTC time + offset ("3600s"), as civil text: what Google computes for the civil_* filters */
+const localText = (time, offset) => civilText(civilOfOffset(Date.parse(time), parseInt(offset, 10)))
+const civilOfOffset = (ms, sec) => {
+  const d = new Date(ms + sec * 1000)
+  return { date: { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }, time: { hours: d.getUTCHours(), minutes: d.getUTCMinutes() } }
+}
+
 /** The value the filter field points at, as comparable text. */
 function fieldText(type, pt) {
-  if (type === 'sleep') return civilText(pt.sleep.interval.civilEndTime)
-  if (type === 'weight') return civilText(pt.weight.sampleTime.civilTime)
+  if (type === 'sleep') return localText(pt.sleep.interval.endTime, pt.sleep.interval.endUtcOffset)
+  if (type === 'weight') return localText(pt.weight.sampleTime.physicalTime, pt.weight.sampleTime.utcOffset)
   return dateText(pt[DAILY_WRAP[type]].date)
 }
 

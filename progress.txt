@@ -1,11 +1,15 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-15 (6. mérföldkő élesben)
+Utolsó frissítés: 2026-12-15 (6. mérföldkő élesben; alvásjavítás feltöltésre vár)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
   a setup() lefutott, a laptop csatlakoztatva (2026-12-10).
 - 6. mérföldkő (Google Health / Fitbit Air): ÉLESBEN 2026-12-15. Az „Orbit Health” OAuth kliens kész,
-  authorizeHealth() és setupHealth() lefutott; 15 percenként frissít. A clasp kijelentkezett.
+  authorizeHealth() és setupHealth() lefutott; 15 percenként frissít.
+  - Hiba élesben: az alvás nem jött át (a válaszban nincs civilEndTime, csak endTime + endUtcOffset).
+    Javítva, és van új checkHealth() diagnosztika (55 teszt). Helyben commitolva, az Orbit Health-be még
+    NINCS feltöltve: ehhez clasp login kell (a felhasználó lépése), majd npm run push:health, utána
+    checkHealth() és setupHealth() az Orbit Health-ben.
   - 2026-12-14: egy scriptes változat (7dbe638, push-olva). Élesben a Google elutasította az engedélykérést:
     400 invalid_request, „scopes that cannot be requested together” (drive.file + googlehealth.*).
     A háttér addig visszaállt az M5 kódra; a felhasználó a setup()-ot újrafuttatta, a szinkron működött.
@@ -46,9 +50,18 @@ HOL TART
   A web app címét a `npx clasp list-deployments` mutatja (v1/backend-ben); szándékosan nincs a repóban.
 - 2026-12-10: a felhasználó lefuttatta a setup()-ot (létrejött az Orbit mappa és az „Orbit DB” Sheet),
   és csatlakoztatta a laptopot. Az élő web app válasza: ready:true.
-- Hátravan: a 6. mérföldkő élesítése (lásd KÖVETKEZŐ LÉPÉSEK
-1. Az M6 commitok push-a GitHubra (felhasználói jóváhagyással) → az élő app megkapja az új Health szakaszt.
-   Addig az élő app régi változatában a Fetch now gomb hibát ad (a háttér már nem ismeri az op 'health'-et).
+- Hátravan: az alvásjavítás élesítése (lásd KÖVETKEZŐ LÉPÉSEK 1.).
+- Valódi Google Health adat: pulzus, HRV és lépés megjött (2026-12-15); az alvás a javítás élesítése után.
+  Összefüggés-labor még nincs.
+- Git: main, origin = https://github.com/lorant22/orbit-habit-tracker (publikus).
+  ÉLES app: https://lorant22.github.io/orbit-habit-tracker/ (minden main push után ~2 perc alatt frissül).
+  Commit-szerző: GitHub noreply cím (a személyes e-mail nem kerül a publikus előzményekbe).
+- Távlati terv (jegyzetek, teendők, Notion, Claude-tervezés): ROADMAP.md – nyitott kérdésekkel, jóváhagyásra vár.
+
+KÖVETKEZŐ LÉPÉSEK
+1. Alvásjavítás élesítése: clasp login (felhasználó) → npm --prefix v1/backend run push:health → a
+   felhasználó futtatja a checkHealth()-et (napló: mit ad a Google Health) és a setupHealth()-et (újraimport,
+   „Days with a value: sleepMin …”) → clasp logout → git push (jóváhagyással).
 2. Ellenőrzés a push után: More → Data and sync → Health „On”, „updated … · checks every 15 minutes”;
    Ma képernyő „Last night” kártya; a Health lap néhány éjszakája vs. a Google Health app.
 3. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone

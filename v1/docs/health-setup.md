@@ -221,6 +221,16 @@ időzítőt (`healthPull`). Újrafuttatni bármikor biztonságos.
 
 Az Orbit Health hibái az **Orbit Health → Executions** nézetben látszanak. Az app a rövid hibakódot mutatja.
 
+**Ha egy érték (például az alvás) hiányzik az Orbitból:** Orbit Health → **checkHealth** → **Run**. A napló
+az utolsó 7 napról adattípusonként kiírja:
+- hány adatpontot ad a Google Health, és egy adatpont mezőneveit (értéket nem);
+- hány napra talál az Orbit értéket.
+
+Semmit nem küld és nem tárol. Ha egy típusnál van adatpont, de az Orbit 0 napot olvas, a mezőnevek
+megmutatják, mi változott.
+
+A `setupHealth()` naplója is kiírja mezőnként, hány napra jött érték (*Days with a value: …*).
+
 | Jelenség (app vagy napló) | Teendő |
 |---------------------------|--------|
 | `400 invalid_request`: *scopes that cannot be requested together* | Egy scriptbe Drive- és Google Health-engedély is került. A két script engedélyei a fenti táblázat szerint legyenek. |

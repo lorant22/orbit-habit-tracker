@@ -349,6 +349,16 @@ Beállítás: [`docs/health-setup.md`](docs/health-setup.md).
   - **Élesben (2026-12-15):** a felhasználó létrehozta az „Orbit Health” OAuth klienst, lefutott az
     `authorizeHealth()` és a `setupHealth()`, hiba nélkül. A háttér `ready:true`. A clasp kijelentkezett
     (a `~/.clasprc.json`-ban nincs token).
+  - **Hiba élesben: alvás nem jött át** (pulzus, HRV, lépés igen).
+    - Ok: a kód a dátumot a `sleep.interval.civilEndTime`-ból vette. A referencia „output only” mezőként
+      említi, de a Google példaválaszaiban nincs benne, csak `endTime` + `endUtcOffset`. Hiányában minden
+      éjszaka kimaradt, hibaüzenet nélkül.
+    - Javítás: `localDate_()` (Health.js) a `civilEndTime`-ot használja, ha van. Ha nincs, az UTC-időből és
+      az eltolásból számol, végső esetben a script időzónájával. A súlynál ugyanígy.
+    - A szimulált Google Health ezentúl a példák szerinti alakot adja (civil idők nélkül). A régi kód ezen
+      3 tesztben elbukik.
+    - Új: `checkHealth()` diagnosztika (adattípusonként darabszám és mezőnevek, érték nélkül), és a
+      `setupHealth()` naplója mezőnkénti napszámot ír. 55 teszt (29 + 26).
 - **Még érdemes ellenőrizni:** a Health lap néhány éjszakáját össze kell vetni a Google Health app adataival
   (alvásidő, fázisok, pulzus).
 
