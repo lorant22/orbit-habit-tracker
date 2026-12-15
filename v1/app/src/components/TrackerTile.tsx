@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { fmtClock, fmtMinutes, fmtValue } from '../lib/format'
-import { isDoneFor, type GoalProgress, type Streak } from '../lib/stats'
+import { activeMs, isDoneFor, isPaused, type GoalProgress, type Streak } from '../lib/stats'
 import type { Entry, Tracker } from '../lib/types'
 import { Icon, UI } from './Icon'
 import { Ring, useLongPress } from './ui'
@@ -33,12 +33,12 @@ export function TrackerTile(p: TileProps) {
   const done = isDoneFor(t, value)
   const bad = t.polarity === 'bad'
   const press = useLongPress(p.onDetails, p.onPrimary)
-  const runningMin = running?.start ? (p.now - running.start) / 60000 : 0
+  const runningMin = running ? activeMs(running, p.now) / 60000 : 0
   const pct = goal ? goal.pct : done ? 1 : 0
 
   let big: string
   if (t.kind === 'check') big = bad ? (done ? 'Slipped' : 'Clean') : done ? 'Done' : '—'
-  else if (t.kind === 'duration') big = running ? fmtClock(p.now - (running.start ?? p.now)) : fmtMinutes(value ?? 0)
+  else if (t.kind === 'duration') big = running ? fmtClock(activeMs(running, p.now)) : fmtMinutes(value ?? 0)
   else big = fmtValue(t, value ?? 0)
 
   let sub = ''
@@ -48,7 +48,7 @@ export function TrackerTile(p: TileProps) {
   else if (t.kind === 'check' && p.byDefault) sub = done ? 'done by default · tap if skipped' : 'skipped · tap to undo'
   else if (t.kind === 'check') sub = done ? 'tap to undo' : 'tap to check'
   else if (t.defaultValue && !value) sub = `tap to log ${t.kind === 'duration' ? fmtMinutes(t.defaultValue) : fmtValue(t, t.defaultValue)}`
-  else if (t.kind === 'duration') sub = running ? 'running…' : 'today'
+  else if (t.kind === 'duration') sub = running ? (isPaused(running) ? 'paused' : 'running…') : 'today'
   else sub = 'today'
 
   const streakText = streak.count > 0 ? `${streak.count}${streak.unit === 'week' ? 'w' : 'd'}` : ''

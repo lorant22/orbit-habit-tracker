@@ -1,10 +1,12 @@
 import { db, stamp } from './db'
 import { logicalDate } from './dates'
 import { fmtMinutes, fmtValue } from './format'
-import { isDefaultDone } from './stats'
+import { activeMs, isDefaultDone, isPaused, isRunning } from './stats'
+import { deviceId, getFocusPrefs, lastTarget, runShortcut } from './focus'
+import { go } from './router'
 import { uid } from './ids'
 import { toast } from './toast'
-import type { Area, Entry, Tracker } from './types'
+import type { Area, Entry, FocusInfo, Tracker } from './types'
 
 // All writes go through here: they stamp updatedAt/dirty for sync and show an undo toast
 // instead of asking for confirmation (less friction).
@@ -89,21 +91,87 @@ export async function setRating(t: Tracker, date: string, v: number) {
   }
 }
 
+/**
+ * Starts a timer. Duration trackers with the focus view on (the default) open it at once, with this
+ * device's settings for leaving the app and the tracker's last session length.
+ */
 export async function startTimer(t: Tracker) {
   const now = Date.now()
-  await addEntry(t, logicalDate(now), 0, { start: now, source: 'timer', createdAt: now }, { silent: true })
-  toast(`${t.name} · timer started`)
+  const focused = t.kind === 'duration' && t.focusScreen !== false
+  const prefs = getFocusPrefs()
+  const focus: FocusInfo | undefined = focused ? { guard: prefs.guard, device: deviceId(), target: lastTarget(t.id) } : undefined
+  const e = await addEntry(t, logicalDate(now), 0, { start: now, source: 'timer', createdAt: now, ...(focus ? { focus } : {}) }, { silent: true })
+  if (focused) {
+    go(`focus/${e.id}`)
+    if (prefs.shortcutOn && prefs.shortcutAuto && prefs.shortcutName) runShortcut(prefs.shortcutName)
+  } else toast(`${t.name} · timer started`)
+  return e
 }
 
-export async function stopTimer(e: Entry, t: Tracker | undefined) {
-  if (e.start === undefined) return
+/**
+ * Read-modify-write of one timer entry in a single transaction, so two quick taps (a session length,
+ * then Pause) cannot overwrite each other. `change` returns the new entry, or null to leave it as is.
+ */
+async function modify(e: Entry, change: (cur: Entry) => Entry | null): Promise<Entry | null> {
+  return db.transaction('rw', db.entries, async () => {
+    const cur = await db.entries.get(e.id)
+    if (!cur || cur.deleted) return null
+    const next = change(cur)
+    if (!next) return null
+    const stamped = stamp(next)
+    await db.entries.put(stamped)
+    return stamped
+  })
+}
+
+export async function pauseTimer(e: Entry, opts: { auto?: boolean; at?: number } = {}) {
+  await modify(e, (cur) =>
+    !isRunning(cur) || isPaused(cur) ? null : { ...cur, pauses: [...(cur.pauses ?? []), { from: opts.at ?? Date.now(), ...(opts.auto ? { auto: true } : {}) }] },
+  )
+}
+
+export async function resumeTimer(e: Entry) {
+  const now = Date.now()
+  await modify(e, (cur) => (!isPaused(cur) ? null : { ...cur, pauses: (cur.pauses ?? []).map((p) => (p.to === undefined ? { ...p, to: now } : p)) }))
+}
+
+/** Changes the session length or how leaving the app is handled (a plain timer becomes a focus session). */
+export async function updateFocus(e: Entry, patch: Partial<FocusInfo>) {
+  await modify(e, (cur) => (!isRunning(cur) ? null : { ...cur, focus: { ...(cur.focus ?? { guard: 'off', device: deviceId() }), ...patch } }))
+}
+
+export async function countInterruption(e: Entry) {
+  await modify(e, (cur) =>
+    !cur.focus || !isRunning(cur) ? null : { ...cur, focus: { ...cur.focus, interruptions: (cur.focus.interruptions ?? 0) + 1 } },
+  )
+}
+
+/** A quick look away (under 5 s) should not leave the timer paused: drops the automatic break. */
+export async function dropAutoPause(e: Entry, from: number) {
+  await modify(e, (cur) => {
+    const pauses = (cur.pauses ?? []).filter((p) => !(p.auto && p.to === undefined && p.from === from))
+    return pauses.length === (cur.pauses ?? []).length ? null : { ...cur, pauses }
+  })
+}
+
+export async function stopTimer(e: Entry, t: Tracker | undefined, opts: { silent?: boolean } = {}) {
   const end = Date.now()
-  const minutes = Math.max(1, Math.round((end - e.start) / 60000))
-  await db.entries.put(stamp({ ...e, end, value: minutes }))
+  let before: Entry | null = null
+  const done = await modify(e, (cur) => {
+    if (cur.start === undefined || !isRunning(cur)) return null
+    before = cur
+    const pauses = cur.pauses?.map((p) => (p.to === undefined ? { ...p, to: end } : p))
+    const minutes = Math.max(1, Math.round(activeMs({ ...cur, end, pauses }) / 60000))
+    return { ...cur, end, value: minutes, ...(pauses ? { pauses } : {}) }
+  })
+  if (!done || !before) return
+  const cur: Entry = before
+  const minutes = done.value
+  if (opts.silent) return
   toast(`${t?.name ?? 'Timer'} · ${fmtMinutes(minutes)} logged`, {
     undo: async () => {
-      const cur = await db.entries.get(e.id)
-      if (cur) await db.entries.put(stamp({ ...cur, end: undefined, value: 0 }))
+      const now = await db.entries.get(e.id)
+      if (now) await db.entries.put(stamp({ ...now, end: undefined, value: 0, pauses: cur.pauses }))
     },
   })
 }

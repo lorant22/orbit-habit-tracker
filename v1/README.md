@@ -14,7 +14,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 5 | **Drive-szinkron**: Apps Script háttér + „Orbit DB” Google Sheet + szinkronmotor | ✅ kész, élesben (2026-12-10) |
 | 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés egy külön scriptből; „Last night” kártya | ✅ élesben (2026-12-15), alvással együtt |
 | 7 | **Finomhangolás**: áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok | ✅ kész (2026-12-15, helyben; élesben a feltöltés után) |
-| 8 | Fókusz-stopper (teljes képernyő, szünet) | ⏳ |
+| 8 | **Fókusz-stopper**: teljes képernyő, munkamenet-hossz, szünet, megszakítások, Wake Lock, iPhone-parancs | ✅ kész (2026-12-15, helyben) |
 | 9 | Célok (Goals + Records) | ⏳ |
 | 10 | iPhone képernyőidő (Shortcuts) | ⏳ |
 | 11 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
@@ -86,7 +86,10 @@ npm run dev
   Opcionális cél: napi/heti/havi, „napok száma” vagy „összeg”. Lehet „rossz szokás” (a széria a kimaradt napokat számolja).
   7. mérföldkő óta: `defaultValue` (egy koppintás ennyit rögzít), `defaultDoneFrom` („alapból kész” ettől a naptól),
   `goal.unit` (időcélnál `min` vagy `h`, csak a kijelzés; az érték mindig perc).
+  8. mérföldkő óta: `focusScreen: false` = a stopper indítása nem nyitja meg a fókusz-nézetet.
 - **Entry**: egy bejegyzés (`date` = logikai nap, `value`, opcionálisan `start`/`end` időpont; `start` vége nélkül = futó stopper).
+  Stoppernél `pauses` (szünetek; a nyitott = szünetel) és `focus` (`target` perc, `guard`, `device`, `interruptions`).
+  A rögzített perc a szünetek nélküli idő (`activeMs`, `lib/stats.ts`).
 - **HealthDay**: egy sor ébredési naponként (alvás és fázisai, nyugalmi pulzus, HRV, lépés, SpO2, súly).
 - **Setting** (szinkronizált): `variant` (mentett kinézet) és egyetlen `prefs` rekord (`sleepGoalMin`, `stepGoal`).
 
@@ -99,6 +102,9 @@ npm run dev
 - Aktív kinézet: `localStorage['orbit.theme']` (eszközönként; törlése = alapértelmezés: Midnight, csempék).
   Mentett változatok: a szinkronizált `settings` táblában (`type: 'variant'`, a Sheet „Settings” lapján).
   A/B összehasonlítás állapota: `localStorage['orbit.ab']`, a szerkesztett változat: `localStorage['orbit.editingVariant']` (eszközönként).
+- Fókusz-stopper (eszközönként, nem szinkronizál): `localStorage['orbit.focus']` (Leaving Orbit, iPhone-parancs,
+  utolsó munkamenet-hossz trackerenként, alap 50 perc), `orbit.deviceId` (véletlen eszközazonosító),
+  `orbit.focusAway` (mikor hagytad el az appot munkamenet közben). Pillantás-határ: **5 mp** (`GLANCE_MS`).
 - Egészségcélok (Insights gyűrűi): alvás **8 óra**, lépés **10 000** – Insights → ceruza; a `prefs` rekordban szinkronizálódnak.
 - Drive-kapcsolat: `localStorage['orbit.sync']` (web app URL, kulcs, utolsó szerver-revízió, utolsó szinkron ideje) –
   eszközönként; törlése = leválasztás. Az adatbázis neve mindig `orbit` (helyi és Drive mód ugyanazt használja).
@@ -165,6 +171,41 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
   - *Save as new*;
   - *Discard*.
   Másik változat alkalmazásakor a mentetlen módosítás visszavonható (Undo).
+
+## Fókusz-stopper (8. mérföldkő, 2026-12-15)
+
+- **Megnyitás:**
+  - Időzítős szokás stopperének indítása után (csempe ▶, részletek, gyorsbevitel „study”) teljes képernyős nézet nyílik: `#/focus/<bejegyzés id>`.
+  - A szerkesztőben szokásonként kikapcsolható („Focus view”), pl. Gymnél.
+  - A Today futó-stopper kártyájára koppintva, vagy a részletek ⤢ gombjával bármikor visszanyitható.
+- **Nézet:**
+  - Nagy óra egy gyűrűben, ami a munkamenet hosszáig telik: 25 / 50 / 90 perc, „Goal · x” (a cél maradéka, ha legfeljebb 3 óra) vagy „Open”.
+  - A célt elérve a gyűrű zöld lesz, „+x over” felirat jelenik meg, Androidon rezeg is.
+  - Rövid biztató sor, a szokás céljának élő állása (előtte → ezzel a munkamenettel, %), mai összeg, széria.
+  - Gombok: Pause/Resume, Stop, Discard.
+  - A ⌄ gomb kicsinyít: a stopper fut tovább.
+- **Szünetek:**
+  - A bejegyzés `pauses` listájában tárolódnak, és szinkronizálnak.
+  - A rögzített idő a szünetek nélküli idő. A laptopon leállított telefonos munkamenet is jól számol.
+- **Az app elhagyása** („Leaving Orbit”, eszközönként):
+  - *Ignore*: nem figyel. Ez az alap laptopon, ahol a munka más ablakban folyik.
+  - *Count*: az 5 mp-nél hosszabb távollét megszakításnak számít. Ez az alap telefonon (érintőképernyő).
+  - *Pause*: elhagyáskor azonnal szünet (`auto`), és a visszatéréskor neked kell folytatnod. 5 mp-en belüli pillantásnál az automatikus szünet törlődik.
+  - Csak az az eszköz figyel, amelyik a munkamenetet indította (`focus.device`). Egy háttérben nyitva hagyott laptop nem számol.
+  - A képernyő lezárása is elhagyásnak számít; ezt a böngésző nem tudja megkülönböztetni.
+  - A távozás ideje a `localStorage`-ban van, így akkor is számít, ha közben az iOS bezárta az appot.
+- **Wake Lock:** futás közben a képernyő ébren marad („Screen stays on”). Szünetben és háttérben elengedi.
+- **Laptopon** teljes képernyő gomb.
+- **iPhone Focus mód:**
+  - Beállítás a ⚙ alatt: „iPhone Focus mode (Shortcuts)”, a parancs neve (alap: „Orbit Focus”), és opcionálisan indítás minden munkamenetnél.
+  - A gomb `shortcuts://run-shortcut?name=…` linket nyit.
+  - **Kipróbálandó a telefonon:** megnyílik-e a Shortcuts, lefut-e a parancs, és hogyan jutsz vissza az Orbitba
+    (bal felső „◀ Orbit” vagy app-váltó). Más appokat egy webapp nem tud letiltani.
+- **Összegző kártya** a Stop után: +perc, mai összeg, cél előtte → utána, széria, megszakítások, szünetek.
+  „Another” = új munkamenet ugyanarra a szokásra. A Stop visszavonható (Undo).
+- **Írási ütközés ellen:** a stopper minden módosítása egy Dexie-tranzakcióban olvas és ír (`modify`, `lib/actions.ts`).
+  Két gyors koppintás (hossz + Pause) így nem írja felül egymást. Ezt a böngészős próba hozta elő.
+- Backend-változás nem kellett: a `pauses` és a `focus` a bejegyzés `data` JSON-jában utazik.
 
 ## Stats és Insights (3. mérföldkő)
 

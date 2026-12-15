@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-15 (7. mérföldkő kész helyben; feltöltésre vár)
+Utolsó frissítés: 2026-12-15 (7. mérföldkő élesben; 8. kész helyben, feltöltésre vár)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -66,11 +66,20 @@ HOL TART
   - Design Lab: „Highlights: Rings / Numbers + trend”; a mentett változatok szerkeszthetők (Save to / Save as new / Discard).
   - Ellenőrizve: tsc, production build, böngészőben demó adattal (laptop és telefon méret).
   - Backend-változás nem kellett (a „prefs” rekord a Settings lapra kerül, Type = prefs).
-  - Commit helyben; a push a felhasználó engedélyére vár (a 6c3ed36 tervcommittal együtt).
+  - Feltöltve (6c3ed36 + d4ee407), a GitHub Pages kirakás sikeres, élesben.
+- 8. mérföldkő (Fókusz-stopper) KÉSZ helyben, 2026-12-15 (részletek: v1/README.md „Fókusz-stopper”):
+  - Teljes képernyős nézet (#/focus/<id>): óra a munkamenet-hossz gyűrűjében, Pause/Resume, Stop, Discard,
+    cél élő állása, összegző kártya.
+  - Szünetek a bejegyzésben (szinkronizál); „Leaving Orbit”: Ignore / Count / Pause, csak az indító eszközön.
+  - Wake Lock; opcionális iPhone-parancs (shortcuts://).
+  - Ellenőrizve: tsc, production build, böngészőben demó adattal (szünet, megszakítás-szimuláció, 5 mp-es pillantás,
+    összegzés, telefonméret). Kipróbálás iPhone-on még hátravan (Wake Lock, app elhagyása, Shortcuts-visszatérés).
+  - Commit helyben; a push a felhasználó engedélyére vár.
 
 KÖVETKEZŐ LÉPÉSEK
-1. A 7. mérföldkő commitjainak feltöltése (engedéllyel), utána kipróbálás telefonon és laptopon élesben.
-2. 8. Fókusz-stopper → 9. Célok → 10. iPhone képernyőidő (a Shortcuts-próba sikerült) → 11. Összefüggés-labor.
+1. A 8. mérföldkő feltöltése (engedéllyel), utána kipróbálás iPhone-on: fókusz-nézet, Wake Lock, app elhagyása,
+   és ha kell, egy „Orbit Focus” parancs a Shortcuts appban.
+2. 9. Célok → 10. iPhone képernyőidő (a Shortcuts-próba sikerült) → 11. Összefüggés-labor.
    A jóváhagyott 7–11. terv a ROADMAP.md-ben.
 3. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.

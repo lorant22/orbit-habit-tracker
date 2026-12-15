@@ -122,7 +122,7 @@ asztalon is.
 - **Design Lab:** a mentett variáns szerkeszthető („Mentés ide” / „Mentés újként”). Eddig azért nem lehetett,
   mert az app nem jegyezte meg, melyik variánson dolgozol.
 
-### 8. Fókusz-stopper
+### 8. Fókusz-stopper – ✅ kész (2026-12-15), részletek: v1/README.md „Fókusz-stopper”
 - Indításkor teljes képernyő: nagy óra, haladási gyűrű a munkamenet céljáig (25/50/90 perc vagy a napi cél
   maradéka), Szünet/Folytatás, Leállítás, Elvetés.
 - A szüneteket az app tárolja; a rögzített idő a szünetek nélküli idő.

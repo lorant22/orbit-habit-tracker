@@ -3,7 +3,7 @@ import { addEntry, setRating, softDelete, startTimer, stopTimer, toggleCheck, up
 import { pad2, prettyDate, relativeDayLabel } from '../lib/dates'
 import { fmtClock, fmtMinutes, fmtValue, parseClock } from '../lib/format'
 import { useNow } from '../lib/hooks'
-import { isRunning, type GoalProgress, type Streak } from '../lib/stats'
+import { activeMs, isRunning, type GoalProgress, type Streak } from '../lib/stats'
 import type { Area, Entry, Tracker } from '../lib/types'
 import { Icon, UI } from './Icon'
 import { go } from '../lib/router'
@@ -122,8 +122,11 @@ function Body({ tracker: t, area, color, date, dayEntries, goal, streak, onClose
           {running ? (
             <div className="timer-card" style={{ marginBottom: 12 }}>
               <span className="pulse" />
-              <span className="clock grow">{fmtClock(now - (running.start ?? now))}</span>
+              <span className="clock grow">{fmtClock(activeMs(running, now))}</span>
               <button className="btn sm" onClick={() => softDelete([running.id])}>Discard</button>
+              <button className="icon-btn" onClick={() => { onClose(); go(`focus/${running.id}`) }} aria-label="Open the focus view" title="Open the focus view">
+                <UI.Maximize size={17} />
+              </button>
               <button className="stop-btn" onClick={() => stopTimer(running, t)} aria-label="Stop timer">
                 <UI.Square size={16} fill="currentColor" />
               </button>
@@ -239,7 +242,7 @@ function EntryRow({ e, t, now }: { e: Entry; t: Tracker; now: number }) {
         </form>
       ) : (
         <>
-          <span className="val">{run ? fmtClock(now - (e.start ?? now)) : t.kind === 'check' ? '✓' : fmtValue(t, e.value)}</span>
+          <span className="val">{run ? fmtClock(activeMs(e, now)) : t.kind === 'check' ? '✓' : fmtValue(t, e.value)}</span>
           <span className="grow faint" style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {run ? 'running' : e.note ?? (e.source !== 'app' ? e.source : '')}
           </span>

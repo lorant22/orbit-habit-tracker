@@ -206,6 +206,57 @@ textarea.input { resize: vertical; min-height: 70px; }
 .timer-card .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--c); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.75); } }
 .stop-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--bg); }
+/* the card body opens the focus view */
+.timer-open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.timer-card.paused .pulse { animation: none; opacity: .4; }
+.timer-card.paused .clock { opacity: .6; }
+
+/* ---------- focus view (#/focus/<id>) ---------- */
+.focus {
+  position: fixed; inset: 0; z-index: 50; overflow-y: auto; overscroll-behavior: contain;
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--c, var(--accent)) 16%, var(--bg)), var(--bg) 70%);
+  padding: calc(env(safe-area-inset-top) + 8px) 18px calc(env(safe-area-inset-bottom) + 18px);
+}
+.focus-inner { max-width: 520px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.focus-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.focus-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; color: var(--text); }
+.focus-title svg { color: var(--c); }
+.focus-dial { position: relative; width: min(74vw, 330px, 46vh); aspect-ratio: 1; margin-top: 6px; }
+.focus-ring { width: 100%; height: 100%; display: block; }
+.focus-ring circle { fill: none; stroke-width: 9; }
+.focus-ring .track { stroke: color-mix(in srgb, var(--c) 16%, transparent); }
+.focus-ring .fill { stroke: var(--c); stroke-linecap: round; transition: stroke-dashoffset .9s linear; }
+.focus-dial.reached .fill { stroke: var(--good); }
+.focus-dial.paused .fill { opacity: .45; }
+.focus-clock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.focus-clock .num { font-family: var(--font-head); font-size: clamp(44px, 15vw, 72px); font-weight: 750; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.focus-clock small { font-size: 14px; color: var(--text-2); font-weight: 600; }
+.focus-dial.paused .focus-clock .num { opacity: .55; }
+.focus-lengths { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.focus-cheer { margin: 2px 0 0; font-size: 16px; font-weight: 600; text-align: center; color: var(--text); min-height: 1.4em; }
+.focus-goal { width: 100%; font-size: 13.5px; color: var(--text-2); }
+.focus-goal-bar { display: flex; height: 8px; border-radius: 99px; overflow: hidden; margin-top: 6px; background: color-mix(in srgb, var(--c) 14%, transparent); }
+.focus-goal-bar i { display: block; height: 100%; background: color-mix(in srgb, var(--c) 55%, var(--surface)); transition: width .6s; }
+.focus-goal-bar i.session { background: var(--c); }
+.focus-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 13.5px; color: var(--text-2); }
+.focus-facts span { display: inline-flex; align-items: center; gap: 4px; }
+.focus-facts svg { color: var(--warn); }
+.focus-actions { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: auto; padding-top: 8px; }
+.focus-main { min-height: 58px; font-size: 17px; font-weight: 700; justify-content: center; background: var(--c); color: var(--bg); border: 0; }
+.focus-main:hover { background: color-mix(in srgb, var(--c) 85%, var(--text)); }
+.focus-stop { min-height: 58px; padding: 0 22px; justify-content: center; }
+.focus-discard { color: var(--text-3); }
+.focus-guard { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; font-size: 13px; }
+.focus-guard .seg { flex: 0 1 260px; }
+.focus-empty { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.focus-summary h2 { font-size: 44px; margin: 0; letter-spacing: -.03em; }
+.summary-badge { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin-top: 24px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
+@media (pointer: fine) { .touch-only { display: none !important; } }
+@media (max-width: 899px) { .desktop-only { display: none !important; } }
+@media (min-width: 900px) {
+  .focus { padding-top: 24px; }
+  .focus-inner { gap: 18px; }
+}
 
 .checkin { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 18px; margin-bottom: calc(var(--d) * 18px); }
 .rate { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

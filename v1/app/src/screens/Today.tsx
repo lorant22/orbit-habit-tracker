@@ -10,7 +10,7 @@ import { addDays, prettyDate, relativeDayLabel, weekdayName } from '../lib/dates
 import { ringHabits } from '../lib/analytics'
 import { fmtClock, fmtMinutes } from '../lib/format'
 import { useAreas, useEntriesFrom, useHealthDay, useIsDesktop, useNow, useRunningTimers, useToday, useTrackers } from '../lib/hooks'
-import { aggregate, goalProgress, isDefaultDone, isDoneFor, isRunning, minutesByArea, streak, type DayMap } from '../lib/stats'
+import { activeMs, aggregate, goalProgress, isDefaultDone, isDoneFor, isPaused, isRunning, minutesByArea, streak, type DayMap } from '../lib/stats'
 import { colorOf, useTheme } from '../lib/theme'
 import type { Entry, HealthDay, Tracker } from '../lib/types'
 
@@ -100,16 +100,19 @@ export function Today() {
             const t = trackers.find((x) => x.id === e.trackerId)
             if (!t) return null
             return (
-              <div key={e.id} className="timer-card" style={{ '--c': colorFor(t) } as CSSProperties}>
-                <span className="pulse" />
-                <Icon name={t.icon} size={20} />
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 650 }}>{t.name}</div>
-                  <div className="faint" style={{ fontSize: 12.5 }}>
-                    since {new Date(e.start ?? now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              <div key={e.id} className={`timer-card${isPaused(e) ? ' paused' : ''}`} style={{ '--c': colorFor(t) } as CSSProperties}>
+                <a className="timer-open" href={`#/focus/${e.id}`} aria-label={`Open the ${t.name} focus view`}>
+                  <span className="pulse" />
+                  <Icon name={t.icon} size={20} />
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 650 }}>{t.name}</div>
+                    <div className="faint" style={{ fontSize: 12.5 }}>
+                      {isPaused(e) ? 'paused' : `since ${new Date(e.start ?? now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
+                      {e.focus?.target ? ` · ${fmtMinutes(e.focus.target)} session` : ''}
+                    </div>
                   </div>
-                </div>
-                <span className="clock">{fmtClock(now - (e.start ?? now))}</span>
+                  <span className="clock">{fmtClock(activeMs(e, now))}</span>
+                </a>
                 <button className="stop-btn" onClick={() => stopTimer(e, t)} aria-label={`Stop ${t.name}`}>
                   <UI.Square size={16} fill="currentColor" />
                 </button>

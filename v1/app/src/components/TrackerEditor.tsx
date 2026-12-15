@@ -202,6 +202,16 @@ function Form({ initial, areas, onClose }: { initial: Tracker; areas: Area[]; on
         </div>
       )}
 
+      {t.kind === 'duration' && (
+        <div className="row" style={{ justifyContent: 'space-between', margin: '6px 0 14px', gap: 12 }}>
+          <div>
+            <div style={{ fontWeight: 600 }}>Focus view</div>
+            <small className="faint">Starting the timer opens the full-screen focus view: big clock, session length, pause, and a summary at the end.</small>
+          </div>
+          <Switch label="Focus view" checked={t.focusScreen !== false} onChange={(v) => set({ focusScreen: v ? undefined : false })} />
+        </div>
+      )}
+
       {(t.kind === 'duration' || t.kind === 'count') && (
         <label className="field">
           <span>One-tap amount ({t.kind === 'duration' ? 'minutes' : t.unit || 'amount'})</span>

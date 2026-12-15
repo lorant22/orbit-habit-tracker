@@ -63,6 +63,8 @@ export interface Tracker extends SyncFields {
   quick?: number[]
   /** count / duration: one tap on Today logs this amount (a long press opens the details) */
   defaultValue?: number
+  /** duration: starting the timer opens the full-screen focus view (default on) */
+  focusScreen?: boolean
   /**
    * check (good habits): from this logical day on, a day counts as done unless it is marked as skipped
    * (an entry with value 0). Days before it keep their own logs.
@@ -94,9 +96,33 @@ export interface Entry extends SyncFields {
   /** timed sessions: epoch ms. start without end = timer still running */
   start?: number
   end?: number
+  /** timer breaks (epoch ms); an open one (no `to`) means the timer is paused. The logged minutes leave them out. */
+  pauses?: Pause[]
+  /** a session run on the full-screen focus view */
+  focus?: FocusInfo
   note?: string
   source: 'app' | 'timer' | 'quick' | 'shortcut' | 'import' | 'demo'
   createdAt: number
+}
+
+export interface Pause {
+  from: number
+  to?: number
+  /** started because the app was left while "Leaving Orbit: Pause" was on */
+  auto?: boolean
+}
+
+/** What happens when the app is left during a focus session (only on the device that runs it). */
+export type FocusGuard = 'off' | 'count' | 'pause'
+
+export interface FocusInfo {
+  /** session length in minutes; none = open-ended */
+  target?: number
+  guard: FocusGuard
+  /** the device that watches the session (random id, per device) */
+  device: string
+  /** times the app was left for 5 s or more */
+  interruptions?: number
 }
 
 /** One row per wake-up date. Filled from the Google Health API (or demo data). */

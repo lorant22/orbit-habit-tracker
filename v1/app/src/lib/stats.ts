@@ -7,6 +7,19 @@ export function isRunning(e: Entry) {
   return e.start !== undefined && e.end === undefined
 }
 
+/** A running timer on a break. */
+export function isPaused(e: Entry) {
+  return isRunning(e) && !!e.pauses?.some((p) => p.to === undefined)
+}
+
+/** Timer time without the breaks, in ms (up to `now` while running). */
+export function activeMs(e: Entry, now: number = Date.now()) {
+  if (e.start === undefined) return e.value * 60000
+  const end = e.end ?? now
+  const paused = (e.pauses ?? []).reduce((s, p) => s + Math.max(0, Math.min(p.to ?? end, end) - Math.max(p.from, e.start!)), 0)
+  return Math.max(0, end - e.start - paused)
+}
+
 /** A "done by default" check habit on this day: done unless skipped. */
 export function isDefaultDone(t: Tracker, date: string) {
   return t.kind === 'check' && t.polarity !== 'bad' && !!t.defaultDoneFrom && date >= t.defaultDoneFrom

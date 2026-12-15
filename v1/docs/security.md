@@ -165,6 +165,11 @@ spreadsheets”, Gmail, Google Health írás, vagy az Orbit Health Drive-ot kér
 - **Az „Open Orbit DB” gomb** csak `https://docs.google.com/spreadsheets/…` címre mutathat.
 - A szinkronkérés nem küld sütit és hivatkozó (`Referer`) fejlécet. A kulcs a kérés törzsében utazik, URL-ben soha.
 - Más oldalba ágyazva (iframe) az app nem indul el (clickjacking ellen).
+- **Fókusz-stopper, iPhone-parancs** (8. mérföldkő):
+  - A „Run shortcut” gomb csak `shortcuts://run-shortcut?name=…` linket nyit. Adatot nem küld.
+  - A parancs nevét te írod be. Csak betű, szám, szóköz és néhány jel marad meg belőle, legfeljebb 60 karakter.
+  - A név csak ezen az eszközön tárolódik (`localStorage['orbit.focus']`), nem szinkronizálódik.
+  - Az eszközazonosító (`orbit.deviceId`) véletlen szám. Csak azt jelöli, melyik eszköz figyeli a munkamenetet.
 - Nincs külső szkript, betűtípus, reklám vagy analitika. Minden fájl a saját GitHub Pages címedről jön.
 - Az appba kerülő függőségekben `npm audit` szerint 0 ismert sebezhetőség van (2026-12-10).
   A fejlesztői eszközökben (build-segédek, clasp) van néhány jelzés, de ezek nem kerülnek az appba.

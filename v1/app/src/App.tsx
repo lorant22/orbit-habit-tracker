@@ -1,10 +1,12 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { ABSwitch } from './components/ABSwitch'
+import { FocusWatcher } from './components/FocusWatcher'
 import { SyncBadge } from './components/SyncBadge'
 import { UI } from './components/Icon'
 import { Toasts } from './components/ui'
 import { mode, switchMode } from './lib/db'
 import { useRoute } from './lib/router'
+import { Focus } from './screens/Focus'
 import { More } from './screens/More'
 import { Records } from './screens/Records'
 import { Today } from './screens/Today'
@@ -48,6 +50,7 @@ function Shell() {
       content = <Today />
   }
   const active = NAV.some((n) => n.id === page) ? page : 'today'
+  // the focus view covers the app; Today stays underneath
 
   return (
     <div className="app">
@@ -92,6 +95,8 @@ function Shell() {
           </a>
         ))}
       </nav>
+      {page === 'focus' && sub && <Focus id={sub} />}
+      <FocusWatcher />
       <ABSwitch />
       <Toasts />
     </div>
