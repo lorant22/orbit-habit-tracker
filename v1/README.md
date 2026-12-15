@@ -359,6 +359,12 @@ Beállítás: [`docs/health-setup.md`](docs/health-setup.md).
       3 tesztben elbukik.
     - Új: `checkHealth()` diagnosztika (adattípusonként darabszám és mezőnevek, érték nélkül), és a
       `setupHealth()` naplója mezőnkénti napszámot ír. 55 teszt (29 + 26).
+    - Élő `checkHealth()` (2026-12-15, 7 nap):
+      - sleep 6 pont, `interval` csak `startTime/startUtcOffset/endTime/endUtcOffset` (nincs civil idő);
+      - minden pontban van `dataSource` (recordingMethod, device, platform);
+      - a `metadata`-ban nincs `nap` mező;
+      - a napi típusok (pulzus, HRV, SpO2, légzés, bőrhő) 6–7 pontot adnak, a lépés 7-et, a súly 0-t (nincs mérleg);
+      - az Orbit mindegyikből olvas: sleepMin 6, restingHr 7, hrv 6, spo2 6, breathRate 6, skinTempDelta 6, steps 7.
 - **Még érdemes ellenőrizni:** a Health lap néhány éjszakáját össze kell vetni a Google Health app adataival
   (alvásidő, fázisok, pulzus).
 
