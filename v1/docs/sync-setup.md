@@ -69,9 +69,8 @@ A `v1/backend` mappában, PowerShellben:
 
    Ha ennél többet kér (például „all your spreadsheets”, Gmail), ne engedélyezd.
 
-   A 6. mérföldkő kódjával (Google Health) a lista bővebb: a pontos, elfogadható listát a
-   [health-setup.md](health-setup.md) 5. lépése tartalmazza. Ha a Google Health még nincs beállítva, előbb
-   annak az 1–3. lépését csináld meg.
+   A Google Health-et egy külön script (*Orbit Health*) olvassa, saját engedélyekkel; a háttér engedélyei
+   ettől nem bővülnek. Beállítása: [health-setup.md](health-setup.md).
 4. Az **Execution log** kiírja az adatbázis linkjét és a **kulcsot**. A kulcsot a `showKey()` bármikor újra kiírja.
 
 ## 3. Eszközök csatlakoztatása
@@ -91,20 +90,24 @@ A `v1/backend` mappában, PowerShellben:
 ## Frissítés (amikor a háttérkód változik)
 
 ```powershell
-cd v1/backend
-npx clasp push --force
-npx clasp update-deployment <deploymentId> --description "Orbit backend vX"
+npm --prefix v1/backend run login
+npm --prefix v1/backend run push
+npx --prefix v1/backend clasp update-deployment <deploymentId> --description "Orbit backend vX"
+npm --prefix v1/backend run push:health
+npm --prefix v1/backend run logout
 ```
 
-A cím ugyanaz marad. Új jogosultság esetén a `setup()` (egészség-API: a `setupHealth()`) újbóli
-futtatásával kell engedélyezni. A Google Health beállítása: [health-setup.md](health-setup.md).
+A cím ugyanaz marad. A `push:health` az Orbit Health scriptet frissíti (annak nincs web appja, így
+deployment sem kell hozzá). Új jogosultság esetén az adott script `setup()`, illetve `setupHealth()`
+függvényének újbóli futtatásával kell engedélyezni. A Google Health beállítása: [health-setup.md](health-setup.md).
 
 ## Fejlesztés és tesztek (helyben, Google nélkül)
 
-- `npm --prefix v1/backend test`: a valódi Apps Script-kód fut a Sheets és Drive API szimulált változatán (34 teszt,
-  köztük a biztonságiak és a Google Health API szimulált változatán futók is).
+- `npm --prefix v1/backend test`: a két Apps Script projekt valódi kódja fut szimulált Google-szolgáltatásokon
+  (45 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
+  Health API-ból olvas, és a szimulált háttérnek küld, ugyanazzal az átirányítással, mint élesben.
 - `npm --prefix v1/backend run dev`: helyi háttérszerver a `http://127.0.0.1:8787` címen, kulcs: `orbit-local-dev-key`.
-  30 generált éjszakát szolgál ki egy szimulált Google Health API-ból (`ORBIT_DEV_HEALTH=0` nélküle indul).
+  Egy szimulált Orbit Health 30 generált éjszakát tölt be, és percenként újraolvas (`ORBIT_DEV_HEALTH=0` nélküle indul).
   A fejlesztői app (`npm run dev`) ehhez csatlakoztatható. Két eszközt úgy szimulálhatsz, hogy az appot a
   `http://localhost:5173` és a `http://127.0.0.1:5173` címen is megnyitod: a két cím külön böngészőtárhelyet kap.
   Az adatok a szerver leállításával elvesznek. A `GET /__dump` az összes lap tartalmát mutatja.

@@ -5,6 +5,8 @@
 // generated (stored in Script Properties only, never in the repository; compared in constant time).
 // The app sends JSON as text/plain so the browser needs no CORS preflight. Unauthenticated callers learn
 // nothing: doGet returns no data and every failed key check gets the same 'unauthorized' answer.
+// A second key, the health key (showHealthKey(), HealthIn.js), is accepted for one op only: 'healthPush',
+// sent by the separate Orbit Health script. Neither key works for the other's ops.
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -35,22 +37,23 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: 'bad-request' });
   }
-  var key = props_().getProperty('ORBIT_KEY');
+  var healthPush = !!body && body.op === 'healthPush';
+  var key = props_().getProperty(healthPush ? 'ORBIT_HEALTH_KEY' : 'ORBIT_KEY');
   if (!key || !body || typeof body.key !== 'string' || !safeEqual_(body.key, key)) return json_({ ok: false, error: 'unauthorized' });
 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return json_({ ok: false, error: 'busy' });
   try {
+    if (healthPush) return json_(handleHealthPush_(body));
     var db = openDb_();
     if (body.op === 'ping') return json_(handlePing_(db));
     if (body.op === 'sync') return json_(handleSync_(db, body));
-    if (body.op === 'health') return json_(handleHealth_(body));
     return json_({ ok: false, error: 'unknown-op' });
   } catch (err) {
     console.error(err);
     var msg = String((err && err.message) || err);
     // only the known, harmless codes go back verbatim; details stay in the owner's execution log
-    return json_({ ok: false, error: msg === 'not-set-up' ? msg : 'server-error' });
+    return json_({ ok: false, error: msg === 'not-set-up' || msg === 'bad-request' ? msg : 'server-error' });
   } finally {
     lock.releaseLock();
   }

@@ -1,21 +1,13 @@
-// Orbit backend – sleep and health data from the Google Health API (Fitbit Air → Google Health app).
+// Orbit Health – reading sleep and health data from the Google Health API (Fitbit Air → Google Health app).
 //
-// Everything runs inside the owner's Google account. The script calls the API with its own OAuth token
-// (ScriptApp.getOAuthToken, read-only googlehealth.* scopes listed in appsscript.json): no client secret,
-// API key or refresh token is created or stored by Orbit, and the app never sees a Google token.
-// UrlFetchApp is used only here, through healthFetch_, which accepts nothing but fixed paths under
-// https://health.googleapis.com/v4/users/me/, never follows redirects and never logs response bodies.
+// The script calls the API with its own OAuth token (ScriptApp.getOAuthToken, read-only googlehealth.*
+// scopes listed in appsscript.json): no client secret, API key or refresh token is created or stored by
+// Orbit. healthFetch_ accepts nothing but fixed paths under https://health.googleapis.com/v4/users/me/,
+// never follows redirects and never logs response bodies.
 //
-// One Health row per wake-up date (the day the main sleep ended) plus that day's daily values.
-// A time trigger re-reads the last HEALTH_RECHECK_DAYS days every HEALTH_TRIGGER_HOURS hours (the watch
-// can sync late and sleep stages are finalised after processing). Only rows whose values changed are
-// written, so an unchanged night costs no sync traffic. Run setupHealth() once from the editor.
+// One record per wake-up date (the day the main sleep ended) plus that day's daily values.
 
 var HEALTH_BASE = 'https://health.googleapis.com/v4/users/me/';
-var HEALTH_BACKFILL_DAYS = 120; // the Fitbit Air is ~3 months old (2026-12); older days would be empty
-var HEALTH_RECHECK_DAYS = 4;
-var HEALTH_TRIGGER_HOURS = 2;
-var HEALTH_MANUAL_GAP_MS = 5 * 60 * 1000;
 var HEALTH_PATH = /^(identity|dataTypes\/[a-z-]+\/dataPoints(:dailyRollUp)?)$/;
 /** errors that stop a pull: nothing else would work either */
 var HEALTH_FATAL = ['health-auth', 'health-not-linked', 'health-api-disabled', 'health-denied'];
@@ -50,113 +42,7 @@ var HEALTH_DAILY = [
   },
 ];
 
-// ---------------------------------------------------------------- run from the editor
-
-/**
- * Run once (after the Google Cloud setup in docs/health-setup.md). Checks that the Google account is
- * linked to Google Health, imports the last HEALTH_BACKFILL_DAYS days and schedules the 2-hourly check.
- */
-function setupHealth() {
-  try {
-    healthFetch_('identity');
-  } catch (e) {
-    console.log(healthHelp_(codeOf_(e)));
-    throw e;
-  }
-  props_().setProperty('ORBIT_HEALTH_ON', '1');
-  var s = runHealthPull_(HEALTH_BACKFILL_DAYS, false);
-  ensureHealthTrigger_();
-  if (s.error) {
-    console.log('Health import finished with a problem: ' + s.error + '\n' + healthHelp_(s.error));
-  } else {
-    console.log(
-      'Google Health is connected.\n' +
-        'Imported the last ' + HEALTH_BACKFILL_DAYS + ' days: ' + s.written + ' day(s) written' + (s.latest ? ', latest night ' + s.latest : '') + '.\n' +
-        'Orbit checks for new data every ' + HEALTH_TRIGGER_HOURS + ' hours; the app also has a "Fetch now" button.',
-    );
-  }
-  return s;
-}
-
-/** Stops the automatic import. The Health rows already in Orbit DB stay. */
-function disableHealth() {
-  props_().deleteProperty('ORBIT_HEALTH_ON');
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'healthPull') ScriptApp.deleteTrigger(t);
-  });
-  console.log('Google Health import is off. Run setupHealth() to turn it on again.');
-}
-
-/** Time trigger: re-reads the last few days. */
-function healthPull() {
-  if (props_().getProperty('ORBIT_HEALTH_ON') !== '1') return;
-  runHealthPull_(HEALTH_RECHECK_DAYS, false);
-}
-
-// ---------------------------------------------------------------- web app (op: 'health')
-
-/** Status for the app, optionally after a fresh pull (at most every HEALTH_MANUAL_GAP_MS). Lock is held. */
-function handleHealth_(body) {
-  var s = healthStatus_();
-  if (body && body.run === true && s.enabled && !(s.lastRun && Date.now() - s.lastRun < HEALTH_MANUAL_GAP_MS)) {
-    runHealthPull_(HEALTH_RECHECK_DAYS, true);
-  }
-  return { ok: true, version: BACKEND_VERSION, health: healthStatus_() };
-}
-
-/** What the app may see: switches, times and short error codes, never health values or API messages. */
-function healthStatus_() {
-  var p = props_();
-  var s = parse_(p.getProperty('ORBIT_HEALTH_STATUS')) || {};
-  return {
-    enabled: p.getProperty('ORBIT_HEALTH_ON') === '1',
-    lastRun: typeof s.lastRun === 'number' ? s.lastRun : null,
-    lastOk: typeof s.lastOk === 'number' ? s.lastOk : null,
-    error: typeof s.error === 'string' ? s.error : null,
-    latest: typeof s.latest === 'string' ? s.latest : null,
-  };
-}
-
-// ---------------------------------------------------------------- pull
-
-/**
- * Fetches [today - days + 1, today] and writes changed rows. Errors end up in the status (and the
- * owner's execution log as code + reason only); returns { error, written, latest }.
- */
-function runHealthPull_(days, haveLock) {
-  var p = props_();
-  var prev = parse_(p.getProperty('ORBIT_HEALTH_STATUS')) || {};
-  var status = { lastRun: Date.now(), lastOk: prev.lastOk || null, error: null, latest: prev.latest || null };
-  var written = 0;
-  var lock = null;
-  try {
-    var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-    var from = addDays_(today, 1 - days);
-    var to = addDays_(today, 1);
-    var got = fetchHealth_(from, to);
-    if (!haveLock) {
-      lock = LockService.getScriptLock();
-      if (!lock.tryLock(25000)) {
-        lock = null;
-        throw new Error('busy');
-      }
-    }
-    written = storeHealth_(got, from, to);
-    status.lastOk = Date.now();
-    status.error = got.failed.length ? 'health-partial' : null;
-    if (got.failed.length) console.error('Google Health: some data types failed: ' + got.failed.join(', '));
-    Object.keys(got.data).forEach(function (d) {
-      if (got.data[d].sleepMin !== undefined && (!status.latest || d > status.latest)) status.latest = d;
-    });
-  } catch (e) {
-    status.error = codeOf_(e);
-    console.error('Google Health pull failed: ' + status.error);
-  } finally {
-    if (lock) lock.releaseLock();
-    p.setProperty('ORBIT_HEALTH_STATUS', JSON.stringify(status));
-  }
-  return { error: status.error, written: written, latest: status.latest };
-}
+// ---------------------------------------------------------------- read
 
 /** Calls every data type for [from, to) and merges the answers per date: { data: {date: {...}}, ok: {group: true}, failed: [] } */
 function fetchHealth_(from, to) {
@@ -315,60 +201,9 @@ function healthList_(type, filter, pageSize) {
   return out;
 }
 
-// ---------------------------------------------------------------- store
-
-/** Writes the rows of [from, to) whose values changed; returns how many. The script lock is held. */
-function storeHealth_(got, from, to) {
-  var db = openDb_();
-  var opened = openTables_(db);
-  var t = opened.tables.health;
-  var dates = [];
-  for (var d = from; d < to; d = addDays_(d, 1)) dates.push(d);
-  var idx = dates.map(function (x) { return t.index[x]; }).filter(function (i) { return i !== undefined; });
-  var old = {};
-  (readRecords_(db, opened.tables, { health: idx }).health || []).forEach(function (r) { old[r.date] = r; });
-
-  var now = Date.now();
-  var rows = [];
-  dates.forEach(function (date) {
-    var fresh = got.data[date] || {};
-    var prev = old[date] && !old[date].deleted ? old[date] : null;
-    var rec = { date: date, source: 'google-health' };
-    Object.keys(HEALTH_GROUPS).forEach(function (g) {
-      HEALTH_GROUPS[g].forEach(function (f) {
-        // a group whose call failed this time keeps its stored values
-        var v = got.ok[g] ? fresh[f] : prev ? prev[f] : undefined;
-        if (typeof v === 'number' && isFinite(v)) rec[f] = v;
-      });
-    });
-    var hasValues = Object.keys(rec).length > 2;
-    if (!prev && !hasValues) return;
-    if (prev && sameHealth_(prev, rec)) return;
-    rec.updatedAt = Math.max(now, prev ? Number(prev.updatedAt) + 1 : 0);
-    rec.deleted = hasValues ? 0 : 1; // the night was removed in Google Health
-    rows.push(rec);
-  });
-  if (!rows.length) return 0;
-
-  var p = props_();
-  var rev = Number(p.getProperty('ORBIT_REV') || 0);
-  var startRev = rev;
-  var res = applyPush_(db, t, rows, opened.ctx, function () { return ++rev; });
-  batchWrite_(db, res.writes);
-  if (rev !== startRev) p.setProperty('ORBIT_REV', String(rev));
-  return res.accepted;
-}
-
-function sameHealth_(a, b) {
-  if (a.source !== b.source) return false;
-  return Object.keys(HEALTH_GROUPS).every(function (g) {
-    return HEALTH_GROUPS[g].every(function (f) { return a[f] === b[f]; });
-  });
-}
-
 // ---------------------------------------------------------------- transport
 
-/** The only network call in the backend. `path` must be one of the fixed Google Health API paths. */
+/** The only call to Google Health. `path` must be one of the fixed Google Health API paths. */
 function healthFetch_(path, query, body) {
   if (!HEALTH_PATH.test(path)) throw new Error('health-bad-path');
   var qs = Object.keys(query || {})
@@ -431,28 +266,6 @@ function healthErrorCode_(code, reason) {
   return 'health-unavailable';
 }
 
-/** A short error code from any thrown error (unknown messages are not passed on). */
-function codeOf_(e) {
-  var m = String((e && e.message) || e);
-  return /^(health-[a-z-]+|busy|not-set-up)$/.test(m) ? m : 'health-error';
-}
-
-function healthHelp_(code) {
-  return (
-    {
-      'health-not-linked': 'Your Google account is not linked to Google Health yet. Open the Google Health app on your phone, sign in with this Google account, then run setupHealth() again.',
-      'health-api-disabled': 'The Google Health API is not enabled in the Google Cloud project of this script. See docs/health-setup.md, step 2.',
-      'health-auth': 'The script is missing the Google Health permission. Run setupHealth() from the editor and allow the requested access.',
-      'health-denied': 'Google refused the request. Check that this script uses your own Google Cloud project (docs/health-setup.md, step 3).',
-    }[code] || 'See the execution log and docs/health-setup.md (Troubleshooting).'
-  );
-}
-
-function ensureHealthTrigger_() {
-  var exists = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'healthPull'; });
-  if (!exists) ScriptApp.newTrigger('healthPull').timeBased().everyHours(HEALTH_TRIGGER_HOURS).create();
-}
-
 // ---------------------------------------------------------------- small helpers
 
 /** A finite number rounded to `decimals`, or undefined (the API sends int64 values as strings). */
@@ -483,4 +296,17 @@ function addDays_(s, n) {
 /** 'YYYY-MM-DD' → CivilDateTime at midnight */
 function civil_(s) {
   return { date: { year: Number(s.slice(0, 4)), month: Number(s.slice(5, 7)), day: Number(s.slice(8, 10)) }, time: { hours: 0, minutes: 0, seconds: 0, nanos: 0 } };
+}
+
+function props_() {
+  return PropertiesService.getScriptProperties();
+}
+
+function parse_(text) {
+  if (!text || typeof text !== 'string') return null;
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
 }

@@ -12,7 +12,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 3 | Grafikonok: **Stats** dashboard (testreszabható widgetek), tracker-részletoldal, **Insights** (alvás, egészség) | ✅ kész |
 | 4 | **Design Lab**: 8 téma, elrendezések, mentett változatok, A/B váltó, húzható Stats widgetek | ✅ kész |
 | 5 | **Drive-szinkron**: Apps Script háttér + „Orbit DB” Google Sheet + szinkronmotor | ✅ kész, élesben (2026-12-10) |
-| 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés a háttérből; „Last night” kártya | 🔧 kód kész és helyben tesztelve, a Google Cloud beállítása folyamatban |
+| 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés egy külön scriptből; „Last night” kártya | 🔧 mindkét script fent van a Google-fiókban; az Orbit Health beállítása (kulcs, `setupHealth()`) hátravan |
 | 7 | Összefüggés-labor, Shortcuts/NFC receptek, élesítés | ⏳ |
 
 ## Futtatás fejlesztés közben
@@ -37,12 +37,13 @@ npm run dev
 | `app/src/components/`, `app/src/screens/` | Felület (grafikon-widgetek: `components/widgets.tsx`, `components/Chart.tsx`) | nem |
 | `app/public/` | App ikonok (a `scripts/make_icons.py` generálja) | újragenerálható |
 | `app/dist/`, `app/node_modules/` | Generált | igen |
-| `backend/src/` | Apps Script háttér (Sheet-adatbázis, szinkron, mentés); clasp ezt tölti fel | **nem** |
+| `backend/src/` | Apps Script háttér, „Orbit backend” (Sheet-adatbázis, szinkron, mentés, egészségsorok fogadása); `npm run push` | **nem** |
+| `backend/health/` | Apps Script „Orbit Health” (Google Health olvasása, átadás a háttérnek); `npm run push:health`. A `.clasp.json` helyi, nincs a repóban | **nem** |
 | `backend/test/`, `backend/tools/` | Tesztek és helyi háttérszerver szimulált Google-szolgáltatásokkal | nem (fejlesztéshez kell) |
 | `backend/node_modules/` | clasp és függőségei (generált) | igen |
 | `docs/sync-setup.md` | Drive-szinkron beállítása (az appból is erre mutat a „setup guide” link) | **nem** |
 | `docs/security.md` | Biztonsági modell, védelmek, a felhasználó teendői | **nem** |
-| `docs/health-setup.md` | Google Health (Fitbit Air) beállítása: Personal Cloud projekt, API-k, `setupHealth()` | **nem** |
+| `docs/health-setup.md` | Google Health (Fitbit Air) beállítása: Personal Cloud projekt, API-k, a két script, egészség-kulcs, `setupHealth()` | **nem** |
 
 ## Fontosabb döntések
 
@@ -50,7 +51,8 @@ npm run dev
 - **Helyi először (local-first)**: minden azonnal az eszközön lévő IndexedDB-be ír (Dexie), net nélkül is megy.
   Minden rekordon `updatedAt`, `deleted` (puha törlés) és `dirty` mező van, ebből lesz a Drive-szinkron.
 - **Backend**: Google Apps Script a saját Google fiókban, adatbázis egy Google Sheet a Drive-on (5. mérföldkő).
-- **Egészségadat**: Fitbit Air → Google Health API (`health.googleapis.com/v4`), szerveroldalon, az Apps Scriptből.
+- **Egészségadat**: Fitbit Air → Google Health API (`health.googleapis.com/v4`), szerveroldalon, egy külön
+  Apps Scriptből (Orbit Health), amely a háttérnek adja át.
   A régi Fitbit Web API 2026.11.02-án leállt; a Google Fit REST API 2026 végén szűnik meg, arra nem építünk.
 - **Egy repó**: app + backend + doksi együtt, publikus: https://github.com/lorant22/orbit-habit-tracker.
   A GitHub Actions minden `main` push után kirakja az appot: https://lorant22.github.io/orbit-habit-tracker/
@@ -189,8 +191,8 @@ Beállítás: [`docs/sync-setup.md`](docs/sync-setup.md). Kód: `backend/src/` (
 - **Kapcsolódási kód:** `orbit1:` + base64url(`{u: url, k: key}`). iPhone-on a telepített appba kell beilleszteni,
   mert a QR-kódos vagy linkes megnyitás a böngészőbe vinne (külön tárhely).
 - **Biztonság** (részletesen: [`docs/security.md`](docs/security.md)):
-  - Az 5. mérföldkőnél a script csak két engedélyt kért: `drive.file` (csak a saját fájljai) és `script.scriptapp`
-    (időzítő). A 6. mérföldkő engedélyei a Google Health szakaszban vannak.
+  - A háttér-script csak két engedélyt kér: `drive.file` (csak a saját fájljai) és `script.scriptapp`
+    (időzítő). A 6. mérföldkő óta is ennyit; a Google Health egy külön scripté (lásd lent).
     A `SpreadsheetApp`/`DriveApp` tilos a kódban, mert az összes fájlhoz kérne hozzáférést; teszt figyeli.
   - Az app csak `script.google.com/macros/s/…/exec` címre küld (fejlesztői buildben még `127.0.0.1`-re).
     A lefordított appban CSP van, a tooltipek escape-elnek, a beérkező rekordok formai ellenőrzésen mennek át,
@@ -207,18 +209,52 @@ Beállítás: [`docs/sync-setup.md`](docs/sync-setup.md). Kód: `backend/src/` (
 
 ## Google Health (6. mérföldkő)
 
-Beállítás: [`docs/health-setup.md`](docs/health-setup.md). Kód: `backend/src/Health.js`, az appban
-`lib/sync.ts` (állapot, `fetchHealthNow`), `screens/SyncPanel.tsx` (Health szakasz), `screens/Today.tsx` (`LastNight`).
+Beállítás: [`docs/health-setup.md`](docs/health-setup.md).
 
-- **Felépítés:** az Apps Script háttér a saját OAuth-tokenjével (`ScriptApp.getOAuthToken`) hívja a
+- **Kód:**
+  - `backend/health/` (Orbit Health): `Health.js` (API-olvasás), `Backend.js` (küldés a háttérnek),
+    `Main.js` (`setupHealth`, `healthPull`, `disableHealth`);
+  - `backend/src/HealthIn.js` (fogadás, ellenőrzés, tárolás, egészség-kulcs);
+  - az appban `lib/sync.ts` (állapot), `screens/SyncPanel.tsx` (Health szakasz), `screens/Today.tsx` (`LastNight`).
+
+### Döntés: két Apps Script projekt (2026-12-15)
+
+- **Ok:** az első változat egy scriptben kérte a `drive.file` és a `googlehealth.*` engedélyeket. A Google
+  elutasította: `400 invalid_request`, *„This request contains scopes that cannot be requested together”*
+  (a felsorolt összeférhetetlen scope-ok: `drive.file` és a három `googlehealth.*`).
+- **Megoldás:** két script ugyanabban a „Personal” Cloud projektben:
+
+| | Orbit backend (`src/`) | Orbit Health (`health/`) |
+|---|---|---|
+| Engedélyek | `drive.file`, `script.scriptapp` | 3× `googlehealth.*.readonly`, `script.external_request`, `script.scriptapp` |
+| Web app | igen (az app és az Orbit Health hívja) | **nincs** (kívülről nem hívható) |
+| Időzítő | heti mentés | `healthPull` 15 percenként |
+
+- **Kapcsolat:**
+  - Az Orbit Health a háttér web app címére küld `op: 'healthPush'` kérést. A címet az `ORBIT_BACKEND_URL`,
+    a kulcsot az `ORBIT_HEALTH_KEY` Script Property adja; egyik sincs a repóban.
+  - A kérés Google-tokent nem visz.
+  - A háttér a POST-ra 302-vel válaszol `script.googleusercontent.com/macros/echo?…` címre. Az Orbit Health ezt
+    kézzel követi, más hostra mutató átirányítást nem.
+- **Egészség-kulcs** (`ORBIT_HEALTH_KEY`, a háttér `showHealthKey()` hozza létre, 64 hex):
+  - csak `healthPush`-ra jó; az app kulcsa pedig `healthPush`-ra nem jó;
+  - `resetHealthKey()` cseréli, `removeHealthKey()` kikapcsolja.
+- **Ellenőrzés a háttérben:**
+  - legfeljebb 130 napos ablak, amely nem nyúlhat a jövőbe 2 napnál tovább;
+  - dátum csak az ablakon belül; csak ismert mező, csak szám, életszerű tartományban (`HEALTH_RANGE`);
+  - ami ezen kívül esik, elvész; a hibás ablakot a háttér egészében elutasítja (`bad-request`).
+- **Üzenetfajták:**
+  - adat (`from`, `to`, `days`, `ok`), ha változott valami;
+  - csak állapot (`error`), ha semmi nem változott, vagy a Google Health hibát adott;
+  - `off` (`disableHealth()`).
+
+### Működés
+
+- **Hitelesítés:** az Orbit Health a saját OAuth-tokenjével (`ScriptApp.getOAuthToken`) hívja a
   `https://health.googleapis.com/v4/users/me/` API-t. Nincs kliens-titok, API-kulcs vagy tárolt refresh token.
-  Az eredmény a Health lapra kerül, onnan a meglévő szinkron viszi az eszközökre.
-- **Engedélyek:** az eddigi kettő mellé `script.external_request` és három csak olvasó `googlehealth.*` scope
-  (sleep, health_metrics_and_measurements, activity_and_fitness). A Google szerint minden Google Health scope
-  „restricted”.
 - **Google Cloud projekt: „Personal” típus.** A Google Cloud dokumentáció szerint ilyenkor csak a létrehozó
-  fiók adhat engedélyt; nincs 7 napos tokenlejárat, 100 fős korlát és „unverified app” képernyő.
-  Tartalék: External + *In production*.
+  fiók adhat engedélyt; nincs 7 napos tokenlejárat, 100 fős korlát és „unverified app” képernyő. A háttér is
+  ezt a projektet használja (2026-12-15 óta). Tartalék: External + *In production*.
 - **API-hívások** (a 2026-12-12-i dokumentáció szerint):
   - alvás: `dataTypes/sleep/dataPoints`, szűrő `sleep.interval.civil_end_time >= "…T00:00:00" AND … < …`,
     oldalanként max. 25;
@@ -230,35 +266,58 @@ Beállítás: [`docs/health-setup.md`](docs/health-setup.md). Kód: `backend/src
 - **Leképezés:** sor = ébredési nap (a fő alvás `civilEndTime` dátuma). Fő alvás = `metadata.mainSleep`, különben a
   leghosszabb nem-szundi. Új mezők a `HealthDay`-ben: `napMin`, `breathRate`, `skinTempDelta`; a meglévő
   `efficiency` = alvóperc / alvási időszak.
-- **Ütemezés:** `setupHealth()` az utolsó **120 napot** tölti be (a Fitbit Air ~3 hónapos, többnek nincs értelme),
-  utána a `healthPull` időzítő 2 óránként az utolsó 4 napot olvassa újra. Az appban **Fetch now** (`op: 'health'`,
-  5 percenként legfeljebb egyszer). Csak a változott sor íródik (új rev), így a változatlan éjszaka nem generál szinkront.
-- **Hibák:** rövid kódok a `ORBIT_HEALTH_STATUS` Script Propertyben (`health-auth`, `health-not-linked`,
-  `health-api-disabled`, `health-denied`, `health-partial`…). A 429/5xx válaszokat háromszor újrapróbálja.
-  Egy hibázó adattípus a tárolt értékeit megtartja.
+- **Ütemezés:**
+  - `setupHealth()` az utolsó **120 napot** tölti be egyetlen küldésben (a Fitbit Air ~3 hónapos).
+  - Utána a `healthPull` 15 percenként az utolsó 4 napot olvassa újra.
+  - Ha az eredmény ugyanaz, mint a legutóbb elküldött (`ORBIT_SENT`, legfeljebb 8000 karakter), csak állapotot
+    küld.
+  - A háttér csak a változott sort írja (új rev).
+- **Kvóták** (fogyasztói fiók): futásonként ~8 Health API-hívás + 1–2 háttérhívás, napi ~96 futás, ami ~1000
+  UrlFetch-hívás a napi 20 000-es keretből. Az időzítő futásideje napi ~10 perc a 90 perces keretből.
+- **Hibák:**
+  - rövid kódok a háttér `ORBIT_HEALTH_STATUS` Script Propertyjében (`health-auth`, `health-not-linked`,
+    `health-api-disabled`, `health-denied`, `health-partial`…);
+  - az Orbit Health saját kódjai a naplóban: `not-configured`, `backend-unauthorized`, `backend-unavailable`,
+    `backend-bad-redirect`;
+  - a Google Health 429/5xx válaszait háromszor, a háttér `busy`/elérhetetlen válaszát egyszer próbálja újra;
+  - egy hibázó adattípus a tárolt értékeit megtartja.
 - **Sémaverzió (`ORBIT_SCHEMA` = 2):** a Health lap négy új olvasható oszlopot kapott (Efficiency, Naps, Breathing,
   Skin temp Δ). A régi adatbázisban a `migrateSchema_` a gépi oszlopok elé szúrja be őket (`insertDimension`),
   egyszer, adatvesztés nélkül.
-- **Backend-protokoll:** a `version` maradt 1. A `ping` és a `sync` válasza új `health` mezőt kapott, és van új
-  `health` művelet. A régi app ezeket figyelmen kívül hagyja.
+- **Backend-protokoll:** a `version` maradt 1. A `ping` és a `sync` válasza `health` mezőt kapott. Új művelet
+  a `healthPush` (csak egészség-kulccsal). Az első változat `health` művelete (Fetch now) megszűnt.
 - **App:**
-  - More → Data and sync → „Sleep and health (Google Health)”: állapot, utolsó éjszaka, hibaszöveg, Fetch now.
+  - More → Data and sync → „Sleep and health (Google Health)”: állapot, utolsó éjszaka, utolsó frissítés,
+    hibaszöveg. Ha 6 óránál régebben nem jött sikeres jelzés: figyelmeztetés. Fetch now gomb nincs, mert az
+    Orbit Health-nek nincs web appja.
   - Ma képernyő: „Last night” kártya (alvásidő, elalvás → ébredés, fázissáv, pihenő pulzus, HRV). Csak akkor
     látszik, ha van sor az adott napra; koppintásra az Insights nyílik.
   - Az Insights megjegyzései a beállítási útmutatóra mutatnak.
 - **GitHub Actions:** a Pages workflow Node 24-es action-verziókra váltott (checkout v5, setup-node v5,
   upload-pages-artifact v5, deploy-pages v5).
-- **Mérések (helyi teszt, 2026-12-14):**
-  - 34 háttérteszt átment (11 új).
-  - Az új tesztek: szimulált Google Health API szűrő- és lapozásellenőrzéssel; fő alvás, duplikátum, szundi,
-    „classic” alvás; változatlan újraolvasás = nincs írás; utólag feldolgozott éjszaka; részleges és végzetes
-    hiba; nem összekapcsolt fiók; kulcsvédelem és lekérdezési korlát; törölt éjszaka; sémamigráció.
-  - Helyi háttér 30 generált éjszakával, az app csatlakoztatva: a 30 sor megérkezett, a Health szakasz,
-    a Fetch now, a hibaszöveg és a „Last night” kártya (asztali és mobil méretben) rendben. Az Insights valódi
-    sorokkal, konzolhiba nélkül fut.
-  - Fő JS: ~478 kB (gzip ~151 kB).
-- **Nem ellenőrizhető helyben:** a valódi Google Health válaszok. A kód a dokumentált formátumra épül; az első
-  valódi letöltés után össze kell vetni a Health lapot a Google Health app adataival.
+
+### Mérések
+
+- **2026-12-14 (egy scriptes változat):** 34 háttérteszt; helyi próba 30 éjszakával. Élesben az engedélykérés a
+  fenti hibával megállt. A háttér addig visszaállt az 5. mérföldkő kódjára (@1), a szinkron közben is működött.
+- **2026-12-15 (két scriptes változat):**
+  - 45 teszt átment: 29 háttér (köztük 5 új az egészség-fogadásra) és 16 Orbit Health.
+  - Az Orbit Health tesztjei a valódi háttérkódnak küldenek, ugyanazzal a 302-es átirányítással, mint élesben.
+  - Biztonsági tesztek:
+    - pontos scope-listák mindkét scriptre;
+    - a háttérben nincs `UrlFetchApp`;
+    - az Orbit Health-ben két hívási pont van;
+    - a háttérnek nem megy token;
+    - idegen átirányítást nem követ;
+    - a kulcsok nem cserélhetők fel;
+    - a tartományon kívüli értékek és mezők elvesznek;
+    - nem szivárog üzenet, token vagy kulcs.
+  - Helyi háttér + szimulált Orbit Health + app: 30 sor, „On”, „updated just now · checks every 15 minutes”, a
+    6 órás figyelmeztetés és a „Last night” kártya rendben, konzolhiba nélkül.
+  - Élesben: a háttér @3 verziója fut (`ready:true`), hibás kulcsra mindkét műveletnél `unauthorized`. Az
+    „Orbit Health” script létrejött és feltöltve.
+- **Nem ellenőrizhető helyben:** a valódi Google Health válaszok. Az első valódi letöltés után össze kell vetni a
+  Health lapot a Google Health app adataival.
 
 ## Távlati terv
 

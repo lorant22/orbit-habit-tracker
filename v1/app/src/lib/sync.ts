@@ -25,7 +25,11 @@ interface Stored {
   health?: HealthStatus
 }
 
-/** Google Health import as the backend reports it (milestone 6): switches, times and short codes only. */
+/**
+ * Google Health import as the backend reports it (milestone 6): switches, times and short codes only.
+ * The separate Orbit Health script reports in every 15 minutes; lastRun is its last report, lastOk its
+ * last successful read.
+ */
 export interface HealthStatus {
   enabled: boolean
   lastRun: number | null
@@ -398,21 +402,6 @@ export async function connect(url: string, key: string): Promise<PingResponse> {
   }
   localStorage.setItem('orbit.mode', 'drive')
   return ping
-}
-
-/**
- * Asks the backend to read Google Health now (it skips the call if it checked in the last 5 minutes),
- * then syncs so new nights show up. Returns the backend's health status.
- */
-export async function fetchHealthNow(): Promise<HealthStatus | undefined> {
-  const conn = load()
-  if (!conn || mode === 'demo') return undefined
-  const res = await call<{ ok: true; health?: unknown }>(conn, { op: 'health', run: true }, 90000)
-  const health = cleanHealth(res.health)
-  save({ ...(load() ?? conn), health })
-  setStatus({ health })
-  await syncNow()
-  return health
 }
 
 /** Stops syncing on this device. Local data stays; the Drive database is not touched. */

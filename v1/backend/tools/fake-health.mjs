@@ -1,8 +1,8 @@
 // A small in-memory Google Health API (v4) for the tests and the local dev server, shaped after the
 // public reference (developers.google.com/health): list with filters (snake_case, >= and < joined by AND),
 // pageSize/pageToken paging (sleep max 25), newest first, steps dailyRollUp (max 90 days), identity, and
-// Google-style error bodies. Only what the backend calls is implemented, but strictly: an unexpected
-// filter, path or host fails like the real API would, so a typo in the backend shows up in the tests.
+// Google-style error bodies. Only what the Orbit Health script calls is implemented, but strictly: an
+// unexpected filter, path or host fails like the real API would, so a typo shows up in the tests.
 
 export const HEALTH_HOST = 'https://health.googleapis.com/v4/users/me/'
 const OFFSET_MIN = 60 // the fake user lives in CET (UTC+1, winter)
@@ -163,11 +163,11 @@ function rollUp(state, body) {
   return { code: 200, body: { rollupDataPoints: out.reverse() } }
 }
 
-/** UrlFetchApp stand-in. `calls` collects every request for the security tests. */
+/** UrlFetchApp stand-in for the Health API host. `calls` collects every request for the security tests. */
 export function fakeUrlFetch(state, calls) {
   return {
     fetch(url, opts = {}) {
-      calls.push({ url, method: opts.method ?? 'get', headers: opts.headers ?? {}, followRedirects: opts.followRedirects, muteHttpExceptions: opts.muteHttpExceptions })
+      calls.push({ url, method: opts.method ?? 'get', headers: opts.headers ?? {}, followRedirects: opts.followRedirects, muteHttpExceptions: opts.muteHttpExceptions, payload: opts.payload })
       if (!url.startsWith(HEALTH_HOST)) throw new Error('Unexpected host in test: ' + url)
       const u = new URL(url)
       const path = u.pathname.replace('/v4/users/me/', '')
@@ -186,7 +186,7 @@ export function fakeUrlFetch(state, calls) {
         return err(404, 'NOT_FOUND', 'RESOURCE_NOT_FOUND', 'Unknown path')
       })()
       const text = JSON.stringify(answer.body)
-      return { getResponseCode: () => answer.code, getContentText: () => text }
+      return { getResponseCode: () => answer.code, getContentText: () => text, getHeaders: () => ({ 'Content-Type': 'application/json' }) }
     },
   }
 }

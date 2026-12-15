@@ -1,11 +1,12 @@
 // Local stand-in for the deployed web app: runs the real backend sources against in-memory fakes.
 //   npm run dev   → http://127.0.0.1:8787  (data lives only while the server runs)
 // In Orbit (dev build): More → Sync → Backend URL http://127.0.0.1:8787, key = ORBIT_DEV_KEY (default below).
-// GET /__dump shows every tab, for debugging. A fake Google Health API serves 30 generated nights
-// (ORBIT_DEV_HEALTH=0 starts without health data, as before setupHealth()).
+// GET /__dump shows every tab, for debugging. A fake Orbit Health script reads 30 generated nights from a
+// fake Google Health API and pushes them in, then again every minute (ORBIT_DEV_HEALTH=0 starts without
+// health data, as before setupHealth()).
 import { createServer } from 'node:http'
 import { seedDemoHealth } from './fake-health.mjs'
-import { loadBackend } from './fakes.mjs'
+import { loadBackend, loadHealthScript } from './fakes.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const KEY = process.env.ORBIT_DEV_KEY || 'orbit-local-dev-key'
@@ -14,8 +15,10 @@ const w = loadBackend()
 w.ctx.setup()
 w.props.set('ORBIT_KEY', KEY)
 if (process.env.ORBIT_DEV_HEALTH !== '0') {
-  seedDemoHealth(w.health, new Date().toISOString().slice(0, 10), 30)
-  w.ctx.setupHealth()
+  const h = loadHealthScript(w)
+  seedDemoHealth(h.health, new Date().toISOString().slice(0, 10), 30)
+  h.ctx.setupHealth()
+  setInterval(() => h.ctx.healthPull(), 60000).unref()
 }
 
 const cors = {
