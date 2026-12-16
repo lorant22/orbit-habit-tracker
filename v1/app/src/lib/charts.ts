@@ -157,6 +157,8 @@ export function lineSeries(c: Chrome, name: string, color: string, data: (number
     lineStyle: { width: 2, color, cap: 'round', join: 'round' },
     itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
     emphasis: { focus: 'series', scale: 1.4 },
+    // the line "draw-in" animation clips the path; iPhone Safari left the lines blank until a tap
+    animation: false,
     ...extra,
   }
 }

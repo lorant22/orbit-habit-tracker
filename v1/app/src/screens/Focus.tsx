@@ -16,6 +16,13 @@ import type { Entry, FocusGuard, Tracker } from '../lib/types'
 // the session length, pause / resume, the goal it feeds, and a summary card once it is stopped.
 
 const LENGTHS = [25, 50, 90]
+
+/** What each "Leaving Orbit" choice does, in plain words. */
+export const GUARD_HINT: Record<FocusGuard, string> = {
+  off: 'Ignore: the timer keeps running if you switch apps; nothing is recorded.',
+  count: 'Count: the timer keeps running, but each time you are away 5 s or more is noted as an interruption (shown here and in the summary).',
+  pause: 'Pause: the timer stops the moment you leave and waits until you tap Resume; time away is not logged. Leaving also counts as an interruption.',
+}
 const close = () => go('today')
 
 export function Focus({ id }: { id: string }) {
@@ -257,6 +264,7 @@ function Session({ e, t, all }: { e: Entry; t: Tracker; all: Entry[] }) {
         ) : (
           <span className="faint">Started on another device: leaving the app is watched there.</span>
         )}
+        {here && <small className="faint focus-guard-hint">{GUARD_HINT[guard]}</small>}
         {prefs.shortcutOn && cleanShortcutName(prefs.shortcutName) && (
           <button className="btn sm ghost touch-only" onClick={() => runShortcut(prefs.shortcutName)}>
             <UI.Moon size={14} /> Run “{cleanShortcutName(prefs.shortcutName)}”
@@ -367,8 +375,7 @@ function FocusSettings({ open, onClose }: { open: boolean; onClose: () => void }
           onChange={(guard) => setFocusPrefs({ guard })}
         />
         <small className="faint">
-          Count: switching to another app (or locking the screen) for 5 seconds or more counts as an interruption. Pause: the timer also stops
-          while you are away and waits for you to resume. A web app cannot block other apps.
+          {GUARD_HINT[prefs.guard]} Locking the screen counts as leaving. A web app cannot block other apps.
         </small>
       </div>
       <div className="row" style={{ justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
