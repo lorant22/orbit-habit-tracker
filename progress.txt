@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-20 (8. mérföldkő és a 2026-12-20-i finomítások élesben)
+Utolsó frissítés: 2026-12-20 (9. mérföldkő, Célok: kész helyben; feltöltésre és backend-frissítésre vár)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -83,19 +83,26 @@ HOL TART
   - „Keep the screen on” kapcsoló a fókusz-beállításokban (a zene halkulásának vizsgálatához).
   - Ellenőrizve: tsc, production build, böngészőben demó adattal (laptop és telefon méret).
   - Feltöltve (9c25e44), a GitHub Pages kirakás sikeres, az élő bundle-ben benne vannak az új szövegek.
-- Javaslat a ROADMAP.md-ben: Ismétlődő teendők („Upkeep”) és Napló. Eldöntve: a Stats és az Insights egy fülbe
-  olvad. Nyitott: az új fül neve (javaslat: „Tasks” a „Plan” helyett), a választó felirata (Habits | Health
-  vagy Sleep), a sorrend.
+- Ismétlődő teendők és Napló (ROADMAP.md, „Javaslat”). Eldöntve 2026-12-20: a Stats és az Insights egy „Stats”
+  fülbe olvad (Habits | Health), az új fül neve „Tasks”. Az összevonás a Tasks füllel együtt jön.
+- 9. mérföldkő (Célok) KÉSZ helyben, 2026-12-20 (részletek: v1/README.md „Célok”):
+  - Records fül: Goals (Record / Total / Steps), határidő és tervezett ütem, becsült befejezés, lejárt határidő
+    kezelése, Past goals; részletes oldal grafikonokkal és a kapcsolt szokásokkal.
+  - Backend 2: új „Goals” lap (magától jön létre), 57 teszt. Az app csak a 2-es backendnek küld célt; addig a
+    készüléken várnak.
+  - Ellenőrizve: tsc, build, böngésző (demó, laptop és telefon), régi és új helyi háttérrel a szinkron-átállás.
+  - Commit helyben; a push és a backend-frissítés a felhasználó engedélyére vár.
 
 KÖVETKEZŐ LÉPÉSEK
-1. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
+1. A 9. mérföldkő feltöltése (engedéllyel), utána a backend frissítése (v1/docs/sync-setup.md „Frissítés”):
+   clasp login (a felhasználó), push + update-deployment, logout. Addig a célok a készüléken maradnak.
+2. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
    „Keep the screen on” kikapcsolása. Megjelennek-e a vonalgrafikonok koppintás nélkül.
-2. Döntés: az új fül neve, a választó felirata, a sorrend (ROADMAP.md, „Javaslat”).
-3. 9. Célok → (javaslat: ismétlődő teendők, napló) → iPhone képernyőidő → Összefüggés-labor.
-   A jóváhagyott 7–11. terv a ROADMAP.md-ben.
-3. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
+3. Következő mérföldkő (javaslat): ismétlődő teendők a Tasks fülön (+ Stats/Insights összevonás) → napló →
+   iPhone képernyőidő → Összefüggés-labor. Nyitott: a sorrend, és legyen-e lejárt-teendő sor a Today-en.
+4. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
-4. Utána a ROADMAP 12–16. (teendők, jegyzetek, Notion, Claude, napi tervező).
+5. Utána a ROADMAP 12–16. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
 - npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).

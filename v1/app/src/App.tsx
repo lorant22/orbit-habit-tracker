@@ -15,6 +15,7 @@ import { Today } from './screens/Today'
 const Stats = lazy(() => import('./screens/Stats').then((m) => ({ default: m.Stats })))
 const TrackerStats = lazy(() => import('./screens/TrackerStats').then((m) => ({ default: m.TrackerStats })))
 const Insights = lazy(() => import('./screens/Insights').then((m) => ({ default: m.Insights })))
+const GoalPage = lazy(() => import('./screens/GoalPage').then((m) => ({ default: m.GoalPage })))
 
 const NAV: { id: string; label: string; icon: ReactNode }[] = [
   { id: 'today', label: 'Today', icon: <UI.House size={22} /> },
@@ -35,7 +36,7 @@ function Shell() {
   let content: ReactNode
   switch (page) {
     case 'records':
-      content = <Records />
+      content = sub === 'goal' && route[2] ? <GoalPage id={route[2]} /> : <Records openRecord={sub === 'r' ? route[2] : undefined} />
       break
     case 'stats':
       content = sub === 't' && route[2] ? <TrackerStats id={route[2]} /> : <Stats />

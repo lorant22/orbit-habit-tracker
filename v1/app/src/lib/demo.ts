@@ -2,7 +2,7 @@ import { db } from './db'
 import { addDays, fromISO, logicalDate, today, tsFor } from './dates'
 import { seeded, uid } from './ids'
 import { starterData } from './seed'
-import type { Entry, HealthDay } from './types'
+import type { BigGoal, Entry, HealthDay } from './types'
 
 /**
  * Generates ~6 months of believable data with real cause → effect links baked in
@@ -162,12 +162,62 @@ export async function generateDemo(days = 180) {
     }
   }
 
-  await db.transaction('rw', [db.areas, db.trackers, db.entries, db.health, db.kv], async () => {
-    await Promise.all([db.areas.clear(), db.trackers.clear(), db.entries.clear(), db.health.clear()])
+  const goals = demoGoals(t0, entries, now)
+
+  await db.transaction('rw', [db.areas, db.trackers, db.entries, db.health, db.goals, db.kv], async () => {
+    await Promise.all([db.areas.clear(), db.trackers.clear(), db.entries.clear(), db.health.clear(), db.goals.clear()])
     await db.areas.bulkPut(areas.map((a) => ({ ...a, dirty: 0 as const })))
     await db.trackers.bulkPut(trackers.map((t) => ({ ...t, dirty: 0 as const })))
     await db.entries.bulkPut(entries)
     await db.health.bulkPut(health)
+    await db.goals.bulkPut(goals)
     await db.kv.put({ key: 'demoGeneratedAt', value: now })
   })
+}
+
+/** A demo made before milestone 9 gets the sample goals once (Regenerate demo makes everything anew). */
+export async function addDemoGoals() {
+  if ((await db.goals.count()) > 0 || (await db.kv.get('demoGoalsAdded'))) return
+  const entries = await db.entries.toArray()
+  await db.goals.bulkPut(demoGoals(today(), entries, Date.now()))
+  await db.kv.put({ key: 'demoGoalsAdded', value: true })
+}
+
+/** Sample big goals (milestone 9): on track, behind, overdue and reached ones. */
+function demoGoals(t0: string, entries: Entry[], now: number): BigGoal[] {
+  const day = (n: number) => addDays(t0, n)
+  const bestBefore = (trackerId: string, date: string) =>
+    entries.filter((e) => e.trackerId === trackerId && e.date < date).reduce<number | undefined>((m, e) => (m === undefined || e.value > m ? e.value : m), undefined)
+  const base = { updatedAt: now, deleted: 0 as const, dirty: 0 as const, createdAt: now }
+  const step = (id: string, title: string, doneAt?: string) => ({ id, title, ...(doneAt ? { doneAt } : {}) })
+  return [
+    {
+      ...base, id: 'g-study', order: 0, kind: 'amount', title: '150 hours of study', trackerId: 't-study', target: 150 * 60,
+      startDate: day(-45), deadline: day(60), linked: ['t-reading'], note: 'Before the exam period starts.',
+    },
+    {
+      ...base, id: 'g-plank', order: 1, kind: 'value', title: '3:00 plank', trackerId: 'm-plank', target: 180,
+      startDate: day(-60), startValue: bestBefore('m-plank', day(-60)), deadline: day(75), linked: ['t-gym', 't-mobility'],
+    },
+    {
+      ...base, id: 'g-half', order: 2, kind: 'milestone', title: 'Run a half marathon', areaId: 'a-workout', icon: 'person-running',
+      startDate: day(-120), deadline: day(120), linked: ['t-run', 't-mobility'],
+      steps: [
+        step('s1', 'Run 5 km without stopping', day(-100)),
+        step('s2', '10 km under an hour', day(-30)),
+        step('s3', 'A 15 km long run'),
+        step('s4', 'Sign up for a race'),
+        step('s5', 'Half marathon'),
+      ],
+    },
+    {
+      ...base, id: 'g-app', order: 3, kind: 'milestone', title: 'Side project: first public version', areaId: 'a-hobby', icon: 'code',
+      startDate: day(-70), deadline: day(-5), linked: ['t-side'],
+      steps: [step('a1', 'Sketch the screens', day(-62)), step('a2', 'Data model and sync', day(-40)), step('a3', 'Main screens', day(-12)), step('a4', 'Test on the phone'), step('a5', 'Publish')],
+    },
+    {
+      ...base, id: 'g-pullups', order: 4, kind: 'value', title: '12 pull-ups', trackerId: 'm-pullups', target: 12,
+      startDate: day(-150), startValue: 9, linked: ['t-gym'], doneAt: day(-20),
+    },
+  ]
 }

@@ -1,14 +1,19 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { GoalBar, goalColor, OverdueBox, PaceChip, timeLine } from '../components/GoalBits'
+import { GoalEditor } from '../components/GoalEditor'
 import { Icon, UI } from '../components/Icon'
 import { TrackerEditor } from '../components/TrackerEditor'
 import { Sheet, Sparkline } from '../components/ui'
 import { addEntry, newTracker, softDelete } from '../lib/actions'
 import { diffDays, prettyDate, today } from '../lib/dates'
 import { autoColon, fmtNumber, fmtSeconds, fmtValue, parseClock } from '../lib/format'
+import { completeGoal, GOAL_KINDS, goalState, goalTracker, newGoal, progressText, useGoals, type GoalState } from '../lib/goals'
 import { useAreas, useEntriesOfKinds, useToday, useTrackers } from '../lib/hooks'
+import { go } from '../lib/router'
 import { metricStats, type MetricStats } from '../lib/stats'
+import { useSyncStatus } from '../lib/sync'
 import { colorOf, useTheme } from '../lib/theme'
-import type { Area, Entry, Tracker } from '../lib/types'
+import type { Area, BigGoal, BigGoalKind, Entry, Tracker } from '../lib/types'
 
 function ago(date: string, t0: string) {
   const d = diffDays(t0, date)
@@ -24,15 +29,38 @@ function valueParts(t: Tracker, v: number): [string, string] {
   return [fmtNumber(v), t.unit ?? '']
 }
 
-export function Records() {
+/** #/records – big goals, then the records. `openRecord` (#/records/r/<id>) opens that record's sheet. */
+export function Records({ openRecord }: { openRecord?: string }) {
   useTheme()
   const t0 = useToday()
   const areas = useAreas()
   const trackers = useTrackers()
+  const goals = useGoals()
   const metrics = useMemo(() => (trackers ?? []).filter((t) => t.kind === 'metric' && !t.archived), [trackers])
-  const entries = useEntriesOfKinds(metrics.map((m) => m.id))
-  const [openId, setOpenId] = useState<string | null>(null)
+  const goalTrackers = useMemo(() => (goals ?? []).filter((g) => !g.doneAt && !g.archivedAt && g.trackerId).map((g) => g.trackerId!), [goals])
+  const entries = useEntriesOfKinds([...new Set([...metrics.map((m) => m.id), ...goalTrackers])])
+  const [openId, setOpenId] = useState<string | null>(openRecord ?? null)
   const [editing, setEditing] = useState<Tracker | null>(null)
+  const [editingGoal, setEditingGoal] = useState<BigGoal | null>(null)
+  useEffect(() => setOpenId(openRecord ?? null), [openRecord])
+
+  const goalStates = useMemo(() => {
+    const m = new Map<string, GoalState>()
+    if (!trackers || !entries) return m
+    for (const g of goals ?? []) m.set(g.id, goalState(g, goalTracker(g, trackers), entries, t0))
+    return m
+  }, [goals, trackers, entries, t0])
+
+  // a goal that has just been reached moves to Past goals (once; Undo or Reopen stops this)
+  const completing = useRef(new Set<string>())
+  useEffect(() => {
+    for (const g of goals ?? []) {
+      const s = goalStates.get(g.id)
+      if (!s || s.status !== 'active' || !s.reached || g.autoDone === false || completing.current.has(g.id)) continue
+      completing.current.add(g.id)
+      void completeGoal(g, { auto: true })
+    }
+  }, [goals, goalStates])
 
   const stats = useMemo(() => {
     const m = new Map<string, MetricStats>()
@@ -40,7 +68,7 @@ export function Records() {
     return m
   }, [metrics, entries])
 
-  if (!areas || !trackers || !entries) return <div className="empty">Loading…</div>
+  if (!areas || !trackers || !entries || !goals) return <div className="empty">Loading…</div>
 
   const colorFor = (t: Tracker) => colorOf(t.color ?? areas.find((a) => a.id === t.areaId)?.color)
   const recentPRs = metrics
@@ -49,26 +77,82 @@ export function Records() {
     .sort((a, b) => (a.p.date < b.p.date ? 1 : -1))
     .slice(0, 8)
   const open = metrics.find((m) => m.id === openId) ?? null
+  const active = goals.filter((g) => !g.doneAt && !g.archivedAt)
+  const past = goals.filter((g) => g.doneAt || g.archivedAt).sort((a, b) => ((b.doneAt ?? b.archivedAt)! < (a.doneAt ?? a.archivedAt)! ? -1 : 1))
+  const startGoal = (kind: BigGoalKind) => setEditingGoal(newGoal(kind, goals.reduce((m, g) => Math.max(m, g.order + 1), 0)))
+  const newRecord = () => setEditing(newTracker({ areaId: areas[0]?.id ?? '', kind: 'metric', better: 'higher' }, trackers.length))
 
   return (
     <div>
       <header className="page-head">
         <div>
-          <div className="eyebrow">Current state</div>
+          <div className="eyebrow">Goals and current state</div>
           <h1>Records</h1>
-          <p className="page-sub" style={{ margin: '6px 0 0' }}>Your maxes and measurements, and where they're heading.</p>
+          <p className="page-sub" style={{ margin: '6px 0 0' }}>Your big goals, maxes and measurements, and where they're heading.</p>
         </div>
-        <button
-          className="btn primary"
-          onClick={() => setEditing(newTracker({ areaId: areas[0]?.id ?? '', kind: 'metric', better: 'higher' }, trackers.length))}
-        >
-          <UI.Plus size={17} /> New
-        </button>
       </header>
 
+      <div className="section-head">
+        <div className="section-title">Goals</div>
+        <button className="btn ghost sm" onClick={() => startGoal('value')}>
+          <UI.Plus size={15} /> New goal
+        </button>
+      </div>
+      {active.length > 0 ? (
+        <div className="records-grid">
+          {active.map((g) => (
+            <GoalCard key={g.id} g={g} t={goalTracker(g, trackers)} s={goalStates.get(g.id)!} color={goalColor(g, trackers, areas)} t0={t0} />
+          ))}
+        </div>
+      ) : (
+        <div className="card goal-empty">
+          <div className="faint" style={{ fontSize: 13.5 }}>
+            {past.length ? 'No open goals. ' : ''}Set a big goal and Orbit tracks it with you, with an optional deadline and planned pace:
+          </div>
+          <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
+            {GOAL_KINDS.map((k) => (
+              <button key={k.value} className="chip" onClick={() => startGoal(k.value)}>
+                <UI.Plus size={14} /> {k.example}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <WaitingNote />
+      {past.length > 0 && (
+        <details className="past-goals">
+          <summary>
+            <UI.ChevronRight size={16} className="past-chev" /> Past goals <span className="faint">({past.length})</span>
+          </summary>
+          <div className="entry-list">
+            {past.map((g) => {
+              const s = goalStates.get(g.id)!
+              return (
+                <a key={g.id} className="entry-row past-goal" href={`#/records/goal/${g.id}`} style={{ '--c': goalColor(g, trackers, areas) } as CSSProperties}>
+                  <span className="rec-icon" style={{ width: 28, height: 28, borderRadius: 8 }}>
+                    {g.doneAt ? <UI.Trophy size={15} /> : <UI.Archive size={15} />}
+                  </span>
+                  <span className="grow" style={{ fontWeight: 600 }}>{g.title}</span>
+                  <span className="faint" style={{ fontSize: 12.5 }}>
+                    {timeLine(g, s, t0)}
+                    {g.archivedAt && !g.doneAt ? ` · ${Math.round(s.pct * 100)}%` : ''}
+                  </span>
+                </a>
+              )
+            })}
+          </div>
+        </details>
+      )}
+
+      <div className="section-head">
+        <div className="section-title">Records</div>
+        <button className="btn ghost sm" onClick={newRecord}>
+          <UI.Plus size={15} /> New record
+        </button>
+      </div>
       {recentPRs.length > 0 && (
         <>
-          <div className="section-title" style={{ marginTop: 0 }}>Recent personal records</div>
+          <div className="faint" style={{ fontSize: 12.5, fontWeight: 600, margin: '0 0 8px' }}>Recent personal records</div>
           <div className="pr-strip">
             {recentPRs.map(({ t, p }) => (
               <button key={t.id + p.date} className="pr-chip" onClick={() => setOpenId(t.id)} style={{ '--c': colorFor(t) } as CSSProperties}>
@@ -120,13 +204,52 @@ export function Records() {
         color={open ? colorFor(open) : 'var(--accent)'}
         s={open ? stats.get(open.id) ?? null : null}
         entries={(entries ?? []).filter((e) => e.trackerId === openId)}
-        onClose={() => setOpenId(null)}
+        onClose={() => {
+          setOpenId(null)
+          if (openRecord) go('records')
+        }}
         onEdit={(t) => {
           setOpenId(null)
           setEditing(t)
         }}
       />
       <TrackerEditor tracker={editing} areas={areas} onClose={() => setEditing(null)} />
+      <GoalEditor goal={editingGoal} areas={areas} trackers={trackers} onClose={() => setEditingGoal(null)} />
+    </div>
+  )
+}
+
+function GoalCard({ g, t, s, color, t0 }: { g: BigGoal; t: Tracker | undefined; s: GoalState; color: string; t0: string }) {
+  const missing = g.kind !== 'milestone' && !t
+  return (
+    <div className={`card goal-card${s.overdue ? ' overdue' : ''}`} style={{ '--c': color } as CSSProperties}>
+      <a className="goal-main" href={`#/records/goal/${g.id}`}>
+        <div className="rec-head">
+          <span className="rec-icon">
+            <Icon name={g.icon ?? t?.icon ?? 'target'} size={18} />
+          </span>
+          <span className="grow" style={{ fontWeight: 650 }}>{g.title}</span>
+          <span className="goal-pct num">{Math.round(s.pct * 100)}%</span>
+        </div>
+        <div className="goal-progress">{missing ? (g.kind === 'value' ? 'Its record was deleted' : 'Its habit was deleted') : progressText(g, t, s)}</div>
+        <GoalBar s={s} />
+        <div className="rec-meta">
+          <PaceChip g={g} t={t} s={s} />
+          <span className="faint">{timeLine(g, s, t0)}</span>
+        </div>
+      </a>
+      {s.overdue && <OverdueBox g={g} />}
+    </div>
+  )
+}
+
+/** Goals sync only to an updated backend; until then they wait on this device. */
+function WaitingNote() {
+  const { waitingForBackend } = useSyncStatus()
+  if (!waitingForBackend) return null
+  return (
+    <div className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>
+      <UI.CloudOff size={13} style={{ verticalAlign: -2 }} /> Goals are saved on this device. They go to your Drive database once the Orbit backend is updated (see Data and sync).
     </div>
   )
 }

@@ -7,7 +7,11 @@
 // All cells are written with valueInputOption RAW: text that looks like a formula ("=IMPORTXML(…)")
 // is stored as plain text and never evaluated.
 
-var BACKEND_VERSION = 1;
+/**
+ * 2 (milestone 9): the Goals tab. The app sends goals only to a backend that reports version 2 or more,
+ * because an older one would silently drop them.
+ */
+var BACKEND_VERSION = 2;
 
 var META_HEADERS = ['id', 'updatedAt', 'deleted', 'rev', 'data'];
 
@@ -18,8 +22,11 @@ var META_HEADERS = ['id', 'updatedAt', 'deleted', 'rev', 'data'];
  */
 var SCHEMA_VERSION = 2;
 
-/** Push order matters: names of areas and trackers are needed for the readable entry columns. */
-var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings'];
+/**
+ * Push order matters: names of areas and trackers are needed for the readable entry and goal columns.
+ * A tab missing from an older Orbit DB (Goals, milestone 9) is created on the next request (ensureTabs_).
+ */
+var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals'];
 
 function fmtGoal_(g) {
   if (!g) return '';
@@ -37,6 +44,23 @@ function unitOf_(t) {
 }
 
 /** Local date-time as text (cells are written raw, so this stays text and sorts correctly). */
+/** m:ss for a number of seconds */
+function clock_(sec) {
+  var s = Math.round(sec);
+  var m = Math.floor(s / 60);
+  var r = s % 60;
+  return m + ':' + (r < 10 ? '0' : '') + r;
+}
+
+/** A goal's target in the unit of its tracker: hours for time, m:ss for timed records. */
+function goalTarget_(r, t) {
+  if (typeof r.target !== 'number' || !isFinite(r.target)) return '';
+  if (t && t.kind === 'duration') return Math.round((r.target / 60) * 100) / 100 + ' h';
+  if (t && t.format === 'seconds') return clock_(r.target);
+  var unit = unitOf_(t);
+  return r.target + (unit && unit !== 'done' ? ' ' + unit : t && t.kind === 'check' ? ' days' : '');
+}
+
 function dateOrBlank_(ms) {
   return typeof ms === 'number' && ms > 0 ? Utilities.formatDate(new Date(ms), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') : '';
 }
@@ -122,6 +146,29 @@ var TABLES = {
     cols: [
       ['Type', function (r) { return val_(r.type); }],
       ['Name', function (r) { return r.value && r.value.name ? r.value.name : ''; }],
+    ],
+  },
+  goals: {
+    sheet: 'Goals',
+    key: 'id',
+    cols: [
+      ['Title', function (r) { return val_(r.title); }],
+      ['Type', function (r) { return { value: 'record', amount: 'total', milestone: 'steps' }[r.kind] || val_(r.kind); }],
+      ['Tracker', function (r, ctx) { var t = ctx.trackers[r.trackerId]; return t ? t.name : val_(r.trackerId); }],
+      ['Target', function (r, ctx) { return goalTarget_(r, ctx.trackers[r.trackerId]); }],
+      ['Counting from', function (r) { return val_(r.startDate); }],
+      ['Deadline', function (r) { return val_(r.deadline); }],
+      ['Steps', function (r) {
+        if (!Array.isArray(r.steps) || !r.steps.length) return '';
+        return r.steps.filter(function (s) { return s && s.doneAt; }).length + ' / ' + r.steps.length;
+      }],
+      ['Linked habits', function (r, ctx) {
+        if (!Array.isArray(r.linked)) return '';
+        return r.linked.map(function (id) { var t = ctx.trackers[id]; return t ? t.name : String(id); }).join(', ');
+      }],
+      ['Status', function (r) { return r.doneAt ? 'done' : r.archivedAt ? 'archived' : 'active'; }],
+      ['Done on', function (r) { return val_(r.doneAt); }],
+      ['Note', function (r) { return val_(r.note); }],
     ],
   },
 };

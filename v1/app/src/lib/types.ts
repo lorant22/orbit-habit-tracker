@@ -151,6 +151,53 @@ export interface HealthDay extends SyncFields {
   source: 'google-health' | 'apple-health' | 'manual' | 'demo'
 }
 
+/**
+ * Big goals on the Records tab (milestone 9).
+ * value     – reach a value on a record (10 s front lever, 5 km under 22:00)
+ * amount    – add up a habit's total from a start day (100 hours of Italian)
+ * milestone – tick off steps (Italian C1 exam)
+ */
+export type BigGoalKind = 'value' | 'amount' | 'milestone'
+
+export interface GoalStep {
+  id: string
+  title: string
+  /** logical day it was ticked off */
+  doneAt?: string
+}
+
+export interface BigGoal extends SyncFields {
+  id: string
+  title: string
+  kind: BigGoalKind
+  /** value: the record (metric tracker); amount: the habit whose total counts */
+  trackerId?: string
+  /** value: the value to reach (seconds for m:ss records); amount: minutes for time habits, days for check habits */
+  target?: number
+  /** value: the record's value when the goal was set; the planned pace starts from it */
+  startValue?: number
+  /** logical day the goal starts: amount goals count from here, the planned pace starts here */
+  startDate: string
+  /** milestone goals */
+  steps?: GoalStep[]
+  /** habits that feed the goal (their weekly rhythm shows on the goal page) */
+  linked: string[]
+  /** optional logical day */
+  deadline?: string
+  /** colour for goals without a tracker (milestones) */
+  areaId?: string
+  icon?: string
+  note?: string
+  /** logical day the goal was reached: it moves to Past goals */
+  doneAt?: string
+  /** logical day it was archived without being reached */
+  archivedAt?: string
+  /** false after "Reopen": the app no longer marks it done by itself */
+  autoDone?: boolean
+  order: number
+  createdAt: number
+}
+
 /** Device-local key/value store (never synced). */
 export interface KV {
   key: string

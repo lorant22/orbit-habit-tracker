@@ -379,6 +379,7 @@ function handleSync_(db, body) {
   if (renamed) {
     refreshReadable_(db, tables, 'trackers', ctx);
     refreshReadable_(db, tables, 'entries', ctx);
+    refreshReadable_(db, tables, 'goals', ctx);
   }
 
   // everything with rev > since, oldest first, at most `limit` rows across all tabs

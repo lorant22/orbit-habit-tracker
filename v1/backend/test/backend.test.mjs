@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('setup', () => {
   test('creates Orbit/Orbit DB with the tabs, a 64-char key and the weekly backup trigger', () => {
     assert.equal(key.length, 64)
-    assert.deepEqual(w.tabs().map((t) => t.title), ['Areas', 'Trackers', 'Entries', 'Health', 'Settings'])
+    assert.deepEqual(w.tabs().map((t) => t.title), ['Areas', 'Trackers', 'Entries', 'Health', 'Settings', 'Goals'])
     assert.deepEqual(header('Entries').slice(-5), ['id', 'updatedAt', 'deleted', 'rev', 'data'])
     const db = w.files.get(w.props.get('ORBIT_SHEET_ID'))
     assert.equal(w.files.get(db.parents[0]).name, 'Orbit')
@@ -161,7 +161,8 @@ describe('sync', () => {
     assert.deepEqual(col('Trackers', 'Area'), ['Study'])
     assert.equal('dirty' in JSON.parse(col('Entries', 'data')[0]), false)
     const ping = post(w.ctx, { key, op: 'ping' })
-    assert.deepEqual(ping.counts, { areas: 1, trackers: 1, entries: 2, health: 0, settings: 0 })
+    assert.deepEqual(ping.counts, { areas: 1, trackers: 1, entries: 2, health: 0, settings: 0, goals: 0 })
+    assert.equal(ping.version, 2)
     assert.match(ping.sheetUrl, /^https:\/\/docs\.google\.com\/spreadsheets\//)
   })
 
@@ -248,6 +249,43 @@ describe('sync', () => {
     sync({ push: { health: [{ ...day, sleepMin: 480, updatedAt: 2000 }] } })
     assert.equal(rows('Health').length, 1)
     assert.deepEqual(col('Health', 'Sleep (h)'), [8])
+  })
+
+  test('goals get readable columns in the units of their tracker', () => {
+    const goal = (id, extra) => ({ id, title: 'G', kind: 'amount', linked: [], startDate: '2026-12-01', createdAt: 1, order: 0, updatedAt: 1000, deleted: 0, dirty: 1, ...extra })
+    sync({
+      push: {
+        areas: [area('a1', 'Study')],
+        trackers: [tracker('t1', 'Italian', 'a1'), tracker('m1', 'Front lever', 'a1', 1000, { kind: 'metric', format: 'seconds' }), tracker('c1', 'Pages', 'a1', 1000, { kind: 'count', unit: 'pages' })],
+        goals: [
+          goal('g1', { title: '100 hours of Italian', trackerId: 't1', target: 6000, deadline: '2027-06-30', linked: ['t1', 'gone'] }),
+          goal('g2', { title: '10 s front lever', kind: 'value', trackerId: 'm1', target: 70 }),
+          goal('g3', { title: '5000 pages', trackerId: 'c1', target: 5000, doneAt: '2026-12-10' }),
+          goal('g4', { title: 'Italian C1', kind: 'milestone', steps: [{ id: 's1', title: 'B2', doneAt: '2026-12-01' }, { id: 's2', title: 'C1' }], archivedAt: '2026-12-12' }),
+        ],
+      },
+    })
+    assert.deepEqual(col('Goals', 'Title'), ['100 hours of Italian', '10 s front lever', '5000 pages', 'Italian C1'])
+    assert.deepEqual(col('Goals', 'Type'), ['total', 'record', 'total', 'steps'])
+    assert.deepEqual(col('Goals', 'Target'), ['100 h', '1:10', '5000 pages', ''])
+    assert.deepEqual(col('Goals', 'Linked habits'), ['Italian, gone', '', '', ''])
+    assert.deepEqual(col('Goals', 'Steps'), ['', '', '', '1 / 2'])
+    assert.deepEqual(col('Goals', 'Status'), ['active', 'active', 'done', 'archived'])
+    sync({ push: { trackers: [tracker('t1', 'Italiano', 'a1', 2000)] } })
+    assert.deepEqual(col('Goals', 'Tracker')[0], 'Italiano')
+    assert.deepEqual(col('Goals', 'Linked habits')[0], 'Italiano, gone')
+    assert.equal(sync({ since: 0 }).changes.goals.length, 4)
+  })
+
+  test('an Orbit DB from before goals gets the Goals tab on the next sync', () => {
+    sync({ push: { entries: [entry('e1', 't1', '2026-12-01', 30)] } })
+    const book = w.books.get(w.props.get('ORBIT_SHEET_ID'))
+    book.sheets = book.sheets.filter((s) => s.properties.title !== 'Goals')
+    const r = sync({ since: 0, push: { goals: [{ id: 'g1', title: 'Run a marathon', kind: 'milestone', updatedAt: 5, deleted: 0 }] } })
+    assert.equal(r.accepted, 1)
+    assert.equal(r.version, 2)
+    assert.deepEqual(col('Goals', 'Title'), ['Run a marathon'])
+    assert.deepEqual(col('Entries', 'id'), ['e1'])
   })
 
   test('ignores junk payloads and unknown ops', () => {
@@ -389,7 +427,7 @@ describe('schema', () => {
 
 describe('backup', () => {
   test('writes every record into Orbit/Backups and keeps the newest 8 files', () => {
-    sync({ push: { areas: [area('a1', 'Study')], entries: [entry('e1', 't1', '2026-12-01', 30)] } })
+    sync({ push: { areas: [area('a1', 'Study')], entries: [entry('e1', 't1', '2026-12-01', 30)], goals: [{ id: 'g1', title: 'C1', kind: 'milestone', updatedAt: 5, deleted: 0 }] } })
     for (let i = 0; i < 10; i++) w.ctx.weeklyBackup()
     const backups = [...w.files.values()].find((f) => f.name === 'Backups')
     assert.equal(w.files.get(backups.parents[0]).name, 'Orbit')
@@ -398,5 +436,6 @@ describe('backup', () => {
     const data = JSON.parse(kept.at(-1).content)
     assert.equal(data.tables.entries[0].id, 'e1')
     assert.equal(data.tables.areas[0].name, 'Study')
+    assert.equal(data.tables.goals[0].title, 'C1')
   })
 })

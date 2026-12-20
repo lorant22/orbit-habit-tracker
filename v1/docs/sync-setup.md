@@ -97,14 +97,23 @@ npm --prefix v1/backend run push:health
 npm --prefix v1/backend run logout
 ```
 
-A cím ugyanaz marad. A `push:health` az Orbit Health scriptet frissíti (annak nincs web appja, így
+A cím ugyanaz marad. A `<deploymentId>` a `npm --prefix v1/backend run deployments` kimenetében látszik (nem a
+`@HEAD` sor). A `push:health` az Orbit Health scriptet frissíti (annak nincs web appja, így
 deployment sem kell hozzá). Új jogosultság esetén az adott script `setup()`, illetve `setupHealth()`
 függvényének újbóli futtatásával kell engedélyezni. A Google Health beállítása: [health-setup.md](health-setup.md).
+
+### Frissítés a 9. mérföldkőhöz (Célok, backend 2)
+
+- Új lap: „Goals”. A backend a frissítés utáni első szinkronnál magától létrehozza; `setup()` nem kell, új engedélyt nem kér.
+- Amíg a backend régi (1-es), az app a célokat a készüléken tartja, és ezt a Records fülön, illetve a Data and sync alatt jelzi.
+  A frissítés után az első szinkron feltölti őket.
+- Ha egy eszközön még a régi app fut, az új backend után ezt írja: „The backend is newer than this app”. Az app újratöltése
+  (iPhone-on bezárás és újranyitás) megoldja.
 
 ## Fejlesztés és tesztek (helyben, Google nélkül)
 
 - `npm --prefix v1/backend test`: a két Apps Script projekt valódi kódja fut szimulált Google-szolgáltatásokon
-  (55 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
+  (57 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
   Health API-ból olvas, és a szimulált háttérnek küld, ugyanazzal az átirányítással, mint élesben.
 - `npm --prefix v1/backend run dev`: helyi háttérszerver a `http://127.0.0.1:8787` címen, kulcs: `orbit-local-dev-key`.
   Egy szimulált Orbit Health 30 generált éjszakát tölt be, és percenként újraolvas (`ORBIT_DEV_HEALTH=0` nélküle indul).

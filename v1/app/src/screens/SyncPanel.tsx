@@ -206,6 +206,12 @@ function Connected() {
           </a>
         )}
       </div>
+      {!!s.waitingForBackend && (
+        <p className="sync-error" style={{ color: 'var(--text-2)' }}>
+          {s.waitingForBackend} goal change{s.waitingForBackend === 1 ? ' waits' : 's wait'} on this device: the Orbit backend is older than this app and has no Goals tab yet.
+          Update the backend (sync setup guide, “Frissítés”); the goals upload on the next sync.
+        </p>
+      )}
 
       <HealthSection health={s.health} />
 

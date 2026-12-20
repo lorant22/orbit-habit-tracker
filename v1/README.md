@@ -13,9 +13,9 @@ Az app felülete angol, a dokumentáció magyar.
 | 4 | **Design Lab**: 8 téma, elrendezések, mentett változatok, A/B váltó, húzható Stats widgetek | ✅ kész |
 | 5 | **Drive-szinkron**: Apps Script háttér + „Orbit DB” Google Sheet + szinkronmotor | ✅ kész, élesben (2026-12-10) |
 | 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés egy külön scriptből; „Last night” kártya | ✅ élesben (2026-12-15), alvással együtt |
-| 7 | **Finomhangolás**: áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok | ✅ kész (2026-12-15, helyben; élesben a feltöltés után) |
-| 8 | **Fókusz-stopper**: teljes képernyő, munkamenet-hossz, szünet, megszakítások, Wake Lock, iPhone-parancs | ✅ kész (2026-12-15, helyben) |
-| 9 | Célok (Goals + Records) | ⏳ |
+| 7 | **Finomhangolás**: áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok | ✅ élesben |
+| 8 | **Fókusz-stopper**: teljes képernyő, munkamenet-hossz, szünet, megszakítások, Wake Lock, iPhone-parancs | ✅ élesben |
+| 9 | **Célok** a Records fülön: rekord-, összeg- és lépéses célok, határidő és tervezett ütem, kapcsolt szokások, Past goals | ✅ kész (2026-12-20, helyben; backend-frissítés kell) |
 | 10 | iPhone képernyőidő (Shortcuts) | ⏳ |
 | 11 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
 
@@ -92,6 +92,11 @@ npm run dev
   A rögzített perc a szünetek nélküli idő (`activeMs`, `lib/stats.ts`).
 - **HealthDay**: egy sor ébredési naponként (alvás és fázisai, nyugalmi pulzus, HRV, lépés, SpO2, súly).
 - **Setting** (szinkronizált): `variant` (mentett kinézet) és egyetlen `prefs` rekord (`sleepGoalMin`, `stepGoal`).
+- **BigGoal** (9. mérföldkő, `goals` tábla, a Sheet „Goals” lapja): `kind` = `value` (érték egy rekordon), `amount`
+  (egy szokás összege a `startDate`-től) vagy `milestone` (`steps` lépések, `doneAt` dátummal). Továbbá `trackerId`,
+  `target` (időnél perc, m:ss rekordnál másodperc), `startValue` (a rekord állása a cél felvételekor), `deadline`
+  (opcionális), `linked` (kapcsolt szokások), `doneAt` / `archivedAt` (→ Past goals), `autoDone: false` (újranyitás után
+  az app nem zárja le magától). A haladást nem tároljuk, mindig a bejegyzésekből számolódik (`lib/goals.ts`).
 
 ## Paraméterek
 
@@ -209,6 +214,38 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
 - **Írási ütközés ellen:** a stopper minden módosítása egy Dexie-tranzakcióban olvas és ír (`modify`, `lib/actions.ts`).
   Két gyors koppintás (hossz + Pause) így nem írja felül egymást. Ezt a böngészős próba hozta elő.
 - Backend-változás nem kellett: a `pauses` és a `focus` a bejegyzés `data` JSON-jában utazik.
+
+## Célok (9. mérföldkő, 2026-12-20)
+
+- **Hol:** a Records fül tetején (Goals), alatta a rekordok. Egy cél kártyája: haladás, sáv egy jellel a tervezett
+  ütem mai helyén, előrébb/lemaradva, határidő. Részletes oldal: `#/records/goal/<id>` (külön chunk, `screens/GoalPage.tsx`).
+- **Típusok:**
+  - **Record**: érték egy rekordon (pl. 3:00 plank, 5 km 22:00 alatt). A kiindulópont a rekord állása a felvételkor;
+    „jobb” irányú rekordnál a cél felvétele óta mért legjobb számít, irány nélkülinél (testsúly) a legutóbbi mérés.
+  - **Total**: egy szokás összege egy kezdőnaptól (pl. 150 óra tanulás). Idő órában, darab egységben, pipás szokás
+    napokban. „From the first log” = a szokás első bejegyzésétől számol.
+  - **Steps**: pipálható lépések (pl. félmaraton, nyelvvizsga), a cél oldalán pipálhatók és bővíthetők.
+- **Határidő (opcionális):** egyenes tervezett ütem a kezdőnaptól a határidőig. Kijelzés: „5 h ahead / 2 steps behind”,
+  ±2%-on belül „On track”. „To make the deadline: 4.5 h a week” (összegnél heti mennyiség, lépésnél „1 step every N days”).
+- **Becsült befejezés:** az utolsó 4 hét (28 nap; rövidebb célnál a kezdet óta) tempójából. Ha nincs mozgás: „No progress
+  in the last 4 weeks”.
+- **Lezárás:** a teljesült cél magától a **Past goals** közé kerül (toast, Visszavonás). A visszavont vagy újranyitott cél
+  többé nem zárul le magától (`autoDone: false`), kézzel jelölhető késznek. **Lejárt határidő** a kártyán és az oldalon:
+  Mark as done / Move deadline (+2 hét, +1 hónap vagy dátum) / Archive.
+- **Kapcsolt szokások:** a cél oldalán a heti állásuk (a szokás heti céljához mérve, ha van) és egy grafikon: hány napon
+  csinálod hetente, az utolsó 12 hétben (egy skála, 0–7 nap). Összeg-célnál a számolt szokás mindig látszik.
+  Rossz szokás nem kapcsolható.
+- **Grafikon:** haladás a tervezett ütemmel (szaggatott) és a célvonallal, egy tengelyen; táblázat-nézet heti sorokkal.
+- **Szinkron és backend:** új `goals` tábla és „Goals” lap. A backend verziója **2** (`BACKEND_VERSION`); a „Goals”
+  lapot a backend a következő kéréskor magától létrehozza egy régebbi Orbit DB-ben is, `setup()` nem kell, új
+  engedély sincs. Az app a célokat **csak 2-es vagy újabb backendnek küldi** (egy régebbi szó nélkül eldobná őket):
+  addig a készüléken várnak (Records és Data and sync: figyelmeztetés), a frissítés utáni első szinkron feltölti őket.
+  Egy régi app az új backendtől „The backend is newer than this app. Reload Orbit” hibát kap, újratöltés után rendben.
+- **Demó:** 5 mintacél (a tervhez képest előrébb, egy lejárt, egy teljesült); egy régebbi demó egyszer megkapja őket.
+- **Ellenőrizve:** tsc, production build, 57 backend-teszt; böngészőben demó adattal (laptop és telefon méret):
+  lépés pipálása, új összeg-cél automatikus lezárása és újranyitása, határidő áthelyezése, m:ss célérték kettőspont
+  nélkül, törlés. Helyi régi (1-es) és új (2-es) háttérrel: a cél a régi háttérnél vár, a frissítés után az első
+  szinkron feltölti, és létrejön a Goals lap.
 
 ## Finomítások (2026-12-20)
 
