@@ -4,7 +4,8 @@
 - A 7–11. mérföldkő a felhasználó jóváhagyott terve (2026-12-15), a használat utáni javaslatai alapján
   (lásd lent: *Jóváhagyott terv: 7–11. mérföldkő*).
 - A 12–16. (teendők, jegyzetek, Notion, Claude, napi tervező): ötletek és terv, jóváhagyásra vár (2026-12-10).
-- Ismétlődő teendők és Napló: javaslat, jóváhagyásra vár (2026-12-20), lásd lent.
+- Ismétlődő teendők és Napló: javaslat (2026-12-20), lásd lent. Eldöntve: a Stats és az Insights egy fülbe olvad.
+  Nyitott: az új fül neve, a választó felirata, a sorrend.
 
 A futó munkát a `progress.txt` követi; ez a fájl a nagy irány.
 
@@ -210,6 +211,18 @@ Most 5 fül van (Today, Records, Stats, Insights, More). Az iPhone alsó sávjá
     Később a Jegyzetek része lesz.
 - **B) Fülek változatlanok:** mindkettő a More alá kerül, a napló sora a Today-en is megjelenik. Egyszerűbb, de eldugottabb.
 - **C) 6. fül:** iPhone-on túl zsúfolt, nem javaslom.
+
+**Döntés (2026-12-20):** a Stats és az Insights egy „Stats” fülbe olvad. A felhasználó szerint az Insights
+lehetne „Sleep”.
+- Tény: az Insights nem csak alvás. Van benne alvás (célgyűrű, szakaszok, alvásablak), lépés, nyugalmi pulzus,
+  HRV és a „Habits and your sleep” összevetés. Ezért a választó javasolt felirata Habits | Health. A „Sleep” is
+  jó, ha nem zavar, hogy a lépés és a pulzus is ott van. Nyitott.
+- Az összevonás az új füllel együtt történik (az ismétlődő teendők mérföldkövében), hogy ne maradjon üres hely.
+  A Today alváskártyája ekkor is az egy éjszakás nézetet nyitja.
+- **Az új fül neve nyitott.** A „Plan” a későbbi tartalomra utalt: teendők és projektek (12.), napi terv (16.).
+  Az ismétlődő teendőkkel önmagukban nem terv, ezért javasolt név: **„Tasks”**. Ez most is igaz (visszatérő
+  feladatok), és később is (egyszeri teendők, projektek; a napi terv egy rovat lehet benne).
+  Más lehetőség: „Upkeep” (csak az ismétlődőkhöz illik), „To-do”.
 
 **Sorrend javaslat:** a 9. Célok után következzenek az ismétlődő teendők (kicsi), majd a napló, és csak utána a
 10–11. Az ismétlődő teendők lennének az új 10., a napló a 11.; a képernyőidő és az összefüggés-labor egyet csúszik.

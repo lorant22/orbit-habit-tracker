@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-20 (8. mérföldkő élesben; finomítások helyben, feltöltésre várnak)
+Utolsó frissítés: 2026-12-20 (8. mérföldkő és a 2026-12-20-i finomítások élesben)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -82,13 +82,15 @@ HOL TART
   - Hiba javítva: az időtartam „1:30” egyéni értéke 2 perc helyett 1 óra 30 perc.
   - „Keep the screen on” kapcsoló a fókusz-beállításokban (a zene halkulásának vizsgálatához).
   - Ellenőrizve: tsc, production build, böngészőben demó adattal (laptop és telefon méret).
-  - Commit helyben; a push a felhasználó engedélyére vár.
-- Javaslat a ROADMAP.md-ben (jóváhagyásra vár): Ismétlődő teendők („Upkeep”) és Napló, navigációs változatokkal.
+  - Feltöltve (9c25e44), a GitHub Pages kirakás sikeres, az élő bundle-ben benne vannak az új szövegek.
+- Javaslat a ROADMAP.md-ben: Ismétlődő teendők („Upkeep”) és Napló. Eldöntve: a Stats és az Insights egy fülbe
+  olvad. Nyitott: az új fül neve (javaslat: „Tasks” a „Plan” helyett), a választó felirata (Habits | Health
+  vagy Sleep), a sorrend.
 
 KÖVETKEZŐ LÉPÉSEK
-1. Finomítások feltöltése (engedéllyel). Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy
-   bárhol az appban; és segít-e a „Keep the screen on” kikapcsolása.
-2. Döntés az Ismétlődő teendők és a Napló helyéről és sorrendjéről (ROADMAP.md, „Javaslat”).
+1. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
+   „Keep the screen on” kikapcsolása. Megjelennek-e a vonalgrafikonok koppintás nélkül.
+2. Döntés: az új fül neve, a választó felirata, a sorrend (ROADMAP.md, „Javaslat”).
 3. 9. Célok → (javaslat: ismétlődő teendők, napló) → iPhone képernyőidő → Összefüggés-labor.
    A jóváhagyott 7–11. terv a ROADMAP.md-ben.
 3. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
