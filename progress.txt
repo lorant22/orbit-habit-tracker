@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-20 (9. mérföldkő, Célok: kész helyben; feltöltésre és backend-frissítésre vár)
+Utolsó frissítés: 2026-12-20 (9. mérföldkő, Célok: az app élesben; a backend frissítésére vár)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -91,11 +91,13 @@ HOL TART
   - Backend 2: új „Goals” lap (magától jön létre), 57 teszt. Az app csak a 2-es backendnek küld célt; addig a
     készüléken várnak.
   - Ellenőrizve: tsc, build, böngésző (demó, laptop és telefon), régi és új helyi háttérrel a szinkron-átállás.
-  - Commit helyben; a push és a backend-frissítés a felhasználó engedélyére vár.
+  - Feltöltve (d2ed3d1), a GitHub Pages kirakás sikeres, az élő bundle-ben benne vannak a célok szövegei.
+    A backend frissítése (csak Tables.js és Store.js változott; új engedély nincs, a Health script nem
+    változott) a felhasználó clasp-belépésére vár.
 
 KÖVETKEZŐ LÉPÉSEK
-1. A 9. mérföldkő feltöltése (engedéllyel), utána a backend frissítése (v1/docs/sync-setup.md „Frissítés”):
-   clasp login (a felhasználó), push + update-deployment, logout. Addig a célok a készüléken maradnak.
+1. A backend frissítése (v1/docs/sync-setup.md „Frissítés”): clasp login (a felhasználó), push +
+   update-deployment, logout; push:health most nem kell. Addig a célok a készüléken maradnak.
 2. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
    „Keep the screen on” kikapcsolása. Megjelennek-e a vonalgrafikonok koppintás nélkül.
 3. Következő mérföldkő (javaslat): ismétlődő teendők a Tasks fülön (+ Stats/Insights összevonás) → napló →

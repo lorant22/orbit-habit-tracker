@@ -15,7 +15,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 6 | **Google Health** (Fitbit Air): alvás, pulzus, HRV, lépés egy külön scriptből; „Last night” kártya | ✅ élesben (2026-12-15), alvással együtt |
 | 7 | **Finomhangolás**: áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok | ✅ élesben |
 | 8 | **Fókusz-stopper**: teljes képernyő, munkamenet-hossz, szünet, megszakítások, Wake Lock, iPhone-parancs | ✅ élesben |
-| 9 | **Célok** a Records fülön: rekord-, összeg- és lépéses célok, határidő és tervezett ütem, kapcsolt szokások, Past goals | ✅ kész (2026-12-20, helyben; backend-frissítés kell) |
+| 9 | **Célok** a Records fülön: rekord-, összeg- és lépéses célok, határidő és tervezett ütem, kapcsolt szokások, Past goals | ✅ élesben az app (2026-12-20); backend-frissítés kell |
 | 10 | iPhone képernyőidő (Shortcuts) | ⏳ |
 | 11 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
 
