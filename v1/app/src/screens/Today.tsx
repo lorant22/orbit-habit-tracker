@@ -247,7 +247,7 @@ function LastNight({ date, isToday }: { date: string; isToday: boolean }) {
   const from = clock(h.sleepStart)
   const to = clock(h.sleepEnd)
   return (
-    <a className="card last-night" href="#/insights" aria-label={`${isToday ? 'Last night' : 'That night'}: ${fmtMinutes(h.sleepMin)} asleep. Open Insights`}>
+    <a className="card last-night" href={`#/insights/night/${date}`} aria-label={`${isToday ? 'Last night' : 'That night'}: ${fmtMinutes(h.sleepMin)} asleep. Open this night in Insights`}>
       <UI.Moon size={18} className="ln-icon" />
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>

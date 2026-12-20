@@ -123,6 +123,7 @@ Vesszővel elválasztva: `study 45m, gym 1h, pullups 14, mood 4, water 2, yester
 - Időtartam érték nélkül (`study`) → stopper indul.
 - A felismert szavak trackerenként bővíthetők (szerkesztő → „Quick-log words”).
 - Prefix is elég, ha egyértelmű (`stu 25` → Study 25 perc).
+- Kezdőidő: `study 45m at 17:30` vagy `@1730` (2026-12-20 óta).
 
 
 ## Finomhangolás (7. mérföldkő, 2026-12-15)
@@ -195,6 +196,8 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
   - A képernyő lezárása is elhagyásnak számít; ezt a böngésző nem tudja megkülönböztetni.
   - A távozás ideje a `localStorage`-ban van, így akkor is számít, ha közben az iOS bezárta az appot.
 - **Wake Lock:** futás közben a képernyő ébren marad („Screen stays on”). Szünetben és háttérben elengedi.
+  2026-12-20 óta a ⚙ alatt kikapcsolható („Keep the screen on”, eszközönként). Ez arra az esetre kell, ha iPhone-on
+  ettől halkulna a háttérben szóló zene. Az Orbit maga nem játszik le hangot.
 - **Laptopon** teljes képernyő gomb.
 - **iPhone Focus mód:**
   - Beállítás a ⚙ alatt: „iPhone Focus mode (Shortcuts)”, a parancs neve (alap: „Orbit Focus”), és opcionálisan indítás minden munkamenetnél.
@@ -206,6 +209,28 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
 - **Írási ütközés ellen:** a stopper minden módosítása egy Dexie-tranzakcióban olvas és ír (`modify`, `lib/actions.ts`).
   Két gyors koppintás (hossz + Pause) így nem írja felül egymást. Ezt a böngészős próba hozta elő.
 - Backend-változás nem kellett: a `pauses` és a `focus` a bejegyzés `data` JSON-jában utazik.
+
+## Finomítások (2026-12-20)
+
+- **Alvás 1D nézet:**
+  - Az Insights választóján 1D / 30D / 90D / 1Y van. Az 1D egyetlen éjszakát mutat: `#/insights/night/<dátum>`
+    (a dátum a felébredés napja), ‹ › lépteti az éjszakákat.
+  - Tartalma: alvás a célhoz képest, lefekvés → ébredés, ágyban töltött idő, alvásszakaszok (perc, %, eltérés),
+    nyugalmi pulzus, HRV, hatékonyság, légzés, SpO₂, bőrhő, napközbeni alvás, aznapi lépések.
+  - Minden eltérés az előtte lévő 30 éjszaka átlagához képest.
+  - A Today alváskártyája az 1D nézetet nyitja; a menü Insights füle az átlagokat.
+- **Időmezők kettőspont nélkül** (`autoColon`, `lib/format.ts`):
+  - Rekordok `m:ss` mezője és a másodperces mérőszámok egyéni mezője: 145 → 1:45, 2412 → 24:12.
+  - Ezek a mezők iPhone-on számbillentyűzetet kapnak.
+  - Az időtartam egyéni mezője marad szöveges, mert ott a puszta szám perc (40 = 40 perc).
+- **Kezdőidő kézi bejegyzésnél:**
+  - Időtartamnál a részleteknél egy „Start” mező van (1730 → 17:30). A következő hozzáadásra érvényes:
+    az egyéni értékre és a +perc gombokra is.
+  - A bejegyzés `start`/`end` időt kap, így a napszak-grafikonok a valódi helyre teszik.
+  - Meglévő bejegyzésnél a ceruzával a kezdőidő is szerkeszthető. Ilyenkor a vég a percekből számolódik,
+    és egy stopperes bejegyzés szünetei törlődnek.
+  - Gyorsbevitel: `study 45m at 17:30`.
+- **Javított hiba:** időtartamnál az egyéni mezőbe írt `1:30` eddig 2 percnek számított. Most 1 óra 30 perc (óó:pp).
 
 ## Stats és Insights (3. mérföldkő)
 

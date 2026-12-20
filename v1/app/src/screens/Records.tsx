@@ -4,7 +4,7 @@ import { TrackerEditor } from '../components/TrackerEditor'
 import { Sheet, Sparkline } from '../components/ui'
 import { addEntry, newTracker, softDelete } from '../lib/actions'
 import { diffDays, prettyDate, today } from '../lib/dates'
-import { fmtNumber, fmtSeconds, fmtValue, parseClock } from '../lib/format'
+import { autoColon, fmtNumber, fmtSeconds, fmtValue, parseClock } from '../lib/format'
 import { useAreas, useEntriesOfKinds, useToday, useTrackers } from '../lib/hooks'
 import { metricStats, type MetricStats } from '../lib/stats'
 import { colorOf, useTheme } from '../lib/theme'
@@ -216,7 +216,7 @@ function RecordBody({ t, area, color, s, entries, onClose, onEdit }: { t: Tracke
 
       <div className="stepper">
         <button onClick={() => bump(-1)} aria-label="Less"><UI.Minus size={20} /></button>
-        <input className="big-input" value={val} onChange={(e) => setVal(e.target.value)} inputMode={secs ? 'text' : 'decimal'} aria-label={`New ${t.name} value`} placeholder={secs ? 'm:ss' : '0'} />
+        <input className="big-input" value={val} onChange={(e) => setVal(secs ? autoColon(e.target.value) : e.target.value)} inputMode={secs ? 'numeric' : 'decimal'} aria-label={`New ${t.name} value`} placeholder={secs ? 'm:ss' : '0'} />
         <button onClick={() => bump(1)} aria-label="More"><UI.Plus size={20} /></button>
       </div>
       <div className="faint" style={{ textAlign: 'center', fontSize: 12.5, margin: '6px 0 12px', minHeight: 18 }}>

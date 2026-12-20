@@ -4,6 +4,7 @@
 - A 7–11. mérföldkő a felhasználó jóváhagyott terve (2026-12-15), a használat utáni javaslatai alapján
   (lásd lent: *Jóváhagyott terv: 7–11. mérföldkő*).
 - A 12–16. (teendők, jegyzetek, Notion, Claude, napi tervező): ötletek és terv, jóváhagyásra vár (2026-12-10).
+- Ismétlődő teendők és Napló: javaslat, jóváhagyásra vár (2026-12-20), lásd lent.
 
 A futó munkát a `progress.txt` követi; ez a fájl a nagy irány.
 
@@ -166,6 +167,52 @@ asztalon is.
 ### 11. Összefüggés-labor és gyorsrögzítés (a korábbi 7.)
 - Az Insights „Habits and your sleep” része az alap; ide jön a képernyőidő és a késő esti stopperek hatása az
   alvásra, valamint a Shortcuts/NFC gyorsrögzítés.
+
+## Javaslat: Ismétlődő teendők és Napló (2026-12-20, jóváhagyásra vár)
+
+A felhasználó kérése (2026-12-20): napló oldal a gondolatokhoz, érzésekhez, tervekhez, és ritkán ismétlődő
+teendők (hajvágás, növényöntözés…) külön oldalon, nem a Today-en.
+
+### Ismétlődő teendők („Upkeep”)
+- **Példák:** növényöntözés 3 naponta, ágyneműcsere 2 hetente, hajvágás 4 hetente, fogorvos fél évente.
+- **Tételenként:** név, ikon, terület, gyakoriság (N naponta / hetente / havonta), opcionális jegyzet.
+- **A lista esedékesség szerint rendez:**
+  - Lejárt (piros): „3 napja esedékes”.
+  - Ma vagy hamarosan (sárga).
+  - Rendben (halvány): „12 nap múlva”.
+  - Minden sorban ott van, mikor csináltad utoljára („18 napja”).
+- **Rögzítés:** egy koppintás a „Kész” gombra (ma), a részleteknél másik nap is választható. Visszavonható.
+- **Esedékesség:** az utolsó elvégzéstől számít. Ha a hajvágás egy hetet csúszik, a következő is.
+- **Részletek:** eddigi alkalmak, a tényleges átlagos gyakoriság (pl. „átlag 5 hetente”), naptár.
+- **Adat:** a meglévő trackerek és bejegyzések, egy új `every` mezővel. Új Sheet-lap és backend-változás nem kell.
+  A Today-en nem jelennek meg.
+- **Kérdés:** legyen-e a Today tetején egy apró, kikapcsolható sor, ami csak akkor látszik, ha valami lejárt
+  (pl. „2 teendő esedékes”)?
+
+### Napló (Journal)
+- **Napi bejegyzés:** szabad szöveg, opcionális rovatokkal (Gondolatok / Érzések / Tervek; ki-be kapcsolhatók).
+- **Kontextus:** a bejegyzés mellett az aznapi hangulat, energia és alvás a meglévő adatokból. Visszaolvasva látszik,
+  milyen napod volt.
+- **Lista és naptár** a megírt napokról, keresés, írási széria.
+- Offline is lehet írni; gépelés közben automatikusan ment.
+- **Szinkron:** új „Journal” lap az Orbit DB-ben. Egy bejegyzés legfeljebb kb. 30 000 karakter.
+  Backend-változás kell, ezért újra kell telepítened a backendet.
+- **Privát alapból:** a 15. mérföldkőben Claude csak külön engedéllyel látja.
+- Ez a 13. „Jegyzetek” mérföldkő első darabja. A projektjegyzetek, a Markdown és a `.md` fájlok később jönnek.
+
+### Hova kerüljenek? (navigáció)
+Most 5 fül van (Today, Records, Stats, Insights, More). Az iPhone alsó sávjába 5 fér kényelmesen.
+- **A) Javasolt:**
+  - A Stats és az Insights egy „Stats” fülbe olvad, felül választóval: Habits | Sleep & health.
+  - A felszabaduló helyre új **„Plan”** fül jön. Most az ismétlődő teendők kerülnek ide, később a teendők és
+    projektek (12.) és a napi terv (16.).
+  - A napló: egy sor a Today alján („Write about today”, vagy a mai bejegyzés eleje), plus saját oldal.
+    Később a Jegyzetek része lesz.
+- **B) Fülek változatlanok:** mindkettő a More alá kerül, a napló sora a Today-en is megjelenik. Egyszerűbb, de eldugottabb.
+- **C) 6. fül:** iPhone-on túl zsúfolt, nem javaslom.
+
+**Sorrend javaslat:** a 9. Célok után következzenek az ismétlődő teendők (kicsi), majd a napló, és csak utána a
+10–11. Az ismétlődő teendők lennének az új 10., a napló a 11.; a képernyőidő és az összefüggés-labor egyet csúszik.
 
 ## Javasolt sorrend (mérföldkövek)
 

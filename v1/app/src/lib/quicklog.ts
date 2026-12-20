@@ -1,14 +1,17 @@
-import { fmtMinutes, fmtValue, parseClock } from './format'
+import { fmtMinutes, fmtValue, parseClock, parseTimeOfDay } from './format'
 import type { Tracker } from './types'
 
 // Natural-ish quick entry: "study 45m, gym 1h, pullups 14, mood 4, water 2, yesterday run 30"
 // A tracker name/alias + optional value. A duration tracker with no value starts its timer.
+// A duration can carry its start: "study 45m at 17:30" (or "@1730").
 
 export interface ParsedItem {
   tracker: Tracker
   value: number
   startTimer: boolean
   label: string
+  /** duration only: when the session started */
+  startAt?: { h: number; m: number }
 }
 
 export interface ParseResult {
@@ -115,9 +118,19 @@ export function parseQuickLog(input: string, trackers: Tracker[]): ParseResult {
         items.push({ tracker: t, value: 1, startTimer: false, label: 'done' })
         break
       case 'duration': {
-        const min = wantsTimer ? null : parseMinutes(rest)
+        let r = rest
+        let startAt: { h: number; m: number } | undefined
+        const at = r.match(/(?:^|\s)(?:at|@|from)\s*(\d{1,2}(?::?\d{2})?)\b/)
+        if (at) {
+          startAt = parseTimeOfDay(at[1]) ?? undefined
+          if (startAt) r = r.replace(at[0], ' ')
+        }
+        const min = wantsTimer ? null : parseMinutes(r)
         if (min === null || min <= 0) items.push({ tracker: t, value: 0, startTimer: true, label: 'start timer' })
-        else items.push({ tracker: t, value: min, startTimer: false, label: fmtMinutes(min) })
+        else {
+          const hm = startAt && `${startAt.h}:${String(startAt.m).padStart(2, '0')}`
+          items.push({ tracker: t, value: min, startTimer: false, label: hm ? `${fmtMinutes(min)} from ${hm}` : fmtMinutes(min), startAt })
+        }
         break
       }
       case 'count': {

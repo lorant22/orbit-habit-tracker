@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { addEntry, setRating, softDelete, startTimer, stopTimer, toggleCheck, updateEntry } from '../lib/actions'
-import { pad2, prettyDate, relativeDayLabel } from '../lib/dates'
-import { fmtClock, fmtMinutes, fmtValue, parseClock } from '../lib/format'
+import { pad2, prettyDate, relativeDayLabel, tsFor } from '../lib/dates'
+import { autoColon, fmtClock, fmtMinutes, fmtValue, parseClock, parseTimeOfDay } from '../lib/format'
 import { useNow } from '../lib/hooks'
 import { activeMs, isRunning, type GoalProgress, type Streak } from '../lib/stats'
 import type { Area, Entry, Tracker } from '../lib/types'
@@ -37,6 +37,7 @@ export function TrackerSheet(p: TrackerSheetProps) {
 function Body({ tracker: t, area, color, date, dayEntries, goal, streak, onClose, onEdit }: TrackerSheetProps & { tracker: Tracker }) {
   const [custom, setCustom] = useState('')
   const [note, setNote] = useState('')
+  const [startAt, setStartAt] = useState('')
   const [count, setCount] = useState<number>(t.quick?.[0] ?? 1)
   const running = dayEntries.find(isRunning)
   const now = useNow(1000, !!running)
@@ -44,11 +45,18 @@ function Body({ tracker: t, area, color, date, dayEntries, goal, streak, onClose
   const total = entries.filter((e) => !isRunning(e)).reduce((s, e) => s + e.value, 0)
   const done = entries.length > 0
   const extra = note.trim() ? { note: note.trim() } : {}
-  const after = () => setNote('')
+  const after = () => {
+    setNote('')
+    setStartAt('')
+  }
+  const startTime = parseTimeOfDay(startAt)
+  const badStart = startAt.trim() !== '' && !startTime
 
   const addMinutes = async (m: number) => {
-    if (!(m > 0)) return
-    await addEntry(t, date, m, extra)
+    if (!(m > 0) || badStart) return
+    // a start time places the session on the clock, so time-of-day charts see it where it happened
+    const start = startTime ? tsFor(date, startTime.h, startTime.m) : undefined
+    await addEntry(t, date, m, start ? { ...extra, start, end: start + m * 60000 } : extra)
     after()
   }
 
@@ -56,8 +64,11 @@ function Body({ tracker: t, area, color, date, dayEntries, goal, streak, onClose
     const s = custom.trim()
     if (!s) return null
     if (s.includes(':')) {
-      const sec = parseClock(s)
-      return sec === null ? null : t.kind === 'duration' ? Math.round(sec / 60) : sec
+      const v = parseClock(s)
+      if (v === null) return null
+      // a duration's "1:30" is h:mm (90 minutes); "1:02:03" is h:mm:ss
+      if (t.kind === 'duration') return s.split(':').length === 2 ? v : Math.round(v / 60)
+      return v
     }
     const hm = s.match(/^(\d+(?:[.,]\d+)?)\s*h(?:\s*(\d+))?/i)
     if (hm && t.kind === 'duration') return Math.round(parseFloat(hm[1].replace(',', '.')) * 60 + (hm[2] ? +hm[2] : 0))
@@ -184,11 +195,22 @@ function Body({ tracker: t, area, color, date, dayEntries, goal, streak, onClose
           <input
             className="input grow"
             value={custom}
-            onChange={(e) => setCustom(e.target.value)}
-            placeholder={t.kind === 'duration' ? 'Custom: 40, 1h 15, 1:30' : t.format === 'seconds' ? 'Time, e.g. 1:45' : `Value${t.unit ? ` (${t.unit})` : ''}`}
-            inputMode="text"
+            onChange={(e) => setCustom(t.format === 'seconds' ? autoColon(e.target.value) : e.target.value)}
+            placeholder={t.kind === 'duration' ? 'Custom: 40, 1h 15, 1:30' : t.format === 'seconds' ? 'Time, e.g. 145 → 1:45' : `Value${t.unit ? ` (${t.unit})` : ''}`}
+            inputMode={t.format === 'seconds' ? 'numeric' : 'text'}
             aria-label="Custom amount"
           />
+          {t.kind === 'duration' && (
+            <input
+              className={`input start-at${badStart ? ' invalid' : ''}`}
+              value={startAt}
+              onChange={(e) => setStartAt(autoColon(e.target.value, 4))}
+              placeholder="Start"
+              inputMode="numeric"
+              aria-label="Start time (optional), for example 1730"
+              title="Start time (optional): when you did it, e.g. 1730 → 17:30"
+            />
+          )}
           <button className="btn" type="submit">Add</button>
         </form>
       )}
@@ -222,7 +244,9 @@ function Body({ tracker: t, area, color, date, dayEntries, goal, streak, onClose
 function EntryRow({ e, t, now }: { e: Entry; t: Tracker; now: number }) {
   const [editing, setEditing] = useState(false)
   const [val, setVal] = useState(String(e.value))
+  const [at, setAt] = useState(e.start ? hhmm(e.start) : '')
   const run = isRunning(e)
+  const timed = t.kind === 'duration'
   const time = e.start ? `${hhmm(e.start)}${e.end ? `–${hhmm(e.end)}` : ''}` : hhmm(e.createdAt)
   return (
     <div className="entry-row">
@@ -233,11 +257,24 @@ function EntryRow({ e, t, now }: { e: Entry; t: Tracker; now: number }) {
           onSubmit={(ev) => {
             ev.preventDefault()
             const n = parseFloat(val.replace(',', '.'))
-            if (!isNaN(n) && n > 0) updateEntry(e, { value: n })
+            if (isNaN(n) || n <= 0) return setEditing(false)
+            const st = timed ? parseTimeOfDay(at) : null
+            if (timed && at.trim() && !st) return
+            const patch: Partial<Entry> = { value: n }
+            const newStart = st ? tsFor(e.date, st.h, st.m) : undefined
+            if (timed && (newStart !== e.start || n !== e.value)) {
+              // the clock span follows the logged minutes; breaks of an edited timer no longer apply
+              if (newStart === undefined) Object.assign(patch, { start: undefined, end: undefined, pauses: undefined })
+              else Object.assign(patch, { start: newStart, end: newStart + n * 60000, pauses: undefined })
+            }
+            updateEntry(e, patch)
             setEditing(false)
           }}
         >
-          <input className="input" style={{ minHeight: 34, padding: '4px 10px' }} value={val} onChange={(ev) => setVal(ev.target.value)} autoFocus inputMode="decimal" aria-label="Value" />
+          <input className="input" style={{ minHeight: 34, padding: '4px 10px' }} value={val} onChange={(ev) => setVal(ev.target.value)} autoFocus inputMode="decimal" aria-label={timed ? 'Minutes' : 'Value'} />
+          {timed && (
+            <input className="input start-at" style={{ minHeight: 34, padding: '4px 10px' }} value={at} onChange={(ev) => setAt(autoColon(ev.target.value, 4))} placeholder="Start" inputMode="numeric" aria-label="Start time" />
+          )}
           <button className="btn sm" type="submit">Save</button>
         </form>
       ) : (

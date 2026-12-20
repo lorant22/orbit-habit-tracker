@@ -41,7 +41,7 @@ function Shell() {
       content = sub === 't' && route[2] ? <TrackerStats id={route[2]} /> : <Stats />
       break
     case 'insights':
-      content = <Insights />
+      content = <Insights night={sub === 'night' ? (route[2] ?? 'latest') : undefined} />
       break
     case 'more':
       content = <More sub={sub} />

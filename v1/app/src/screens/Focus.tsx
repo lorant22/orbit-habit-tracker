@@ -110,7 +110,7 @@ function Session({ e, t, all }: { e: Entry; t: Tracker; all: Entry[] }) {
   const fx = useGoalEffect(e, t, all, minutes)
   const prefs = useFocusPrefs()
   const [settings, setSettings] = useState(false)
-  const wake = useWakeLock(!paused)
+  const wake = useWakeLock(!paused && prefs.keepAwake)
   const here = !e.focus || e.focus.device === deviceId()
   const guard: FocusGuard = e.focus?.guard ?? 'off'
   const breaks = (e.pauses ?? []).length
@@ -377,6 +377,13 @@ function FocusSettings({ open, onClose }: { open: boolean; onClose: () => void }
         <small className="faint">
           {GUARD_HINT[prefs.guard]} Locking the screen counts as leaving. A web app cannot block other apps.
         </small>
+      </div>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>Keep the screen on</div>
+          <small className="faint">While a session runs, the screen does not dim or lock by itself.</small>
+        </div>
+        <Switch label="Keep the screen on" checked={prefs.keepAwake} onChange={(keepAwake) => setFocusPrefs({ keepAwake })} />
       </div>
       <div className="row" style={{ justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
         <div>

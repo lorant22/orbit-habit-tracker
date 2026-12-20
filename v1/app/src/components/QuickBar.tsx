@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { addEntry, setRating, softDelete, startTimer } from '../lib/actions'
-import { addDays } from '../lib/dates'
+import { addDays, tsFor } from '../lib/dates'
 import { parseQuickLog } from '../lib/quicklog'
 import { colorOf } from '../lib/theme'
 import { toast } from '../lib/toast'
@@ -31,7 +31,11 @@ export function QuickBar({ trackers, areas, date, isDesktop }: { trackers: Track
     for (const it of parsed.items) {
       if (it.startTimer) await startTimer(it.tracker)
       else if (it.tracker.kind === 'scale') await setRating(it.tracker, d, it.value)
-      else created.push((await addEntry(it.tracker, d, it.value, { source: 'quick' }, { silent: true })).id)
+      else {
+        const start = it.startAt ? tsFor(d, it.startAt.h, it.startAt.m) : undefined
+        const span = start ? { start, end: start + it.value * 60000 } : {}
+        created.push((await addEntry(it.tracker, d, it.value, { source: 'quick', ...span }, { silent: true })).id)
+      }
     }
     const names = parsed.items.map((i) => i.tracker.name).join(', ')
     if (created.length) toast(`Logged ${names}`, { undo: () => softDelete(created) })

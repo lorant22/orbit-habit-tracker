@@ -51,6 +51,29 @@ export function fmtValue(t: Pick<Tracker, 'kind' | 'unit' | 'format' | 'scaleMax
   }
 }
 
+/**
+ * Typing helper for clock fields, so the colon never has to be typed (the iPhone number pad has none):
+ * digits get colons from the right, "145" → "1:45", "11245" → "1:12:45". Anything else is left as typed.
+ */
+export function autoColon(raw: string, maxDigits = 6): string {
+  if (!/^[\d:]*$/.test(raw)) return raw
+  const d = raw.replace(/:/g, '').slice(0, maxDigits)
+  if (d.length <= 2) return d
+  const groups: string[] = []
+  for (let end = d.length; end > 0; end -= 2) groups.unshift(d.slice(Math.max(0, end - 2), end))
+  return groups.join(':')
+}
+
+/** "7" or "07" → 7:00, "730" / "7:30" → 7:30, "2215" → 22:15. Null when it is not a time of day. */
+export function parseTimeOfDay(s: string): { h: number; m: number } | null {
+  const t = autoColon(s.trim(), 4)
+  const m = t.match(/^(\d{1,2})(?::(\d{2}))?$/)
+  if (!m) return null
+  const h = +m[1]
+  const min = m[2] ? +m[2] : 0
+  return h < 24 && min < 60 ? { h, m: min } : null
+}
+
 /** Parse "1:30", "90", "1:02:03" into seconds. */
 export function parseClock(s: string): number | null {
   const parts = s.trim().split(':').map((p) => p.trim())

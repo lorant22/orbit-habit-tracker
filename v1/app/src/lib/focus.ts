@@ -8,6 +8,8 @@ import type { FocusGuard } from './types'
 export interface FocusPrefs {
   /** what leaving the app does during a session started here */
   guard: FocusGuard
+  /** Screen Wake Lock while a session runs (switchable in case it disturbs music on a phone) */
+  keepAwake: boolean
   /** offer an iOS Shortcut (e.g. one that turns on a Focus mode) on the focus view */
   shortcutOn: boolean
   /** …and run it by itself when a session starts */
@@ -22,7 +24,7 @@ const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coar
 
 function defaults(): FocusPrefs {
   // a phone counts leaving the app; on a laptop the work itself happens in other windows
-  return { guard: touch ? 'count' : 'off', shortcutOn: false, shortcutAuto: false, shortcutName: 'Orbit Focus', targets: {} }
+  return { guard: touch ? 'count' : 'off', keepAwake: true, shortcutOn: false, shortcutAuto: false, shortcutName: 'Orbit Focus', targets: {} }
 }
 
 function load(): FocusPrefs {

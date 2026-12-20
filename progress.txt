@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-15 (7. mérföldkő élesben; 8. kész helyben, feltöltésre vár)
+Utolsó frissítés: 2026-12-20 (8. mérföldkő élesben; finomítások helyben, feltöltésre várnak)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -67,19 +67,29 @@ HOL TART
   - Ellenőrizve: tsc, production build, böngészőben demó adattal (laptop és telefon méret).
   - Backend-változás nem kellett (a „prefs” rekord a Settings lapra kerül, Type = prefs).
   - Feltöltve (6c3ed36 + d4ee407), a GitHub Pages kirakás sikeres, élesben.
-- 8. mérföldkő (Fókusz-stopper) KÉSZ helyben, 2026-12-15 (részletek: v1/README.md „Fókusz-stopper”):
+- 8. mérföldkő (Fókusz-stopper) KÉSZ, 2026-12-15 (részletek: v1/README.md „Fókusz-stopper”):
   - Teljes képernyős nézet (#/focus/<id>): óra a munkamenet-hossz gyűrűjében, Pause/Resume, Stop, Discard,
     cél élő állása, összegző kártya.
   - Szünetek a bejegyzésben (szinkronizál); „Leaving Orbit”: Ignore / Count / Pause, csak az indító eszközön.
   - Wake Lock; opcionális iPhone-parancs (shortcuts://).
   - Ellenőrizve: tsc, production build, böngészőben demó adattal (szünet, megszakítás-szimuláció, 5 mp-es pillantás,
     összegzés, telefonméret). Kipróbálás iPhone-on még hátravan (Wake Lock, app elhagyása, Shortcuts-visszatérés).
+  - Feltöltve (860a5a4), élesben. Utána c066e7c: a „Leaving Orbit” választók magyarázata, és a vonalgrafikonok
+    berajzoló animációja kikapcsolva (iPhone-on üresek maradtak koppintásig).
+- Finomítások 2026-12-20 (részletek: v1/README.md „Finomítások (2026-12-20)”):
+  - Insights 1D: egy éjszaka részletesen; a Today alváskártyája ezt nyitja.
+  - Időmezők kettőspont nélkül (145 → 1:45); kezdőidő kézi időtartam-bejegyzésnél és a gyorsbevitelben.
+  - Hiba javítva: az időtartam „1:30” egyéni értéke 2 perc helyett 1 óra 30 perc.
+  - „Keep the screen on” kapcsoló a fókusz-beállításokban (a zene halkulásának vizsgálatához).
+  - Ellenőrizve: tsc, production build, böngészőben demó adattal (laptop és telefon méret).
   - Commit helyben; a push a felhasználó engedélyére vár.
+- Javaslat a ROADMAP.md-ben (jóváhagyásra vár): Ismétlődő teendők („Upkeep”) és Napló, navigációs változatokkal.
 
 KÖVETKEZŐ LÉPÉSEK
-1. A 8. mérföldkő feltöltése (engedéllyel), utána kipróbálás iPhone-on: fókusz-nézet, Wake Lock, app elhagyása,
-   és ha kell, egy „Orbit Focus” parancs a Shortcuts appban.
-2. 9. Célok → 10. iPhone képernyőidő (a Shortcuts-próba sikerült) → 11. Összefüggés-labor.
+1. Finomítások feltöltése (engedéllyel). Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy
+   bárhol az appban; és segít-e a „Keep the screen on” kikapcsolása.
+2. Döntés az Ismétlődő teendők és a Napló helyéről és sorrendjéről (ROADMAP.md, „Javaslat”).
+3. 9. Célok → (javaslat: ismétlődő teendők, napló) → iPhone képernyőidő → Összefüggés-labor.
    A jóváhagyott 7–11. terv a ROADMAP.md-ben.
 3. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
