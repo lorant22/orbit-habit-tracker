@@ -16,7 +16,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 7 | **Finomhangolás**: áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok | ✅ élesben |
 | 8 | **Fókusz-stopper**: teljes képernyő, munkamenet-hossz, szünet, megszakítások, Wake Lock, iPhone-parancs | ✅ élesben |
 | 9 | **Célok** a Records fülön: rekord-, összeg- és lépéses célok, határidő és tervezett ütem, kapcsolt szokások, Past goals | ✅ élesben (app 2026-12-20, backend 2 2026-12-21) |
-| 10 | **Tasks fül** (ismétlődő teendők) + a Stats és az Insights összevonása (Habits \| Health) | ✅ kész (2026-12-21, helyben) |
+| 10 | **Tasks fül** (ismétlődő teendők) + a Stats és az Insights összevonása (Habits \| Health) | ✅ élesben (2026-12-21) |
 | 11 | Napló (Journal) | ⏳ következő |
 | 12 | iPhone képernyőidő (Shortcuts) | ⏳ |
 | 13 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |

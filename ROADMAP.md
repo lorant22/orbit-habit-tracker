@@ -4,7 +4,7 @@
 - A 7–9. és a 12–13. (régi számozással 10–11.) a felhasználó jóváhagyott terve (2026-12-15), a használat utáni
   javaslatai alapján (lásd lent: *Jóváhagyott terv*). A 7–9. kész és élesben.
 - Ismétlődő teendők és Napló (2026-12-20): a felhasználó jóváhagyta, ezek lettek a 10. és a 11. mérföldkő, így a
-  képernyőidő 12., az összefüggés-labor 13. lett, a távlati terv pedig 14–18. **A 10. kész (2026-12-21).**
+  képernyőidő 12., az összefüggés-labor 13. lett, a távlati terv pedig 14–18. **A 10. kész és élesben (2026-12-21).**
 - A 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező): ötletek és terv, jóváhagyásra vár (2026-12-10).
 
 A futó munkát a `progress.txt` követi; ez a fájl a nagy irány.

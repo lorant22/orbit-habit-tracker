@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-21 (10. mérföldkő, Tasks fül + Stats/Health összevonás: kész helyben, feltöltésre vár)
+Utolsó frissítés: 2026-12-21 (10. mérföldkő, Tasks fül + Stats/Health összevonás: élesben)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -105,10 +105,10 @@ HOL TART
     részletek előzményekkel, szerkesztő; Today-sor, ha valami esedékes (kikapcsolható).
   - Backend-változás nem kellett (trackerek `every` mezővel).
   - Ellenőrizve: tsc, build, böngésző (demó és saját mód, laptop és telefon).
-  - Commit helyben; a push a felhasználó engedélyére vár.
+  - Feltöltve (6815652), a GitHub Pages kirakás sikeres, az élő bundle-ben benne vannak a Tasks fül szövegei.
 
 KÖVETKEZŐ LÉPÉSEK
-1. A 10. mérföldkő feltöltése (engedéllyel). Utána telefonon: Tasks fül, egy saját teendő, a Today-sor.
+1. Telefonon: Tasks fül, egy saját teendő, a Today-sor; a Stats Habits | Health váltója.
 2. Telefonon: egy cél felvétele, és hogy a szinkron után megjelenik-e a „Goals” lap az Orbit DB-ben.
    Ha egy eszköz „The backend is newer than this app” hibát ír: az appot be kell zárni és újranyitni.
 3. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
