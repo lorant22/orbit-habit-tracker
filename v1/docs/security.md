@@ -162,6 +162,13 @@ spreadsheets”, Gmail, Google Health írás, vagy az Orbit Health Drive-ot kér
   - Kipróbálva: egy `<img onerror=…>` nevű tracker szövegként jelenik meg, és semmi nem fut le.
 - **Beérkező rekordok:** a szerverről jövő adat formai ellenőrzésen megy át (azonosító, dátum, időbélyeg);
   ami nem stimmel, azt az app eldobja.
+- **Napló** (11. mérföldkő):
+  - A szöveg csak React-szövegként jelenik meg (nincs HTML-értelmezés, Markdown sem), így egy bemásolt
+    `<script>` vagy link sem fut le. A keresés kiemelése is szöveg-darabokból épül.
+  - A Sheetbe RAW módban íródik: egy `=HYPERLINK(...)`-szal kezdődő bejegyzés szövegként marad (teszt ellenőrzi).
+  - Nem titkosított: aki a Google-fiókodba vagy egy feloldott készülékedre bejut, olvashatja (ugyanúgy, mint a
+    többi Orbit-adatot). Ezért fontos a kétlépcsős azonosítás.
+  - Nem kerül a nyilvános repóba, nem megy harmadik félhez; a 17. mérföldkőben Claude csak külön engedéllyel láthatja.
 - **Az „Open Orbit DB” gomb** csak `https://docs.google.com/spreadsheets/…` címre mutathat.
 - A szinkronkérés nem küld sütit és hivatkozó (`Referer`) fejlécet. A kulcs a kérés törzsében utazik, URL-ben soha.
 - Más oldalba ágyazva (iframe) az app nem indul el (clickjacking ellen).

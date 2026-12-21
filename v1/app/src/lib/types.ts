@@ -223,3 +223,19 @@ export interface Setting extends SyncFields {
   type: 'variant' | 'prefs'
   value: unknown
 }
+
+/**
+ * Journal (milestone 11): what you wrote about a day. Normally one per day; if two devices start the same
+ * day offline, both entries are kept and shown together (a shared id would let one overwrite the other).
+ * The optional sections (Thoughts, Feelings, Plans) can be switched on in the journal settings.
+ */
+export interface JournalEntry extends SyncFields {
+  id: string
+  /** logical day (YYYY-MM-DD) */
+  date: string
+  text: string
+  thoughts?: string
+  feelings?: string
+  plans?: string
+  createdAt: number
+}

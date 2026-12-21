@@ -17,6 +17,7 @@ const Stats = lazy(() => import('./screens/Stats').then((m) => ({ default: m.Sta
 const TrackerStats = lazy(() => import('./screens/TrackerStats').then((m) => ({ default: m.TrackerStats })))
 const Insights = lazy(() => import('./screens/Insights').then((m) => ({ default: m.Insights })))
 const GoalPage = lazy(() => import('./screens/GoalPage').then((m) => ({ default: m.GoalPage })))
+const Journal = lazy(() => import('./screens/Journal').then((m) => ({ default: m.Journal })))
 
 const NAV: { id: string; label: string; icon: ReactNode }[] = [
   { id: 'today', label: 'Today', icon: <UI.House size={22} /> },
@@ -54,6 +55,9 @@ function Shell() {
     }
     case 'tasks':
       content = <Tasks />
+      break
+    case 'journal':
+      content = <Journal date={sub} />
       break
     case 'more':
       content = <More sub={sub} />

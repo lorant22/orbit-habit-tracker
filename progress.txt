@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-21 (10. mérföldkő, Tasks fül + Stats/Health összevonás: élesben)
+Utolsó frissítés: 2026-12-21 (11. mérföldkő, Napló: kész helyben, commit után push és backend 3 élesítése vár)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -106,6 +106,15 @@ HOL TART
   - Backend-változás nem kellett (trackerek `every` mezővel).
   - Ellenőrizve: tsc, build, böngésző (demó és saját mód, laptop és telefon).
   - Feltöltve (6815652), a GitHub Pages kirakás sikeres, az élő bundle-ben benne vannak a Tasks fül szövegei.
+- 11. mérföldkő (Napló) KÉSZ helyben, 2026-12-21 (részletek: v1/README.md „Napló”):
+  - #/journal: naptár, keresés (ékezet nélkül is), lista, írási széria; #/journal/<nap>: szerkesztő automatikus
+    mentéssel, Thoughts / Feelings / Plans rovatok (kapcsolhatók), aznapi kontextus (check-in, alvás, szokások, idő).
+  - Today alján „Write about today” sor (kikapcsolható), More → Journal. Demóban ~45 minta-bejegyzés.
+  - Backend 3: „Journal” lap, „Trackers” lapon „Every” oszlop (sémaverzió 3). 61 teszt. A helyi háttér --old
+    kapcsolóval a régi backendet játssza (launch.json: orbit-backend-dev-old).
+  - Az app a naplót csak 3-as backendnek küldi; addig az eszközön vár, és ezt jelzi.
+  - Ellenőrizve: tsc, build, böngésző (demó és saját mód, laptop és telefon, régi → frissített helyi backend).
+  - Még NINCS feltöltve (push) és a backend 3 NINCS élesítve – mindkettőhöz a felhasználó jóváhagyása kell.
 
 KÖVETKEZŐ LÉPÉSEK
 1. Telefonon: Tasks fül, egy saját teendő, a Today-sor; a Stats Habits | Health váltója.
@@ -113,8 +122,9 @@ KÖVETKEZŐ LÉPÉSEK
    Ha egy eszköz „The backend is newer than this app” hibát ír: az appot be kell zárni és újranyitni.
 3. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
    „Keep the screen on” kikapcsolása. Megjelennek-e a vonalgrafikonok koppintás nélkül.
-4. Következő: 11. Napló (új „Journal” lap, backend-frissítés kell; vele jöhet a Trackers lap gyakoriság-oszlopa).
-   Utána 12. iPhone képernyőidő → 13. Összefüggés-labor.
+4. 11. Napló: push (jóváhagyással), majd backend 3 élesítése (a felhasználó: npm --prefix v1/backend run login,
+   utána push + redeploy, v1/docs/sync-setup.md „Frissítés a 11. mérföldkőhöz”). Telefonon: egy bejegyzés, és hogy
+   megjelenik-e a „Journal” lap az Orbit DB-ben. Utána 12. iPhone képernyőidő → 13. Összefüggés-labor.
 5. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
 6. Utána a ROADMAP 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező).

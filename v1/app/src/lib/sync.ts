@@ -14,12 +14,12 @@ const DEBOUNCE_MS = 4000
 const INTERVAL_MS = 5 * 60 * 1000
 const MIN_GAP_MS = 20 * 1000
 /** backend versions this build understands */
-const BACKEND_VERSION = 2
+const BACKEND_VERSION = 3
 /**
  * The first backend version that stores each table. An older backend ignores a table it does not know
  * without saying so, so such rows stay dirty on this device until the backend is updated.
  */
-const TABLE_SINCE: Partial<Record<SyncTable, number>> = { goals: 2 }
+const TABLE_SINCE: Partial<Record<SyncTable, number>> = { goals: 2, journal: 3 }
 const supported = (t: SyncTable, version: number) => version >= (TABLE_SINCE[t] ?? 1)
 
 interface Stored {
@@ -58,8 +58,8 @@ export interface SyncStatus {
   progress?: string
   sheetUrl?: string
   health?: HealthStatus
-  /** changes waiting for a backend update (tables the connected backend does not store yet) */
-  waitingForBackend?: number
+  /** changes waiting for a backend update, per table (tables the connected backend does not store yet) */
+  waitingForBackend?: Partial<Record<SyncTable, number>>
 }
 
 type Rec = Record<string, unknown> & { updatedAt: number; dirty?: 0 | 1 }
@@ -141,6 +141,11 @@ function validRemote(t: SyncTable, r: unknown): r is Rec {
   if (t === 'entries') return typeof o.trackerId === 'string' && typeof o.date === 'string' && DATE_RE.test(o.date)
   if (t === 'areas' || t === 'trackers') return typeof o.name === 'string'
   if (t === 'goals') return typeof o.title === 'string'
+  if (t === 'journal')
+    return (
+      typeof o.date === 'string' && DATE_RE.test(o.date) && typeof o.text === 'string' &&
+      ['thoughts', 'feelings', 'plans'].every((k) => o[k] === undefined || typeof o[k] === 'string')
+    )
   return true
 }
 
@@ -284,11 +289,17 @@ async function dirtyCount(): Promise<number> {
   return counts.reduce((a, b) => a + b, 0)
 }
 
-/** Dirty rows in tables the backend of this version does not store yet. */
-async function waitingCount(version: number): Promise<number> {
-  const counts = await Promise.all(SYNC_TABLES.filter((t) => !supported(t, version)).map((t) => table(t).where('dirty').equals(1).count()))
-  return counts.reduce((a, b) => a + b, 0)
+/** Dirty rows in tables the backend of this version does not store yet, per table (only tables that have some). */
+async function waiting(version: number): Promise<Partial<Record<SyncTable, number>>> {
+  const out: Partial<Record<SyncTable, number>> = {}
+  for (const t of SYNC_TABLES.filter((x) => !supported(x, version))) {
+    const n = await table(t).where('dirty').equals(1).count()
+    if (n) out[t] = n
+  }
+  return out
 }
+
+const sumOf = (w: Partial<Record<SyncTable, number>>) => Object.values(w).reduce((a, b) => a + (b ?? 0), 0)
 
 async function runSync(conn: Stored) {
   let since = conn.lastRev
@@ -320,7 +331,7 @@ async function runSync(conn: Stored) {
     version = typeof res.version === 'number' && Number.isFinite(res.version) ? res.version : 1
     save({ ...conn, lastRev: since, version })
     // the backend was just updated: send the rows that had to wait for it in another round
-    const unlocked = version > before && (await waitingCount(before)) > (await waitingCount(version))
+    const unlocked = version > before && sumOf(await waiting(before)) > sumOf(await waiting(version))
     pushed += sending
     pulled += SYNC_TABLES.reduce((n, t) => n + listOf(res.changes, t).length, 0)
     if (total > PUSH_BATCH || pulled > PULL_LIMIT)
@@ -328,7 +339,7 @@ async function runSync(conn: Stored) {
     // another round only while the server has more for us, this push was a full batch, or rows were unlocked
     if (!res.more && sending < PUSH_BATCH && !unlocked) break
   }
-  return { pushed, pulled, health, waiting: await waitingCount(version) }
+  return { pushed, pulled, health, waiting: await waiting(version) }
 }
 
 // ---------------------------------------------------------------- scheduling
@@ -354,10 +365,10 @@ export function syncNow(): Promise<void> {
   running = (async () => {
     setStatus({ phase: 'syncing', progress: undefined })
     try {
-      const { health, waiting } = await runSync(conn)
+      const { health, waiting: wait } = await runSync(conn)
       const at = Date.now()
       save({ ...(load() ?? conn), lastSyncAt: at, health })
-      setStatus({ phase: 'idle', error: undefined, progress: undefined, lastSyncAt: at, health, waitingForBackend: waiting })
+      setStatus({ phase: 'idle', error: undefined, progress: undefined, lastSyncAt: at, health, waitingForBackend: wait })
     } catch (e) {
       const err = e instanceof SyncError ? e : new SyncError('error', String(e))
       const offline = err.code === 'offline' || err.code === 'network'

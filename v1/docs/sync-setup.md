@@ -112,16 +112,30 @@ függvényének újbóli futtatásával kell engedélyezni. A Google Health beá
   (iPhone-on bezárás és újranyitás) megoldja.
 - Élesítve 2026-12-21 (a web app 4. verziója, „Orbit backend v2 (M9 goals)”); a ping `"version":2`-t ad.
 
+### Frissítés a 11. mérföldkőhöz (Napló, backend 3)
+
+- Új lap: „Journal” (Date, Words, Text, Thoughts, Feelings, Plans); a „Trackers” lapon új „Every” oszlop az
+  ismétlődő teendők gyakoriságával. Mindkettő magától jön létre a frissítés utáni első kérésnél (az „Every” oszlop
+  a meglévő adatok mellé, a gépi oszlopok elé kerül). `setup()` nem kell, új engedélyt nem kér.
+- Amíg a backend régi (2-es), az app a naplóbejegyzéseket a készüléken tartja, és ezt a Journal oldalon, illetve
+  a Data and sync alatt jelzi. A frissítés után az első szinkron feltölti őket.
+- A naplóban személyes szöveg van: ugyanott tárolódik, mint minden más (a saját Drive-od, „Orbit DB” és a heti
+  mentések), és ugyanúgy csak a scripted és te látod.
+- Ugyanaz a parancssor, mint fent; leírásnak pl. `--description "Orbit backend v3 (M11 journal)"`.
+
 ## Fejlesztés és tesztek (helyben, Google nélkül)
 
 - `npm --prefix v1/backend test`: a két Apps Script projekt valódi kódja fut szimulált Google-szolgáltatásokon
-  (57 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
+  (61 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
   Health API-ból olvas, és a szimulált háttérnek küld, ugyanazzal az átirányítással, mint élesben.
 - `npm --prefix v1/backend run dev`: helyi háttérszerver a `http://127.0.0.1:8787` címen, kulcs: `orbit-local-dev-key`.
   Egy szimulált Orbit Health 30 generált éjszakát tölt be, és percenként újraolvas (`ORBIT_DEV_HEALTH=0` nélküle indul).
   A fejlesztői app (`npm run dev`) ehhez csatlakoztatható. Két eszközt úgy szimulálhatsz, hogy az appot a
   `http://localhost:5173` és a `http://127.0.0.1:5173` címen is megnyitod: a két cím külön böngészőtárhelyet kap.
   Az adatok a szerver leállításával elvesznek. A `GET /__dump` az összes lap tartalmát mutatja.
+- `node v1/backend/tools/dev-server.mjs --old --port 8788`: a helyi háttér az előző (2-es) backendként indul
+  (nincs Journal lap és Every oszlop). A `GET /__update` az adatok megtartásával a mostanira „frissíti”, mint
+  egy redeploy. Így próbálható ki, hogyan vár az app a backend frissítésére.
 
 ## Hibaelhárítás
 

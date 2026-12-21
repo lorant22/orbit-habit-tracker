@@ -119,8 +119,12 @@ export interface Prefs {
   stepGoal: number
   /** a one-line reminder on Today when a chore of the Tasks tab is due */
   upkeepOnToday: boolean
+  /** the journal row at the bottom of Today */
+  journalOnToday: boolean
+  /** optional journal sections shown under the free text */
+  journalSections: ('thoughts' | 'feelings' | 'plans')[]
 }
-export const DEFAULT_PREFS: Prefs = { sleepGoalMin: 480, stepGoal: 10000, upkeepOnToday: true }
+export const DEFAULT_PREFS: Prefs = { sleepGoalMin: 480, stepGoal: 10000, upkeepOnToday: true, journalOnToday: true, journalSections: [] }
 
 export function usePrefs(): Prefs {
   const row = useLiveQuery(() => db.settings.get('prefs'), [])

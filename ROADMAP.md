@@ -169,7 +169,7 @@ asztalon is.
 - A Stats → Health „Habits and your sleep” része az alap; ide jön a képernyőidő és a késő esti stopperek hatása az
   alvásra, valamint a Shortcuts/NFC gyorsrögzítés.
 
-## Ismétlődő teendők (10.) és Napló (11.) – jóváhagyva 2026-12-20; a 10. kész (2026-12-21), részletek: v1/README.md „Tasks”
+## Ismétlődő teendők (10.) és Napló (11.) – jóváhagyva 2026-12-20; mindkettő kész (2026-12-21), részletek: v1/README.md „Tasks”, „Napló”
 
 A felhasználó kérése (2026-12-20): napló oldal a gondolatokhoz, érzésekhez, tervekhez, és ritkán ismétlődő
 teendők (hajvágás, növényöntözés…) külön oldalon, nem a Today-en.
@@ -177,8 +177,7 @@ teendők (hajvágás, növényöntözés…) külön oldalon, nem a Today-en.
 ### Ismétlődő teendők („Upkeep”) – ✅ 10. mérföldkő
 A megvalósítás eltérései a javaslattól: a részleteknél naptár helyett lista (dátum, hány nappal az előző után),
 mert a ritka teendőknél ez olvashatóbb. A Today-sor alapból be van kapcsolva (a Tasks fül alján kikapcsolható).
-A Sheet „Trackers” lapján a teendő „check” típusként látszik, gyakoriság nélkül; a gyakoriság oszlopa a következő
-backend-frissítéssel (a 11. Naplóval) jöhet.
+A Sheet „Trackers” lapján a gyakoriság az „Every” oszlopban látszik (a 11. mérföldkő backend 3-mal jött).
 - **Példák:** növényöntözés 3 naponta, ágyneműcsere 2 hetente, hajvágás 4 hetente, fogorvos fél évente.
 - **Tételenként:** név, ikon, terület, gyakoriság (N naponta / hetente / havonta), opcionális jegyzet.
 - **A lista esedékesség szerint rendez:**
@@ -193,7 +192,9 @@ backend-frissítéssel (a 11. Naplóval) jöhet.
   A Today-en nem jelennek meg.
 - **Today-sor:** egy apró sor, csak ha valami ma esedékes vagy lejárt (pl. „2 tasks due (1 late)”); kikapcsolható.
 
-### Napló (Journal) – a 11. mérföldkő (következő)
+### Napló (Journal) – ✅ 11. mérföldkő (kész helyben 2026-12-21; a backend 3 élesítése vár)
+A megvalósítás eltérései: saját fül helyett Today-sor + More → Journal (a Today-sor kikapcsolható); a kontextus a
+check-in értékeken és az alváson túl a szokásokat és a rögzített időt is mutatja.
 - **Napi bejegyzés:** szabad szöveg, opcionális rovatokkal (Gondolatok / Érzések / Tervek; ki-be kapcsolhatók).
 - **Kontextus:** a bejegyzés mellett az aznapi hangulat, energia és alvás a meglévő adatokból. Visszaolvasva látszik,
   milyen napod volt.
@@ -235,7 +236,7 @@ Most 5 fül van (Today, Records, Stats, Insights, More). Az iPhone alsó sávjá
 | 8 | Fókusz-stopper | teljes képernyős stopper szünettel, motiváció, kevesebb elterelés |
 | 9 | Célok | nagy célok kapcsolt szokásokkal és rekordokkal, archívum – **kész** |
 | 10 | Ismétlődő teendők (Tasks fül) + Stats/Health összevonás | hajvágás, növényöntözés: mikor esedékes – **kész (2026-12-21)** |
-| 11 | Napló | napi bejegyzés hangulattal, energiával, alvással; új „Journal” lap (backend-frissítés) |
+| 11 | Napló | napi bejegyzés hangulattal, energiával, alvással; új „Journal” lap (backend-frissítés) – **kész (2026-12-21)** |
 | 12 | iPhone képernyőidő | appokra bontott napi képernyőidő a Shortcuts-on át |
 | 13 | Összefüggés-labor, Shortcuts/NFC | mi hat az alvásra; gyorsabb rögzítés |
 | 14 | **Teendők és projektek** | Inbox/Today/Projects, gyorsbevitel, stopper → időkövetés, Drive-szinkron |

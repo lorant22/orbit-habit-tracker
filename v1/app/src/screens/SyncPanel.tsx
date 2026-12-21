@@ -4,7 +4,7 @@ import { ago, SyncIcon, syncLabel, useNow } from '../components/SyncBadge'
 import { prettyDate, weekdayName } from '../lib/dates'
 import { mode } from '../lib/db'
 import {
-  canSync, connect, connectionCode, disconnect, isBackendUrl, parseConnectionCode, syncNow, SyncError, useSyncStatus,
+  canSync, connect, connectionCode, disconnect, isBackendUrl, parseConnectionCode, syncNow, SyncError, useSyncStatus, type SyncStatus,
   type HealthStatus,
 } from '../lib/sync'
 import { toast } from '../lib/toast'
@@ -206,10 +206,10 @@ function Connected() {
           </a>
         )}
       </div>
-      {!!s.waitingForBackend && (
+      {waitText(s.waitingForBackend) && (
         <p className="sync-error" style={{ color: 'var(--text-2)' }}>
-          {s.waitingForBackend} goal change{s.waitingForBackend === 1 ? ' waits' : 's wait'} on this device: the Orbit backend is older than this app and has no Goals tab yet.
-          Update the backend (sync setup guide, “Frissítés”); the goals upload on the next sync.
+          {waitText(s.waitingForBackend)} on this device: the Orbit backend is older than this app and cannot store {waitOne(s.waitingForBackend) ? 'it' : 'them'} yet.
+          Update the backend (sync setup guide, “Frissítés”); {waitOne(s.waitingForBackend) ? 'it uploads' : 'they upload'} on the next sync.
         </p>
       )}
 
@@ -305,3 +305,14 @@ function HealthSection({ health }: { health?: HealthStatus }) {
     </div>
   )
 }
+
+/** "2 goal changes and 1 journal entry wait" for the tables waiting on a backend update, or '' */
+function waitText(w: SyncStatus['waitingForBackend']): string {
+  const parts: string[] = []
+  if (w?.goals) parts.push(`${w.goals} goal change${w.goals === 1 ? '' : 's'}`)
+  if (w?.journal) parts.push(`${w.journal} journal ${w.journal === 1 ? 'entry' : 'entries'}`)
+  if (!parts.length) return ''
+  return `${parts.join(' and ')} ${waitOne(w) ? 'waits' : 'wait'}`
+}
+
+const waitOne = (w: SyncStatus['waitingForBackend']) => (w?.goals ?? 0) + (w?.journal ?? 0) === 1

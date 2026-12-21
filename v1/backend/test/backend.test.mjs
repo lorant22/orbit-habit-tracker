@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('setup', () => {
   test('creates Orbit/Orbit DB with the tabs, a 64-char key and the weekly backup trigger', () => {
     assert.equal(key.length, 64)
-    assert.deepEqual(w.tabs().map((t) => t.title), ['Areas', 'Trackers', 'Entries', 'Health', 'Settings', 'Goals'])
+    assert.deepEqual(w.tabs().map((t) => t.title), ['Areas', 'Trackers', 'Entries', 'Health', 'Settings', 'Goals', 'Journal'])
     assert.deepEqual(header('Entries').slice(-5), ['id', 'updatedAt', 'deleted', 'rev', 'data'])
     const db = w.files.get(w.props.get('ORBIT_SHEET_ID'))
     assert.equal(w.files.get(db.parents[0]).name, 'Orbit')
@@ -161,8 +161,8 @@ describe('sync', () => {
     assert.deepEqual(col('Trackers', 'Area'), ['Study'])
     assert.equal('dirty' in JSON.parse(col('Entries', 'data')[0]), false)
     const ping = post(w.ctx, { key, op: 'ping' })
-    assert.deepEqual(ping.counts, { areas: 1, trackers: 1, entries: 2, health: 0, settings: 0, goals: 0 })
-    assert.equal(ping.version, 2)
+    assert.deepEqual(ping.counts, { areas: 1, trackers: 1, entries: 2, health: 0, settings: 0, goals: 0, journal: 0 })
+    assert.equal(ping.version, 3)
     assert.match(ping.sheetUrl, /^https:\/\/docs\.google\.com\/spreadsheets\//)
   })
 
@@ -283,8 +283,54 @@ describe('sync', () => {
     book.sheets = book.sheets.filter((s) => s.properties.title !== 'Goals')
     const r = sync({ since: 0, push: { goals: [{ id: 'g1', title: 'Run a marathon', kind: 'milestone', updatedAt: 5, deleted: 0 }] } })
     assert.equal(r.accepted, 1)
-    assert.equal(r.version, 2)
+    assert.equal(r.version, 3)
     assert.deepEqual(col('Goals', 'Title'), ['Run a marathon'])
+    assert.deepEqual(col('Entries', 'id'), ['e1'])
+  })
+
+  test('journal entries get a readable row with a word count; text stays raw', () => {
+    const j = (id, extra) => ({ id, date: '2026-12-20', text: '', createdAt: 1, updatedAt: 1000, deleted: 0, dirty: 1, ...extra })
+    sync({
+      push: {
+        journal: [
+          j('j1', { text: 'A long day.\n\nTired but  happy.', feelings: 'calm' }),
+          j('j2', { date: '2026-12-21', text: '=HYPERLINK("http://x")', plans: 'Gym at 7, then study' }),
+        ],
+      },
+    })
+    assert.deepEqual(col('Journal', 'Date'), ['2026-12-20', '2026-12-21'])
+    assert.deepEqual(col('Journal', 'Words'), [7, 6])
+    assert.deepEqual(col('Journal', 'Text'), ['A long day.\n\nTired but  happy.', '=HYPERLINK("http://x")'])
+    assert.deepEqual(col('Journal', 'Plans'), ['', 'Gym at 7, then study'])
+    assert.deepEqual(sync({ since: 0 }).changes.journal.map((r) => r.id), ['j1', 'j2'])
+    // a very long entry: the readable cell is cut, the data cell keeps everything
+    sync({ push: { journal: [j('j3', { text: 'word '.repeat(6000), updatedAt: 2000 })] } })
+    assert.equal(col('Journal', 'Text')[2].length, 5001)
+    assert.equal(sync({ since: 0 }).changes.journal.find((r) => r.id === 'j3').text.length, 30000)
+  })
+
+  test('chores show how often they come back on the Trackers tab', () => {
+    sync({
+      push: {
+        areas: [area('a1', 'Home')],
+        trackers: [
+          tracker('t1', 'Haircut', 'a1', 1000, { kind: 'check', showOnToday: false, every: { n: 5, unit: 'week' } }),
+          tracker('t2', 'Plants', 'a1', 1000, { kind: 'check', showOnToday: false, every: { n: 1, unit: 'day' } }),
+          tracker('t3', 'Gym', 'a1'),
+          tracker('t4', 'Odd', 'a1', 1000, { every: { n: 'x', unit: 'year' } }),
+        ],
+      },
+    })
+    assert.deepEqual(col('Trackers', 'Every'), ['every 5 weeks', 'every day', '', ''])
+  })
+
+  test('an Orbit DB from before the journal gets the Journal tab on the next sync', () => {
+    sync({ push: { entries: [entry('e1', 't1', '2026-12-01', 30)] } })
+    const book = w.books.get(w.props.get('ORBIT_SHEET_ID'))
+    book.sheets = book.sheets.filter((s) => s.properties.title !== 'Journal')
+    const r = sync({ since: 0, push: { journal: [{ id: 'j1', date: '2026-12-21', text: 'Hello', updatedAt: 5, deleted: 0 }] } })
+    assert.equal(r.accepted, 1)
+    assert.deepEqual(col('Journal', 'Text'), ['Hello'])
     assert.deepEqual(col('Entries', 'id'), ['e1'])
   })
 
@@ -418,10 +464,29 @@ describe('schema', () => {
     assert.equal(hcol('2026-11-30', 'Naps (min)'), 20)
     assert.equal(hcol('2026-11-30', 'Source'), 'manual')
     assert.equal(hcol('2026-11-30', 'Resting HR'), 54)
-    assert.equal(w.props.get('ORBIT_SCHEMA'), '2')
+    assert.equal(w.props.get('ORBIT_SCHEMA'), '3')
     const writes = w.calls.valueWrites.length
     sync({ since: 0 })
     assert.equal(w.calls.valueWrites.length, writes, 'migrates once')
+  })
+})
+
+describe('schema 3', () => {
+  test('an older Trackers tab gets the Every column in place, data intact', () => {
+    sync({ push: { areas: [area('a1', 'Home')], trackers: [tracker('t1', 'Haircut', 'a1', 1000, { kind: 'check', archived: true, every: { n: 5, unit: 'week' } })] } })
+    // turn the tab back into the layout before milestone 10 (7 readable columns)
+    const at = header('Trackers').indexOf('Every')
+    w.cells('Trackers').forEach((line) => line.splice(at, 1))
+    w.tabs().find((t) => t.title === 'Trackers').gridProperties.columnCount -= 1
+    w.props.set('ORBIT_SCHEMA', '2')
+    assert.equal(header('Trackers').indexOf('id'), 7)
+
+    const r = sync({ since: 0 })
+    assert.equal(r.changes.trackers[0].every.n, 5)
+    assert.equal(header('Trackers').indexOf('id'), 8)
+    assert.deepEqual(col('Trackers', 'Every'), ['every 5 weeks'])
+    assert.deepEqual(col('Trackers', 'Archived'), ['yes'])
+    assert.equal(w.props.get('ORBIT_SCHEMA'), '3')
   })
 })
 

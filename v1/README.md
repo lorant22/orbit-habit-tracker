@@ -17,7 +17,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 8 | **Fókusz-stopper**: teljes képernyő, munkamenet-hossz, szünet, megszakítások, Wake Lock, iPhone-parancs | ✅ élesben |
 | 9 | **Célok** a Records fülön: rekord-, összeg- és lépéses célok, határidő és tervezett ütem, kapcsolt szokások, Past goals | ✅ élesben (app 2026-12-20, backend 2 2026-12-21) |
 | 10 | **Tasks fül** (ismétlődő teendők) + a Stats és az Insights összevonása (Habits \| Health) | ✅ élesben (2026-12-21) |
-| 11 | Napló (Journal) | ⏳ következő |
+| 11 | **Napló** (Journal): napi bejegyzés rovatokkal, aznapi kontextus, naptár, keresés, írási széria | ✅ kész helyben (2026-12-21); backend 3 élesítése vár |
 | 12 | iPhone képernyőidő (Shortcuts) | ⏳ |
 | 13 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
 
@@ -98,7 +98,11 @@ npm run dev
 - **Ismétlődő teendő** (10. mérföldkő): egy `check` tracker `every` mezővel (`{ n, unit: day | week | month }`),
   `showOnToday: false`-szal és opcionális `note`-tal. Minden bejegyzés (value 1) egy elvégzés. A `useTrackers()` kihagyja
   őket (így a Today, a Stats, a célok és a gyorsbevitel sem látja), a Tasks fül a `useUpkeep()`-ot használja.
-- **Setting** (szinkronizált): `variant` (mentett kinézet) és egyetlen `prefs` rekord (`sleepGoalMin`, `stepGoal`).
+- **Setting** (szinkronizált): `variant` (mentett kinézet) és egyetlen `prefs` rekord (`sleepGoalMin`, `stepGoal`,
+  `upkeepOnToday`, `journalOnToday`, `journalSections`).
+- **JournalEntry** (11. mérföldkő, `journal` tábla, a Sheet „Journal” lapja): `date` (logikai nap), `text`, opcionálisan
+  `thoughts` / `feelings` / `plans`, `createdAt`. Véletlen azonosító, nem dátum: ha két eszköz offline ugyanarra a napra
+  ír, mindkét bejegyzés megmarad (dátumkulccsal az egyik felülírná a másikat). A napi oldal ilyenkor mindkettőt mutatja.
 - **BigGoal** (9. mérföldkő, `goals` tábla, a Sheet „Goals” lapja): `kind` = `value` (érték egy rekordon), `amount`
   (egy szokás összege a `startDate`-től) vagy `milestone` (`steps` lépések, `doneAt` dátummal). Továbbá `trackerId`,
   `target` (időnél perc, m:ss rekordnál másodperc), `startValue` (a rekord állása a cél felvételekor), `deadline`
@@ -130,6 +134,11 @@ npm run dev
 - „Habits and your sleep” (Stats → Health): az utolsó 12 hónapban a szokásos nap utáni éjszaka átlaga vs. a szokás nélküli napok utáni éjszaka.
   Csak akkor jelenik meg egy szokás, ha mindkét oldalon legalább 6 éjszaka van; a ±3%-on belüli eltérés szürke („nincs valódi különbség”).
   Ez korreláció, nem ok-okozat; a rendes összefüggés-labor (késleltetés, mintaszám, konfidencia) a 13. mérföldkő.
+- Napló: egy bejegyzés legfeljebb **30 000 karakter** (`MAX_JOURNAL_CHARS`, a rovatokkal együtt), és a tárolt JSON
+  legfeljebb **39 000** (`MAX_JOURNAL_JSON`; a sortörés és az idézőjel JSON-ban 2 karakter, a backend 40 000 fölött szó
+  nélkül eldobná). Mentés **700 ms** gépelési szünet után (`SAVE_MS`), és azonnal, ha elhagyod az oldalt vagy az appot.
+  A Sheet „Text” stb. cellái 5000 karakternél levágódnak („…”); a teljes szöveg a `data` oszlopban van.
+  Demó: 60 napból ~45 bejegyzés, seed `20261222`, a hangnem az aznapi hangulatot követi; a ma üres marad.
 - Ismétlődő teendők: az esedékesség az utolsó elvégzéstől számít; a hónap naptári hónap (jan. 31. + 1 hónap = febr. 28.).
   Sárga („soon”): legfeljebb 3 napos gyakoriságnál csak az esedékesség napján, 2 hétig 1 nappal, 2 hónapig 3 nappal,
   fölötte 7 nappal előtte. A „In practice about every …” az utolsó legfeljebb 11 alkalom átlagos távolsága.
@@ -298,8 +307,8 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
     jegyzet, Delete. Üres fülön 4 példa (növényöntözés, ágynemű, hajvágás, fogorvos).
   - **Today-sor:** „2 tasks due (1 late)” a nevekkel, csak ha valami ma esedékes vagy lejárt; a Tasks fül alján
     kikapcsolható (szinkronizál).
-- **Adat:** nincs új tábla és backend-változás (trackerek + bejegyzések, `every` mező). A Sheet „Trackers” lapján a
-  teendő `check` típusként látszik, gyakoriság nélkül (a gyakoriság oszlopa a következő backend-frissítéssel jöhet).
+- **Adat:** nincs új tábla (trackerek + bejegyzések, `every` mező). A Sheet „Trackers” lapjának „Every” oszlopa
+  („every 5 weeks”) a backend 3-mal jött (11. mérföldkő).
   Egy még nem frissült app a teendőket nem teszi ki a Today-re (`showOnToday: false`), de a régi Stats scoreboardon
   átmenetileg megjelenhetnek.
 - **Demó:** 6 minta-teendő 6 hónapnyi előzménnyel (egy lejárt, kettő hamarosan esedékes); egy régebbi demó egyszer megkapja.
@@ -307,6 +316,37 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
   elvégzés tegnapra, új teendő korábbi dátummal (2 havonta → helyesen 11 napja lejárt), „Not yet”, példából indított
   új teendő, szerkesztés és törlés, a Today-sor be- és kikapcsolása, a Habits | Health váltó, a `#/stats` emlékezete és
   az `#/insights/night` átirányítás. Konzolhiba nem volt.
+
+## Napló (11. mérföldkő, 2026-12-21)
+
+- **Hol:** `#/journal` (naptár, keresés, lista) és `#/journal/<dátum>` (az adott nap). A Today alján egy sor
+  („Write about today”, vagy a megírt bejegyzés eleje és szószáma); More → Journal. Saját fület nem kapott (a Today-sor
+  a fő belépő); a Today-sor a Journal oldalon kikapcsolható (szinkronizál).
+- **Írás:** egy nagy szövegmező, a szöveggel nő. Alatta a bekapcsolt rovatok: **Thoughts**, **Feelings**, **Plans**
+  (a nap oldala alján, „Sections”; szinkronizál, alapból egy sincs). Egy rovat, amibe már írtál, kikapcsolva is látszik.
+  Szószám; 80% fölött karakterszámláló; a határnál levágja és szól. „Saving…” / „Saved”; Delete visszavonással.
+  Üres bejegyzés nem jön létre attól, hogy megnyitod a napot.
+- **Kontextus** (a szöveg fölött, a meglévő adatokból): az aznapi check-in értékek (Mood 4/5, Energy…), alvás, hány
+  szokás lett meg, mennyi idő van rögzítve.
+- **Naptár:** havonta, a megírt napok kiemelve, a mai keretezve, jövőbeli napok inaktívak. **Széria:** egymást követő
+  megírt napok; a még üres ma nem töri meg. **Keresés:** kis- és nagybetű, ékezet nem számít („kave” megtalálja a
+  „kávé”-t), találatonként egy kiemelt részlet.
+- **Szinkron:** a `journal` tábla csak 3-as vagy újabb backendnek megy (`TABLE_SINCE`). Régi backend mellett a
+  bejegyzés az eszközön vár, a Journal oldalon és a Data and sync alatt ezt jelzi; a backend frissítése utáni első
+  szinkron feltölti. A „waiting” jelzés táblánként számol (célok és napló külön mondatban).
+- **Privát:** csak a készülékeiden és a saját Drive-od „Orbit DB” táblázatában (és a heti mentésekben) van. A 17.
+  mérföldkőben Claude csak külön engedéllyel láthatja.
+- **Ismert korlát:** ha egy bejegyzést két eszközön egyszerre szerkesztesz, a később mentett győz (mint minden
+  rekordnál); a nyitott szerkesztő nem frissül a másik eszköz változásával.
+- **Backend 3** (`v1/backend/src/Tables.js`): új „Journal” lap (Date, Words, Text, Thoughts, Feelings, Plans), a
+  „Trackers” lapon új „Every” oszlop (sémaverzió 3, a meglévő lapba magától kerül be az első kérésnél). 61 teszt.
+  A helyi háttér `--old` kapcsolóval 2-es backendként indul, a `GET /__update` „frissíti” (a launch.json
+  `orbit-backend-dev-old`, port 8788): így próbálható ki a várakozás és a frissítés utáni feltöltés.
+- **Ellenőrizve:** tsc, production build, 61 háttérteszt; böngészőben demó és saját mód, laptop és telefon méret:
+  automatikus mentés (és mentés oldalváltáskor a késleltetés előtt), rovat be- és kikapcsolás, Today-sor, keresés
+  ékezettel, 31 000 karakteres beillesztés (30 000-re vágva), sortörés- és idézőjel-tömeg (a tárolt méret 39 125),
+  Delete + Undo, régi backend → várakozás → frissítés → feltöltés („Journal” lap és „Every” oszlop létrejött), új
+  eszköz letölti a bejegyzést. Konzolhiba nem volt.
 
 ## Stats és Insights (3. mérföldkő)
 

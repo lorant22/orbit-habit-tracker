@@ -14,6 +14,7 @@ import { activeMs, aggregate, goalProgress, isDefaultDone, isDoneFor, isPaused, 
 import { colorOf, useTheme } from '../lib/theme'
 import type { Entry, HealthDay, Tracker } from '../lib/types'
 import { byDue, upkeepState } from '../lib/upkeep'
+import { hasContent, preview, useJournalDay, wordCount } from '../lib/journal'
 
 export function Today() {
   useTheme() // re-render on theme change (colours are resolved in JS for some elements)
@@ -210,6 +211,8 @@ export function Today() {
         </div>
       )}
 
+      <JournalRow date={date} isToday={isToday} />
+
       {!isDesktop && <QuickBar trackers={trackers} areas={areas} date={date} isDesktop={false} />}
 
       <TrackerSheet
@@ -228,6 +231,36 @@ export function Today() {
       />
       <TrackerEditor tracker={editing} areas={areas} onClose={() => setEditing(null)} />
     </div>
+  )
+}
+
+/** The day's journal entry (its first words), or an invitation to write. Can be switched off on the Journal page. */
+function JournalRow({ date, isToday }: { date: string; isToday: boolean }) {
+  const prefs = usePrefs()
+  const list = useJournalDay(date)
+  if (!prefs.journalOnToday || !list) return null
+  const written = list.filter(hasContent)
+  const words = written.reduce((n, e) => n + wordCount(e), 0)
+  return (
+    <a className="card journal-row" href={`#/journal/${date}`} aria-label={written.length ? `Journal: ${words} words. Open` : `Write about ${isToday ? 'today' : 'this day'} in the journal`}>
+      <span className="jr-icon">
+        <Icon name="notebook-pen" size={19} />
+      </span>
+      <div className="grow" style={{ minWidth: 0 }}>
+        {written.length ? (
+          <>
+            <b>Journal</b> <span className="faint num" style={{ fontSize: 12.5 }}>· {words} words</span>
+            <div className="muted jr-preview">{preview(written[0], 140)}</div>
+          </>
+        ) : (
+          <>
+            <b>Write about {isToday ? 'today' : 'this day'}</b>
+            <div className="faint" style={{ fontSize: 13 }}>A few lines: what happened, how it felt, what comes next.</div>
+          </>
+        )}
+      </div>
+      <UI.ChevronRight size={18} className="faint" />
+    </a>
   )
 }
 

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Area, BigGoal, Entry, HealthDay, KV, Setting, Tracker } from './types'
+import type { Area, BigGoal, Entry, HealthDay, JournalEntry, KV, Setting, Tracker } from './types'
 
 /**
  * demo  – separate database filled with generated sample data (safe playground)
@@ -28,6 +28,7 @@ class OrbitDB extends Dexie {
   kv!: EntityTable<KV, 'key'>
   settings!: EntityTable<Setting, 'id'>
   goals!: EntityTable<BigGoal, 'id'>
+  journal!: EntityTable<JournalEntry, 'id'>
 
   constructor(name: string) {
     super(name)
@@ -52,6 +53,8 @@ class OrbitDB extends Dexie {
       })
     // v3 (milestone 9): big goals on the Records tab
     this.version(3).stores({ goals: 'id, updatedAt, dirty' })
+    // v4 (milestone 11): the journal
+    this.version(4).stores({ journal: 'id, date, updatedAt, dirty' })
   }
 }
 
@@ -65,7 +68,7 @@ export function stamp<T extends object>(obj: T): T & { updatedAt: number; dirty:
 }
 
 /** Tables that sync with the Drive database, in push order (names first, then what refers to them). */
-export const SYNC_TABLES = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals'] as const
+export const SYNC_TABLES = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals', 'journal'] as const
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
 export async function getKV<T>(key: string, fallback: T): Promise<T> {

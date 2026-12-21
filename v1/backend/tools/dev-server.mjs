@@ -4,14 +4,29 @@
 // GET /__dump shows every tab, for debugging. A fake Orbit Health script reads 30 generated nights from a
 // fake Google Health API and pushes them in, then again every minute (ORBIT_DEV_HEALTH=0 starts without
 // health data, as before setupHealth()).
+// --old (with --port 8788): behaves like backend 2, before the Journal tab and the Every column, to test
+// how the app waits for a backend update. GET /__update then turns it into the current backend with the
+// data kept, as a redeploy does.
 import { createServer } from 'node:http'
 import { seedDemoHealth } from './fake-health.mjs'
 import { loadBackend, loadHealthScript } from './fakes.mjs'
 
-const PORT = Number(process.env.PORT || 8787)
+const arg = (name) => {
+  const i = process.argv.indexOf(name)
+  return i > 0 ? process.argv[i + 1] : undefined
+}
+const PORT = Number(arg('--port') || process.env.PORT || 8787)
 const KEY = process.env.ORBIT_DEV_KEY || 'orbit-local-dev-key'
 
 const w = loadBackend()
+const current = { v: w.ctx.BACKEND_VERSION, s: w.ctx.SCHEMA_VERSION, order: w.ctx.TABLE_ORDER, cols: w.ctx.TABLES.trackers.cols }
+let old = process.argv.includes('--old')
+if (old) {
+  w.ctx.BACKEND_VERSION = 2
+  w.ctx.SCHEMA_VERSION = 2
+  w.ctx.TABLE_ORDER = current.order.filter((t) => t !== 'journal')
+  w.ctx.TABLES.trackers.cols = current.cols.filter((c) => c[0] !== 'Every')
+}
 w.ctx.setup()
 w.props.set('ORBIT_KEY', KEY)
 if (process.env.ORBIT_DEV_HEALTH !== '0') {
@@ -37,6 +52,15 @@ createServer((req, res) => {
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify(dump, null, 1))
     return
   }
+  if (req.method === 'GET' && req.url === '/__update') {
+    if (old) {
+      Object.assign(w.ctx, { BACKEND_VERSION: current.v, SCHEMA_VERSION: current.s, TABLE_ORDER: current.order })
+      w.ctx.TABLES.trackers.cols = current.cols
+      old = false
+    }
+    res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }).end(`backend ${w.ctx.BACKEND_VERSION}`)
+    return
+  }
   if (req.method === 'GET') {
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(w.ctx.doGet().getContent())
     return
@@ -51,5 +75,5 @@ createServer((req, res) => {
     }, delay)
   })
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`Orbit dev backend on http://127.0.0.1:${PORT}  (key: ${KEY})`)
+  console.log(`Orbit dev backend ${w.ctx.BACKEND_VERSION} on http://127.0.0.1:${PORT}  (key: ${KEY})`)
 })

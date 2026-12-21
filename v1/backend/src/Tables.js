@@ -10,23 +10,27 @@
 /**
  * 2 (milestone 9): the Goals tab. The app sends goals only to a backend that reports version 2 or more,
  * because an older one would silently drop them.
+ * 3 (milestone 11): the Journal tab (same rule: journal entries only go to version 3 or more).
  */
-var BACKEND_VERSION = 2;
+var BACKEND_VERSION = 3;
 
 var META_HEADERS = ['id', 'updatedAt', 'deleted', 'rev', 'data'];
 
 /**
  * Layout version of Orbit DB (Script Property ORBIT_SCHEMA; a missing value means 1).
  * 2: Health got Efficiency, Naps, Breathing and Skin temp columns (milestone 6).
- * New readable columns are inserted before the machine columns by migrateSchema_ (Store.js).
+ * 3: Trackers got an Every column (the chores of the Tasks tab, milestone 10).
+ * New readable columns are inserted before the machine columns by migrateSchema_ (Store.js), so they
+ * can only be added at the end of a tab's readable columns.
  */
-var SCHEMA_VERSION = 2;
+var SCHEMA_VERSION = 3;
 
 /**
  * Push order matters: names of areas and trackers are needed for the readable entry and goal columns.
- * A tab missing from an older Orbit DB (Goals, milestone 9) is created on the next request (ensureTabs_).
+ * A tab missing from an older Orbit DB (Goals, milestone 9; Journal, milestone 11) is created on the
+ * next request (ensureTabs_).
  */
-var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals'];
+var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals', 'journal'];
 
 function fmtGoal_(g) {
   if (!g) return '';
@@ -59,6 +63,19 @@ function goalTarget_(r, t) {
   if (t && t.format === 'seconds') return clock_(r.target);
   var unit = unitOf_(t);
   return r.target + (unit && unit !== 'done' ? ' ' + unit : t && t.kind === 'check' ? ' days' : '');
+}
+
+/** "every 3 days", "every week" for a chore of the Tasks tab; blank for habits */
+function every_(e) {
+  if (!e || typeof e.n !== 'number' || !isFinite(e.n) || ['day', 'week', 'month'].indexOf(e.unit) < 0) return '';
+  return 'every ' + (e.n === 1 ? e.unit : e.n + ' ' + e.unit + 's');
+}
+
+/** words in the text fields of a journal entry */
+function words_(r) {
+  return ['text', 'thoughts', 'feelings', 'plans'].reduce(function (n, f) {
+    return typeof r[f] === 'string' ? n + r[f].split(/\s+/).filter(function (w) { return w; }).length : n;
+  }, 0);
 }
 
 function dateOrBlank_(ms) {
@@ -95,6 +112,7 @@ var TABLES = {
       ['Unit', function (r) { return unitOf_(r); }],
       ['Bad habit', function (r) { return r.polarity === 'bad' ? 'yes' : ''; }],
       ['Archived', function (r) { return r.archived ? 'yes' : ''; }],
+      ['Every', function (r) { return every_(r.every); }],
     ],
   },
   entries: {
@@ -169,6 +187,18 @@ var TABLES = {
       ['Status', function (r) { return r.doneAt ? 'done' : r.archivedAt ? 'archived' : 'active'; }],
       ['Done on', function (r) { return val_(r.doneAt); }],
       ['Note', function (r) { return val_(r.note); }],
+    ],
+  },
+  journal: {
+    sheet: 'Journal',
+    key: 'id',
+    cols: [
+      ['Date', function (r) { return val_(r.date); }],
+      ['Words', function (r) { return words_(r); }],
+      ['Text', function (r) { return val_(r.text); }],
+      ['Thoughts', function (r) { return val_(r.thoughts); }],
+      ['Feelings', function (r) { return val_(r.feelings); }],
+      ['Plans', function (r) { return val_(r.plans); }],
     ],
   },
 };

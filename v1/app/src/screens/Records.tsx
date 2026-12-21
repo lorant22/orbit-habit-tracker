@@ -246,7 +246,7 @@ function GoalCard({ g, t, s, color, t0 }: { g: BigGoal; t: Tracker | undefined; 
 /** Goals sync only to an updated backend; until then they wait on this device. */
 function WaitingNote() {
   const { waitingForBackend } = useSyncStatus()
-  if (!waitingForBackend) return null
+  if (!waitingForBackend?.goals) return null
   return (
     <div className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>
       <UI.CloudOff size={13} style={{ verticalAlign: -2 }} /> Goals are saved on this device. They go to your Drive database once the Orbit backend is updated (see Data and sync).

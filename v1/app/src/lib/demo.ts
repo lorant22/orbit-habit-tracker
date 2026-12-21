@@ -2,7 +2,7 @@ import { db } from './db'
 import { addDays, fromISO, logicalDate, today, tsFor } from './dates'
 import { seeded, uid } from './ids'
 import { starterData } from './seed'
-import type { BigGoal, Entry, Every, HealthDay, Tracker } from './types'
+import type { BigGoal, Entry, Every, HealthDay, JournalEntry, Tracker } from './types'
 import { everyDays, newUpkeep } from './upkeep'
 
 /**
@@ -165,9 +165,11 @@ export async function generateDemo(days = 180) {
 
   const goals = demoGoals(t0, entries, now)
   const upkeep = demoUpkeep(t0, now)
+  const journal = demoJournal(t0, entries, now)
 
-  await db.transaction('rw', [db.areas, db.trackers, db.entries, db.health, db.goals, db.kv], async () => {
-    await Promise.all([db.areas.clear(), db.trackers.clear(), db.entries.clear(), db.health.clear(), db.goals.clear()])
+  await db.transaction('rw', [db.areas, db.trackers, db.entries, db.health, db.goals, db.journal, db.kv], async () => {
+    await Promise.all([db.areas.clear(), db.trackers.clear(), db.entries.clear(), db.health.clear(), db.goals.clear(), db.journal.clear()])
+    await db.journal.bulkPut(journal)
     await db.areas.bulkPut(areas.map((a) => ({ ...a, dirty: 0 as const })))
     await db.trackers.bulkPut([...trackers, ...upkeep.trackers].map((t) => ({ ...t, dirty: 0 as const })))
     await db.entries.bulkPut([...entries, ...upkeep.entries])
@@ -194,6 +196,59 @@ export async function addDemoUpkeep() {
     await db.entries.bulkPut(entries)
     await db.kv.put({ key: 'demoUpkeepAdded', value: true })
   })
+}
+
+/** A demo made before milestone 11 gets the sample journal once. */
+export async function addDemoJournal() {
+  if ((await db.journal.count()) > 0 || (await db.kv.get('demoJournalAdded'))) return
+  const entries = await db.entries.where('trackerId').equals('t-mood').toArray()
+  await db.transaction('rw', [db.journal, db.kv], async () => {
+    await db.journal.bulkPut(demoJournal(today(), entries, Date.now()))
+    await db.kv.put({ key: 'demoJournalAdded', value: true })
+  })
+}
+
+/**
+ * Sample journal (milestone 11): most of the last two months, in a tone that follows the day's mood
+ * rating; the last few days in a row, today left open.
+ */
+function demoJournal(t0: string, entries: Entry[], now: number): JournalEntry[] {
+  const r = seeded(20261222)
+  const mood = new Map(entries.filter((e) => e.trackerId === 't-mood' && !e.deleted).map((e) => [e.date, e.value]))
+  const good = [
+    'Good day overall. Got through the study block without checking my phone once.',
+    'Felt sharp this morning. The gym session went well and I added weight on squats.',
+    'Long walk after lunch, came back with a clear head and finished the report.',
+    'Cooked a proper dinner and called home. Small things, but the day felt full.',
+    'Read for an hour before bed instead of scrolling. Want to keep that going.',
+  ]
+  const mid = [
+    'An ordinary day. Some focus in the morning, then meetings ate the afternoon.',
+    'Slept a bit short, so I kept the evening quiet. Did the essentials.',
+    'Busy but fine. Missed the workout, made up for it with a long walk.',
+    'Half a day of real work, half a day of errands. Not bad, not great.',
+  ]
+  const low = [
+    'Tired all day. Coffee too late yesterday, and it showed in the sleep.',
+    'Hard to get started. Too much screen time in the evening again.',
+    'Felt flat and a bit stressed about the deadline. Went to bed early.',
+  ]
+  const plans = ['Gym in the morning, then the long study block.', 'Finish the draft before lunch.', 'Phone away after 22:00.', 'Plan the week on Sunday evening.']
+  const out: JournalEntry[] = []
+  for (let i = 1; i <= 60; i++) {
+    const d = addDays(t0, -i)
+    if (i > 4 && r.chance(0.3)) continue // a gap now and then; the last four days in a row
+    const m = mood.get(d) ?? 3
+    const lines = [r.pick(m >= 4 ? good : m <= 2 ? low : mid)]
+    if (r.chance(0.5)) lines.push(r.pick(m >= 3 ? good : mid))
+    const at = tsFor(d, 22)
+    out.push({
+      id: `j-demo-${i}`, date: d, text: lines.join(' '),
+      ...(r.chance(0.3) ? { plans: r.pick(plans) } : {}),
+      createdAt: at, updatedAt: now, deleted: 0, dirty: 0,
+    })
+  }
+  return out
 }
 
 /** Sample chores (milestone 10): one late, some due soon, the rest fine, each with a believable history. */
