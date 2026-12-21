@@ -11,8 +11,14 @@ export function useAreas(): Area[] | undefined {
   return useLiveQuery(async () => (await db.areas.toArray()).filter((a) => !a.deleted).sort(byOrder), [])
 }
 
+/** Habits, timers, ratings and records: everything but the chores of the Tasks tab (see useUpkeep). */
 export function useTrackers(): Tracker[] | undefined {
-  return useLiveQuery(async () => (await db.trackers.toArray()).filter((t) => !t.deleted).sort(byOrder), [])
+  return useLiveQuery(async () => (await db.trackers.toArray()).filter((t) => !t.deleted && !t.every).sort(byOrder), [])
+}
+
+/** Recurring chores (Tasks tab). */
+export function useUpkeep(): Tracker[] | undefined {
+  return useLiveQuery(async () => (await db.trackers.toArray()).filter((t) => !t.deleted && !!t.every).sort(byOrder), [])
 }
 
 export function useEntriesFrom(from: string): Entry[] | undefined {
@@ -111,8 +117,10 @@ export interface Prefs {
   /** minutes of sleep a night */
   sleepGoalMin: number
   stepGoal: number
+  /** a one-line reminder on Today when a chore of the Tasks tab is due */
+  upkeepOnToday: boolean
 }
-export const DEFAULT_PREFS: Prefs = { sleepGoalMin: 480, stepGoal: 10000 }
+export const DEFAULT_PREFS: Prefs = { sleepGoalMin: 480, stepGoal: 10000, upkeepOnToday: true }
 
 export function usePrefs(): Prefs {
   const row = useLiveQuery(() => db.settings.get('prefs'), [])

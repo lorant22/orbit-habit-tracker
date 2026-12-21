@@ -8,6 +8,8 @@ import {
   Orbit, Paintbrush, Palette, Pause, PenLine, Pencil, PersonArmsSpread, PersonCycling, PersonRunning, Save,
   PersonSwimming, PersonWalking, Pill, Play, Plus, Puzzle, RefreshCw, Repeat, Rocket, Ruler, Salad, Scale,
   Search, Settings, Smartphone, Sparkles, Sprout, Square, Star, Sun, SunMoon, Target, Terminal, Timer, Trash,
+  ListChecks, CalendarClock, CalendarCheck, CircleExclamationPoint, Scissors, Shirt, WashingMachine, Car, Stethoscope, ShowerHead, SprayCan, PawPrint, Wrench,
+  Recycle, Bath, Droplets, Sofa, Refrigerator, Banknote, Receipt, Hammer, Shovel, Dog, Cat, Syringe, Glasses,
   TrendingDown, TrendingUp, Trophy, Undo2, Upload, Users, Utensils, Weight, Wine, X, Zap,
   type LucideIcon,
 } from 'lucide-react'
@@ -86,6 +88,30 @@ export const TRACKER_ICONS: Record<string, LucideIcon> = {
   sparkles: Sparkles,
   hourglass: Hourglass,
   clock: Clock,
+  // chores (Tasks tab)
+  scissors: Scissors,
+  shirt: Shirt,
+  'washing-machine': WashingMachine,
+  bath: Bath,
+  'shower-head': ShowerHead,
+  'spray-can': SprayCan,
+  droplets: Droplets,
+  sofa: Sofa,
+  refrigerator: Refrigerator,
+  recycle: Recycle,
+  wrench: Wrench,
+  hammer: Hammer,
+  shovel: Shovel,
+  car: Car,
+  'paw-print': PawPrint,
+  dog: Dog,
+  cat: Cat,
+  stethoscope: Stethoscope,
+  syringe: Syringe,
+  glasses: Glasses,
+  banknote: Banknote,
+  receipt: Receipt,
+  'calendar-clock': CalendarClock,
 }
 
 /** UI icons */
@@ -93,7 +119,8 @@ export const UI = {
   Archive, ArrowDown, ArrowUp, CalendarDays, ChartColumn, ChartLine, Check, ChevronLeft, ChevronRight, Circle,
   Cloud, CloudOff, Command, Download, Ellipsis, GripVertical, House, LayoutGrid, List, Minus, Orbit, Paintbrush,
   Pause, Pencil, Play, Plus, RefreshCw, Repeat, Search, Settings, Sparkles, Square, SunMoon, Trash, TrendingDown,
-  TrendingUp, Trophy, Undo2, Upload, X, Flame, Timer, Moon, Save, ChevronDown, Maximize,
+  TrendingUp, Trophy, Undo2, Upload, X, Flame, Timer, Moon, Save, ChevronDown, Maximize, ListChecks, HeartPulse,
+  CalendarClock, CalendarCheck, Clock, Alert: CircleExclamationPoint,
 }
 
 export function Icon({ name, size = 20, strokeWidth = 2, className }: { name: string; size?: number; strokeWidth?: number; className?: string }) {

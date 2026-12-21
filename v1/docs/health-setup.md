@@ -182,13 +182,13 @@ időzítőt (`healthPull`). Újrafuttatni bármikor biztonságos.
 
 - **Orbit → More → Data and sync:** a *Sleep and health (Google Health)* sor **On**, mutatja a legutóbbi
   éjszakát, és azt, mikor frissült.
-- **Ma képernyő:** megjelenik a „Last night” kártya, koppintásra az Insights nyílik.
+- **Ma képernyő:** megjelenik a „Last night” kártya, koppintásra a Stats → Health egy éjszakás nézete nyílik.
 - **Orbit DB → Health lap:** egy sor ébredési naponként, *Source* = `google-health`.
 
 ## Hogyan számol az Orbit
 
 - **Egy sor = egy ébredési nap.** A sor dátuma a fő alvás végének napja; a d. nap szokása a d+1. napi sorral
-  párosul (Insights, „Habits and your sleep”).
+  párosul (Stats → Health, „Habits and your sleep”).
 - **Fő alvás:** amit a Google `mainSleep`-nek jelöl, különben a leghosszabb nem-szundi alvás. Ha több forrás
   ugyanazt az éjszakát jelenti, csak egy számít.
 - **Szundik:** a *Naps (min)* oszlopba kerülnek, egymást átfedő szundik csak egyszer.

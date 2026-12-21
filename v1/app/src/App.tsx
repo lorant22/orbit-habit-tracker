@@ -5,10 +5,11 @@ import { SyncBadge } from './components/SyncBadge'
 import { UI } from './components/Icon'
 import { Toasts } from './components/ui'
 import { mode, switchMode } from './lib/db'
-import { useRoute } from './lib/router'
+import { lastStatsView, useRoute } from './lib/router'
 import { Focus } from './screens/Focus'
 import { More } from './screens/More'
 import { Records } from './screens/Records'
+import { Tasks } from './screens/Tasks'
 import { Today } from './screens/Today'
 
 // Chart screens pull in ECharts (~700 kB), so they load on first visit instead of with Today.
@@ -21,7 +22,7 @@ const NAV: { id: string; label: string; icon: ReactNode }[] = [
   { id: 'today', label: 'Today', icon: <UI.House size={22} /> },
   { id: 'records', label: 'Records', icon: <UI.Trophy size={22} /> },
   { id: 'stats', label: 'Stats', icon: <UI.ChartColumn size={22} /> },
-  { id: 'insights', label: 'Insights', icon: <UI.Sparkles size={22} /> },
+  { id: 'tasks', label: 'Tasks', icon: <UI.ListChecks size={22} /> },
   { id: 'more', label: 'More', icon: <UI.Settings size={22} /> },
 ]
 
@@ -38,11 +39,21 @@ function Shell() {
     case 'records':
       content = sub === 'goal' && route[2] ? <GoalPage id={route[2]} /> : <Records openRecord={sub === 'r' ? route[2] : undefined} />
       break
-    case 'stats':
-      content = sub === 't' && route[2] ? <TrackerStats id={route[2]} /> : <Stats />
+    case 'stats': {
+      // #/stats/habits, #/stats/health(/night/<date>), #/stats/t/<tracker>; bare #/stats opens the last view
+      const view = sub === 'habits' || sub === 'health' ? sub : lastStatsView()
+      content =
+        sub === 't' && route[2] ? (
+          <TrackerStats id={route[2]} />
+        ) : view === 'health' ? (
+          <Insights night={sub === 'health' && route[2] === 'night' ? (route[3] ?? 'latest') : undefined} />
+        ) : (
+          <Stats />
+        )
       break
-    case 'insights':
-      content = <Insights night={sub === 'night' ? (route[2] ?? 'latest') : undefined} />
+    }
+    case 'tasks':
+      content = <Tasks />
       break
     case 'more':
       content = <More sub={sub} />

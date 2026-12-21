@@ -12,7 +12,7 @@ import { fmtMinutes, fmtNumber } from '../lib/format'
 import { savePrefs, useHealthFrom, usePrefs } from '../lib/hooks'
 import { colorOf } from '../lib/theme'
 import type { HealthDay } from '../lib/types'
-import { useRange, useStatsCtx } from './Stats'
+import { StatsTabs, useRange, useStatsCtx } from './Stats'
 import type { RangeId } from '../lib/analytics'
 
 type Num = keyof Pick<HealthDay, 'sleepMin' | 'deepMin' | 'remMin' | 'lightMin' | 'awakeMin' | 'restingHr' | 'hrv' | 'steps'>
@@ -50,10 +50,11 @@ export function Insights({ night }: { night?: string }) {
     <div>
       <header className="page-head">
         <div>
-          <div className="eyebrow">Sleep and health</div>
-          <h1>Insights</h1>
+          <div className="eyebrow">Your patterns</div>
+          <h1>Stats</h1>
         </div>
       </header>
+      <StatsTabs view="health" />
 
       {mode === 'demo' ? (
         <div className="note">
@@ -81,9 +82,9 @@ export function Insights({ night }: { night?: string }) {
           value={night ? '1d' : range}
           options={VIEWS}
           onChange={(v) => {
-            if (v === '1d') return go('insights/night')
+            if (v === '1d') return go('stats/health/night')
             setRange(v)
-            if (night) go('insights')
+            if (night) go('stats/health')
           }}
         />
       </div>
@@ -255,7 +256,7 @@ function NightView({ date, today, health }: { date: string; today: string; healt
   return (
     <>
       <div className="card night-head">
-        <button className="icon-btn" disabled={!prevNight} onClick={() => prevNight && go(`insights/night/${prevNight}`)} aria-label="Previous night">
+        <button className="icon-btn" disabled={!prevNight} onClick={() => prevNight && go(`stats/health/night/${prevNight}`)} aria-label="Previous night">
           <UI.ChevronLeft size={20} />
         </button>
         <div className="grow">
@@ -270,7 +271,7 @@ function NightView({ date, today, health }: { date: string; today: string; healt
             </div>
           )}
         </div>
-        <button className="icon-btn" disabled={!nextNight} onClick={() => nextNight && go(`insights/night/${nextNight}`)} aria-label="Next night">
+        <button className="icon-btn" disabled={!nextNight} onClick={() => nextNight && go(`stats/health/night/${nextNight}`)} aria-label="Next night">
           <UI.ChevronRight size={20} />
         </button>
       </div>
@@ -393,7 +394,7 @@ function GoalsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} label="Health goals">
       <h2 style={{ marginTop: 0 }}>Health goals</h2>
-      <p className="muted" style={{ marginTop: -6 }}>The rings on Insights show your average against these. They sync to your other devices.</p>
+      <p className="muted" style={{ marginTop: -6 }}>The rings on Stats → Health show your average against these. They sync to your other devices.</p>
       <label className="field">
         <span>Sleep a night (hours)</span>
         <input className="input" inputMode="decimal" placeholder={String(prefs.sleepGoalMin / 60)} value={sleepH} onChange={(e) => setSleepH(e.target.value)} />

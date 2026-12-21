@@ -1,4 +1,4 @@
-import { useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { ChartCard, EChart, RingStat, SegmentedBar } from '../components/Chart'
 import { Icon, UI } from '../components/Icon'
 import { Seg, Sheet } from '../components/ui'
@@ -15,6 +15,7 @@ import { addDays, prettyDate, rangeDays, weekdayName } from '../lib/dates'
 import { CATALOG, dashboard, loadRange, saveRange, useDashboard, type Widget } from '../lib/dashboard'
 import { fmtMinutes } from '../lib/format'
 import { useAreas, useEntriesFrom, useIsDesktop, useToday, useTrackers } from '../lib/hooks'
+import { rememberStatsView, type StatsView } from '../lib/router'
 import { streak, type DayMap } from '../lib/stats'
 import { colorOf, getTheme, palette, useTheme } from '../lib/theme'
 import { colorRank, type Area, type Tracker } from '../lib/types'
@@ -62,6 +63,25 @@ function pctDelta(cur: number, prev: number): { text: string; up: boolean | null
   return { text: `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)}%`, up: p === 0 ? null : p > 0 }
 }
 
+/** Habits | Health under the Stats title. Remembers the choice, so the Stats tab reopens the same view. */
+export function StatsTabs({ view }: { view: StatsView }) {
+  useEffect(() => rememberStatsView(view), [view])
+  const tabs: { id: StatsView; label: string; icon: ReactNode }[] = [
+    { id: 'habits', label: 'Habits', icon: <UI.ChartColumn size={16} /> },
+    { id: 'health', label: 'Health', icon: <UI.HeartPulse size={16} /> },
+  ]
+  return (
+    <nav className="view-tabs" aria-label="Stats view">
+      {tabs.map((t) => (
+        <a key={t.id} href={`#/stats/${t.id}`} aria-current={view === t.id ? 'page' : undefined}>
+          {t.icon}
+          {t.label}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
 const rangeWords = (b: Bounds) => (b.days >= 365 ? 'the previous 12 months' : `the previous ${b.days} days`)
 
 // ---------------------------------------------------------------- screen
@@ -90,6 +110,7 @@ export function Stats() {
         </button>
       </header>
 
+      <StatsTabs view="habits" />
       <RangeFilter value={range} onChange={setRange} />
       <HabitCompletion ctx={ctx} />
       <Overview ctx={ctx} />

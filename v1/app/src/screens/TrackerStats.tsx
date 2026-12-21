@@ -32,7 +32,7 @@ export function TrackerStats({ id }: { id: string }) {
     return (
       <div className="empty">
         <div>This tracker doesn't exist any more.</div>
-        <button className="btn" onClick={() => go('stats')}>
+        <button className="btn" onClick={() => go('stats/habits')}>
           Back to Stats
         </button>
       </div>
@@ -56,7 +56,7 @@ export function TrackerStats({ id }: { id: string }) {
 
   return (
     <div style={{ '--c': color } as CSSProperties}>
-      <button className="btn ghost sm back-link" onClick={() => go('stats')}>
+      <button className="btn ghost sm back-link" onClick={() => go('stats/habits')}>
         <UI.ChevronLeft size={16} /> Stats
       </button>
       <header className="page-head">

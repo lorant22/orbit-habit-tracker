@@ -49,7 +49,7 @@ export interface ThemeConfig {
   /** desktop navigation (phones always use the bottom tab bar) */
   nav: NavStyle
   today: TodayLayout
-  /** headline figures on Stats and Insights: rings (share of a target) or numbers with a trend line */
+  /** headline figures on Stats (Habits and Health): rings (share of a target) or numbers with a trend line */
   highlights?: 'rings' | 'numbers'
   /** optional accent override */
   accent?: string

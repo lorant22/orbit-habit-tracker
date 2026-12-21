@@ -48,6 +48,12 @@ export interface Goal {
   unit?: 'h' | 'min'
 }
 
+/** How often a chore comes back (Tasks tab), counted from the last time it was done. */
+export interface Every {
+  n: number
+  unit: 'day' | 'week' | 'month'
+}
+
 export interface Tracker extends SyncFields {
   id: string
   name: string
@@ -80,6 +86,13 @@ export interface Tracker extends SyncFields {
   format?: 'number' | 'seconds'
   /** check-in trackers are shown as the compact rating strip on Today */
   checkin?: boolean
+  /**
+   * Upkeep (milestone 10): a recurring chore on the Tasks tab instead of a habit. Always kind 'check' with
+   * showOnToday false; each entry (value 1) is one time it was done. Left out of Today, Stats and goals.
+   */
+  every?: Every
+  /** upkeep: a short note (where, who to call…) */
+  note?: string
   showOnToday: boolean
   archived: boolean
   order: number

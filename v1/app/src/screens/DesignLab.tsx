@@ -403,7 +403,7 @@ function LayoutSection({ th }: { th: ThemeConfig }) {
           ))}
         </div>
       </Knob>
-      <Knob label="Highlights on Stats and Insights">
+      <Knob label="Highlights on Stats (Habits and Health)">
         <Seg<'rings' | 'numbers'>
           label="Highlights"
           value={th.highlights ?? 'rings'}

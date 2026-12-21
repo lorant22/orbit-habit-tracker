@@ -1,4 +1,4 @@
-// Aggregations behind the Stats and Insights screens. Pure functions over entries / health rows.
+// Aggregations behind the Stats screens (Habits and Health views). Pure functions over entries / health rows.
 
 import { addDays, diffDays, fromISO, monthStart, rangeDays, toISO, weekStart } from './dates'
 import { aggregate, isDoneFor, isRunning, type DayMap } from './stats'

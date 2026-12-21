@@ -2,7 +2,8 @@ import { db } from './db'
 import { addDays, fromISO, logicalDate, today, tsFor } from './dates'
 import { seeded, uid } from './ids'
 import { starterData } from './seed'
-import type { BigGoal, Entry, HealthDay } from './types'
+import type { BigGoal, Entry, Every, HealthDay, Tracker } from './types'
+import { everyDays, newUpkeep } from './upkeep'
 
 /**
  * Generates ~6 months of believable data with real cause → effect links baked in
@@ -163,12 +164,13 @@ export async function generateDemo(days = 180) {
   }
 
   const goals = demoGoals(t0, entries, now)
+  const upkeep = demoUpkeep(t0, now)
 
   await db.transaction('rw', [db.areas, db.trackers, db.entries, db.health, db.goals, db.kv], async () => {
     await Promise.all([db.areas.clear(), db.trackers.clear(), db.entries.clear(), db.health.clear(), db.goals.clear()])
     await db.areas.bulkPut(areas.map((a) => ({ ...a, dirty: 0 as const })))
-    await db.trackers.bulkPut(trackers.map((t) => ({ ...t, dirty: 0 as const })))
-    await db.entries.bulkPut(entries)
+    await db.trackers.bulkPut([...trackers, ...upkeep.trackers].map((t) => ({ ...t, dirty: 0 as const })))
+    await db.entries.bulkPut([...entries, ...upkeep.entries])
     await db.health.bulkPut(health)
     await db.goals.bulkPut(goals)
     await db.kv.put({ key: 'demoGeneratedAt', value: now })
@@ -181,6 +183,41 @@ export async function addDemoGoals() {
   const entries = await db.entries.toArray()
   await db.goals.bulkPut(demoGoals(today(), entries, Date.now()))
   await db.kv.put({ key: 'demoGoalsAdded', value: true })
+}
+
+/** A demo made before milestone 10 gets the sample chores once. */
+export async function addDemoUpkeep() {
+  if ((await db.trackers.filter((t) => !!t.every).count()) > 0 || (await db.kv.get('demoUpkeepAdded'))) return
+  const { trackers, entries } = demoUpkeep(today(), Date.now())
+  await db.transaction('rw', [db.trackers, db.entries, db.kv], async () => {
+    await db.trackers.bulkPut(trackers)
+    await db.entries.bulkPut(entries)
+    await db.kv.put({ key: 'demoUpkeepAdded', value: true })
+  })
+}
+
+/** Sample chores (milestone 10): one late, some due soon, the rest fine, each with a believable history. */
+function demoUpkeep(t0: string, now: number): { trackers: Tracker[]; entries: Entry[] } {
+  const r = seeded(20261221) // its own seed: the rest of the demo stays the same
+  const list: { id: string; name: string; icon: string; areaId: string; every: Every; lastAgo: number; jitter: number; note?: string }[] = [
+    { id: 'u-plants', name: 'Water the plants', icon: 'droplets', areaId: 'a-hobby', every: { n: 3, unit: 'day' }, lastAgo: 3, jitter: 1 },
+    { id: 'u-sheets', name: 'Change the bed sheets', icon: 'bed', areaId: 'a-health', every: { n: 2, unit: 'week' }, lastAgo: 17, jitter: 3 },
+    { id: 'u-haircut', name: 'Haircut', icon: 'scissors', areaId: 'a-health', every: { n: 5, unit: 'week' }, lastAgo: 33, jitter: 7, note: 'Book at the barber on the corner' },
+    { id: 'u-fridge', name: 'Clean the fridge', icon: 'refrigerator', areaId: 'a-health', every: { n: 1, unit: 'month' }, lastAgo: 11, jitter: 6 },
+    { id: 'u-backup', name: 'Back up the laptop', icon: 'laptop', areaId: 'a-work', every: { n: 2, unit: 'week' }, lastAgo: 6, jitter: 4 },
+    { id: 'u-dentist', name: 'Dentist check-up', icon: 'stethoscope', areaId: 'a-health', every: { n: 6, unit: 'month' }, lastAgo: 121, jitter: 20 },
+  ]
+  const start = addDays(t0, -179)
+  const trackers: Tracker[] = []
+  const entries: Entry[] = []
+  list.forEach((c, i) => {
+    trackers.push({ ...newUpkeep(c.areaId, 100 + i, { id: c.id, name: c.name, icon: c.icon, every: c.every, note: c.note }), createdAt: fromISO(start).getTime(), updatedAt: now, dirty: 0 })
+    // walk back from the last time: each gap is the planned one, give or take
+    for (let d = addDays(t0, -c.lastAgo); d >= start; d = addDays(d, -Math.max(1, Math.round(everyDays(c.every) + r.normal(c.jitter * 0.3, c.jitter))))) {
+      entries.push({ id: uid('e'), trackerId: c.id, date: d, value: 1, source: 'demo', createdAt: tsFor(d, 18), updatedAt: now, deleted: 0, dirty: 0 })
+    }
+  })
+  return { trackers, entries }
 }
 
 /** Sample big goals (milestone 9): on track, behind, overdue and reached ones. */

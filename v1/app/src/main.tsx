@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './App'
 import { db, mode } from './lib/db'
-import { addDemoGoals, generateDemo } from './lib/demo'
+import { addDemoGoals, addDemoUpkeep, generateDemo } from './lib/demo'
 import { runMigrations } from './lib/migrations'
 import { starterData } from './lib/seed'
 import { startSync } from './lib/sync'
@@ -20,7 +20,10 @@ async function boot() {
     return
   }
   if (mode === 'demo' && (await db.trackers.count()) === 0) await generateDemo()
-  else if (mode === 'demo') await addDemoGoals()
+  else if (mode === 'demo') {
+    await addDemoGoals()
+    await addDemoUpkeep()
+  }
   if ((mode === 'local' || mode === 'drive') && (await db.trackers.count()) === 0) {
     const { areas, trackers } = starterData()
     await db.areas.bulkPut(areas)

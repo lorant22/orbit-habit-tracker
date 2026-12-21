@@ -16,8 +16,12 @@ Az app felülete angol, a dokumentáció magyar.
 | 7 | **Finomhangolás**: áttekinthetőbb Today és Stats, kapcsolható grafikonok, alapérték, „alapból kész”, szerkeszthető variánsok | ✅ élesben |
 | 8 | **Fókusz-stopper**: teljes képernyő, munkamenet-hossz, szünet, megszakítások, Wake Lock, iPhone-parancs | ✅ élesben |
 | 9 | **Célok** a Records fülön: rekord-, összeg- és lépéses célok, határidő és tervezett ütem, kapcsolt szokások, Past goals | ✅ élesben (app 2026-12-20, backend 2 2026-12-21) |
-| 10 | iPhone képernyőidő (Shortcuts) | ⏳ |
-| 11 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
+| 10 | **Tasks fül** (ismétlődő teendők) + a Stats és az Insights összevonása (Habits \| Health) | ✅ kész (2026-12-21, helyben) |
+| 11 | Napló (Journal) | ⏳ következő |
+| 12 | iPhone képernyőidő (Shortcuts) | ⏳ |
+| 13 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
+
+A számozás 2026-12-21-én változott: a 10–11. (képernyőidő, összefüggés-labor) 12–13. lett, a távlati terv 14–18.
 
 ## Futtatás fejlesztés közben
 
@@ -38,7 +42,7 @@ npm run dev
 | Útvonal | Mi ez | Törölhető? |
 |---------|-------|------------|
 | `app/src/lib/` | Adatmodell, adatbázis, statisztika, elemzések (`analytics.ts`), grafikon-alapok (`charts.ts`), dashboard-elrendezés, gyorsbevitel-értelmező, témamotor (`theme.ts`), design-változatok és A/B (`design.ts`), Drive-szinkron (`sync.ts`) | **nem**, ez a mag |
-| `app/src/components/`, `app/src/screens/` | Felület (grafikon-widgetek: `components/widgets.tsx`, `components/Chart.tsx`) | nem |
+| `app/src/components/`, `app/src/screens/` | Felület (grafikon-widgetek: `components/widgets.tsx`, `components/Chart.tsx`; a Stats Health nézete a régi nevén `screens/Insights.tsx`) | nem |
 | `app/public/` | App ikonok (a `scripts/make_icons.py` generálja) | újragenerálható |
 | `app/dist/`, `app/node_modules/` | Generált | igen |
 | `backend/src/` | Apps Script háttér, „Orbit backend” (Sheet-adatbázis, szinkron, mentés, egészségsorok fogadása); `npm run push` | **nem** |
@@ -91,6 +95,9 @@ npm run dev
   Stoppernél `pauses` (szünetek; a nyitott = szünetel) és `focus` (`target` perc, `guard`, `device`, `interruptions`).
   A rögzített perc a szünetek nélküli idő (`activeMs`, `lib/stats.ts`).
 - **HealthDay**: egy sor ébredési naponként (alvás és fázisai, nyugalmi pulzus, HRV, lépés, SpO2, súly).
+- **Ismétlődő teendő** (10. mérföldkő): egy `check` tracker `every` mezővel (`{ n, unit: day | week | month }`),
+  `showOnToday: false`-szal és opcionális `note`-tal. Minden bejegyzés (value 1) egy elvégzés. A `useTrackers()` kihagyja
+  őket (így a Today, a Stats, a célok és a gyorsbevitel sem látja), a Tasks fül a `useUpkeep()`-ot használja.
 - **Setting** (szinkronizált): `variant` (mentett kinézet) és egyetlen `prefs` rekord (`sleepGoalMin`, `stepGoal`).
 - **BigGoal** (9. mérföldkő, `goals` tábla, a Sheet „Goals” lapja): `kind` = `value` (érték egy rekordon), `amount`
   (egy szokás összege a `startDate`-től) vagy `milestone` (`steps` lépések, `doneAt` dátummal). Továbbá `trackerId`,
@@ -110,7 +117,9 @@ npm run dev
 - Fókusz-stopper (eszközönként, nem szinkronizál): `localStorage['orbit.focus']` (Leaving Orbit, iPhone-parancs,
   utolsó munkamenet-hossz trackerenként, alap 50 perc), `orbit.deviceId` (véletlen eszközazonosító),
   `orbit.focusAway` (mikor hagytad el az appot munkamenet közben). Pillantás-határ: **5 mp** (`GLANCE_MS`).
-- Egészségcélok (Insights gyűrűi): alvás **8 óra**, lépés **10 000** – Insights → ceruza; a `prefs` rekordban szinkronizálódnak.
+- Egészségcélok (Stats → Health gyűrűi): alvás **8 óra**, lépés **10 000** – Stats → Health → ceruza; a `prefs` rekordban szinkronizálódnak.
+  Ugyanitt van az `upkeepOnToday` (alapból igaz): a Today-sor a ma esedékes vagy lejárt teendőkről.
+- Stats nézet: `localStorage['orbit.statsView']` (`habits` / `health`, eszközönként): a Stats fül az utoljára nyitott nézettel nyílik.
 - Drive-kapcsolat: `localStorage['orbit.sync']` (web app URL, kulcs, utolsó szerver-revízió, utolsó szinkron ideje) –
   eszközönként; törlése = leválasztás. Az adatbázis neve mindig `orbit` (helyi és Drive mód ugyanazt használja).
 - Stats dashboard elrendezése: `localStorage['orbit.dashboard']`, kiválasztott időtartam: `localStorage['orbit.statsRange']`
@@ -118,9 +127,12 @@ npm run dev
 - Időtartamok: 7D / 30D / 90D / 1Y; a vödrözés automatikus: ≤31 nap napi, ≤120 nap heti, fölötte havi oszlopok.
   Az összehasonlítás mindig az előző ugyanilyen hosszú időszakkal történik.
 - Egészségadat párosítása: a HealthDay sor az **ébredés napjára** van datálva, így a „d” nap szokása a „d+1” sorral párosul.
-- „Habits and your sleep” (Insights): az utolsó 12 hónapban a szokásos nap utáni éjszaka átlaga vs. a szokás nélküli napok utáni éjszaka.
+- „Habits and your sleep” (Stats → Health): az utolsó 12 hónapban a szokásos nap utáni éjszaka átlaga vs. a szokás nélküli napok utáni éjszaka.
   Csak akkor jelenik meg egy szokás, ha mindkét oldalon legalább 6 éjszaka van; a ±3%-on belüli eltérés szürke („nincs valódi különbség”).
-  Ez korreláció, nem ok-okozat; a rendes összefüggés-labor (késleltetés, mintaszám, konfidencia) a 11. mérföldkő.
+  Ez korreláció, nem ok-okozat; a rendes összefüggés-labor (késleltetés, mintaszám, konfidencia) a 13. mérföldkő.
+- Ismétlődő teendők: az esedékesség az utolsó elvégzéstől számít; a hónap naptári hónap (jan. 31. + 1 hónap = febr. 28.).
+  Sárga („soon”): legfeljebb 3 napos gyakoriságnál csak az esedékesség napján, 2 hétig 1 nappal, 2 hónapig 3 nappal,
+  fölötte 7 nappal előtte. A „In practice about every …” az utolsó legfeljebb 11 alkalom átlagos távolsága.
 
 ## Gyorsbevitel (Ctrl+K a laptopon)
 
@@ -269,7 +281,36 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
   - Gyorsbevitel: `study 45m at 17:30`.
 - **Javított hiba:** időtartamnál az egyéni mezőbe írt `1:30` eddig 2 percnek számított. Most 1 óra 30 perc (óó:pp).
 
+## Tasks fül és Stats összevonás (10. mérföldkő, 2026-12-21)
+
+- **Navigáció:** Today, Records, Stats, **Tasks**, More. Az Insights megszűnt mint külön fül: a **Stats** fül tetején
+  **Habits | Health** választó van (`#/stats/habits`, `#/stats/health`, egy éjszaka: `#/stats/health/night/<dátum>`).
+  A puszta `#/stats` az utoljára nyitott nézetet mutatja. A régi `#/insights/...` címek átirányítanak (könyvjelzők,
+  régi linkek). A Today alváskártyája továbbra is az egy éjszakás nézetet nyitja.
+- **Tasks fül** (most: ismétlődő teendők, „Upkeep”; később ide jönnek az egyszeri teendők és projektek, 14.):
+  - Lista esedékesség szerint: **Due** (lejárt: piros, „3 days late”; hamarosan: sárga, „Due today”, „In 2 days”) és
+    **Coming up** (halványabb, „In 3 weeks”). Soronként: gyakoriság, mikor csináltad utoljára, **Done** gomb (ma, egy
+    koppintás, visszavonható). Telefonon a státusz a név alá kerül.
+  - Részletek (sorra koppintva): elvégzés ma vagy egy választott napon, hányszor és mióta, a tényleges átlagos gyakoriság
+    a tervezetthez képest, előzmények (dátum, hány nappal az előző után, törlés visszavonással), jegyzet, Edit.
+  - Szerkesztő: név, „Every N days / weeks / months”, utoljára mikor (Today / Earlier + dátum / Not yet; csak új
+    teendőnél), terület (szín), ikon (a háztartási ikonok elöl: olló, ing, mosógép, fürdő, autó, mancs, sztetoszkóp…),
+    jegyzet, Delete. Üres fülön 4 példa (növényöntözés, ágynemű, hajvágás, fogorvos).
+  - **Today-sor:** „2 tasks due (1 late)” a nevekkel, csak ha valami ma esedékes vagy lejárt; a Tasks fül alján
+    kikapcsolható (szinkronizál).
+- **Adat:** nincs új tábla és backend-változás (trackerek + bejegyzések, `every` mező). A Sheet „Trackers” lapján a
+  teendő `check` típusként látszik, gyakoriság nélkül (a gyakoriság oszlopa a következő backend-frissítéssel jöhet).
+  Egy még nem frissült app a teendőket nem teszi ki a Today-re (`showOnToday: false`), de a régi Stats scoreboardon
+  átmenetileg megjelenhetnek.
+- **Demó:** 6 minta-teendő 6 hónapnyi előzménnyel (egy lejárt, kettő hamarosan esedékes); egy régebbi demó egyszer megkapja.
+- **Ellenőrizve:** tsc, production build; böngészőben demó és saját mód, laptop és telefon méret: Done és előzmény-törlés,
+  elvégzés tegnapra, új teendő korábbi dátummal (2 havonta → helyesen 11 napja lejárt), „Not yet”, példából indított
+  új teendő, szerkesztés és törlés, a Today-sor be- és kikapcsolása, a Habits | Health váltó, a `#/stats` emlékezete és
+  az `#/insights/night` átirányítás. Konzolhiba nem volt.
+
 ## Stats és Insights (3. mérföldkő)
+
+2026-12-21 óta az Insights a Stats fül **Health** nézete (`#/stats/health`); az alábbi leírás az eredeti állapot.
 
 - **Stats** (`#/stats`): időtartam-szűrő, fő szám (rögzített idő az előző időszakhoz képest), csempék (szokásteljesítés,
   aktív napok, leghosszabb futó széria), alatta widgetek. **Customize** gomb: widget fel/le, fél/teljes szélesség,

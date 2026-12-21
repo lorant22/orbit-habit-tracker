@@ -9,10 +9,11 @@ import { addEntry, setRating, startTimer, stopTimer, toggleCheck } from '../lib/
 import { addDays, prettyDate, relativeDayLabel, weekdayName } from '../lib/dates'
 import { ringHabits } from '../lib/analytics'
 import { fmtClock, fmtMinutes } from '../lib/format'
-import { useAreas, useEntriesFrom, useHealthDay, useIsDesktop, useNow, useRunningTimers, useToday, useTrackers } from '../lib/hooks'
+import { useAreas, useEntriesFrom, useEntriesOfKinds, useHealthDay, useIsDesktop, useNow, usePrefs, useRunningTimers, useToday, useTrackers, useUpkeep } from '../lib/hooks'
 import { activeMs, aggregate, goalProgress, isDefaultDone, isDoneFor, isPaused, isRunning, minutesByArea, streak, type DayMap } from '../lib/stats'
 import { colorOf, useTheme } from '../lib/theme'
 import type { Entry, HealthDay, Tracker } from '../lib/types'
+import { byDue, upkeepState } from '../lib/upkeep'
 
 export function Today() {
   useTheme() // re-render on theme change (colours are resolved in JS for some elements)
@@ -87,11 +88,12 @@ export function Today() {
           </b>{' '}
           habits done
         </div>
-        <a className="faint summary-link" href="#/stats">
+        <a className="faint summary-link" href="#/stats/habits">
           Stats <UI.ChevronRight size={15} />
         </a>
       </section>
 
+      {isToday && <UpkeepDue t0={todayIso} />}
       <LastNight date={date} isToday={isToday} />
 
       {running.length > 0 && (
@@ -229,13 +231,36 @@ export function Today() {
   )
 }
 
+/** One line when a chore of the Tasks tab is due today or late (can be switched off on the Tasks tab). */
+function UpkeepDue({ t0 }: { t0: string }) {
+  const prefs = usePrefs()
+  const chores = useUpkeep()
+  const ids = useMemo(() => (chores ?? []).map((c) => c.id), [chores])
+  const entries = useEntriesOfKinds(ids)
+  if (!prefs.upkeepOnToday || !chores?.length || !entries) return null
+  const due = chores.map((t) => ({ t, s: upkeepState(t, entries, t0) })).filter((r) => r.s.daysLeft <= 0).sort(byDue)
+  if (!due.length) return null
+  const late = due.filter((r) => r.s.daysLeft < 0).length
+  const label = `${due.length} ${due.length === 1 ? 'task' : 'tasks'} due${late ? ` (${late} late)` : ''}`
+  return (
+    <a className={`card upkeep-today${late ? ' late' : ''}`} href="#/tasks" aria-label={`${label}: ${due.map((r) => r.t.name).join(', ')}. Open Tasks`}>
+      <span className="ut-icon">{late ? <UI.Alert size={20} /> : <UI.CalendarClock size={20} />}</span>
+      <div className="grow" style={{ minWidth: 0 }}>
+        <b>{label}</b>
+        <div className="faint ut-names">{due.map((r) => r.t.name).join(', ')}</div>
+      </div>
+      <UI.ChevronRight size={18} className="faint" />
+    </a>
+  )
+}
+
 type StageKey = keyof Pick<HealthDay, 'deepMin' | 'lightMin' | 'remMin' | 'awakeMin'>
 
 /** The night that ended on `date` (health rows are dated by wake-up day). Hidden when there is none. */
 function LastNight({ date, isToday }: { date: string; isToday: boolean }) {
   const h = useHealthDay(date)
   if (!h || h.sleepMin === undefined) return null
-  // same order and colours as the Insights sleep-stage chart
+  // same order and colours as the sleep-stage chart in Stats → Health
   const stages: { k: StageKey; label: string; color: string }[] = [
     { k: 'deepMin', label: 'Deep', color: colorOf('violet') },
     { k: 'lightMin', label: 'Light', color: colorOf('teal') },
@@ -247,7 +272,7 @@ function LastNight({ date, isToday }: { date: string; isToday: boolean }) {
   const from = clock(h.sleepStart)
   const to = clock(h.sleepEnd)
   return (
-    <a className="card last-night" href={`#/insights/night/${date}`} aria-label={`${isToday ? 'Last night' : 'That night'}: ${fmtMinutes(h.sleepMin)} asleep. Open this night in Insights`}>
+    <a className="card last-night" href={`#/stats/health/night/${date}`} aria-label={`${isToday ? 'Last night' : 'That night'}: ${fmtMinutes(h.sleepMin)} asleep. Open this night in Stats → Health`}>
       <UI.Moon size={18} className="ln-icon" />
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>

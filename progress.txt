@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-21 (9. mérföldkő, Célok: élesben, a backend 2-vel együtt)
+Utolsó frissítés: 2026-12-21 (10. mérföldkő, Tasks fül + Stats/Health összevonás: kész helyben, feltöltésre vár)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -96,16 +96,28 @@ HOL TART
     "version":2-t ad; clasp kijelentkeztetve). Új engedély nem kellett, a Health script nem változott.
     A Goals lap az első szinkronnál jön létre az Orbit DB-ben.
 
+- Számozás 2026-12-21-től: 10. ismétlődő teendők, 11. napló, 12. képernyőidő, 13. összefüggés-labor,
+  14–18. teendők/jegyzetek/Notion/Claude/napi tervező (ROADMAP.md).
+- 10. mérföldkő (Tasks fül, Stats + Health) KÉSZ helyben, 2026-12-21 (részletek: v1/README.md „Tasks fül”):
+  - Fülek: Today, Records, Stats, Tasks, More. Az Insights a Stats „Health” nézete; a régi #/insights címek
+    átirányítanak.
+  - Tasks: ismétlődő teendők esedékesség szerint (lejárt / hamarosan / később), Done egy koppintással,
+    részletek előzményekkel, szerkesztő; Today-sor, ha valami esedékes (kikapcsolható).
+  - Backend-változás nem kellett (trackerek `every` mezővel).
+  - Ellenőrizve: tsc, build, böngésző (demó és saját mód, laptop és telefon).
+  - Commit helyben; a push a felhasználó engedélyére vár.
+
 KÖVETKEZŐ LÉPÉSEK
-1. Telefonon: egy cél felvétele, és hogy a szinkron után megjelenik-e a „Goals” lap az Orbit DB-ben.
+1. A 10. mérföldkő feltöltése (engedéllyel). Utána telefonon: Tasks fül, egy saját teendő, a Today-sor.
+2. Telefonon: egy cél felvétele, és hogy a szinkron után megjelenik-e a „Goals” lap az Orbit DB-ben.
    Ha egy eszköz „The backend is newer than this app” hibát ír: az appot be kell zárni és újranyitni.
-2. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
+3. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
    „Keep the screen on” kikapcsolása. Megjelennek-e a vonalgrafikonok koppintás nélkül.
-3. Következő mérföldkő (javaslat): ismétlődő teendők a Tasks fülön (+ Stats/Insights összevonás) → napló →
-   iPhone képernyőidő → Összefüggés-labor. Nyitott: a sorrend, és legyen-e lejárt-teendő sor a Today-en.
-4. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
+4. Következő: 11. Napló (új „Journal” lap, backend-frissítés kell; vele jöhet a Trackers lap gyakoriság-oszlopa).
+   Utána 12. iPhone képernyőidő → 13. Összefüggés-labor.
+5. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
-5. Utána a ROADMAP 12–16. (teendők, jegyzetek, Notion, Claude, napi tervező).
+6. Utána a ROADMAP 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
 - npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).
