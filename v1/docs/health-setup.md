@@ -112,7 +112,7 @@ Ez egyirányú lépés: az Apps Script alapértelmezett projektjére nem lehet v
 `npm --prefix v1/backend run login`. Utána Claude:
 
 - **Orbit backend:** `npm --prefix v1/backend run push`, majd
-  `npx --prefix v1/backend clasp update-deployment <deploymentId> --description "…"`. Ez új verziót tesz a
+  `npm --prefix v1/backend run redeploy -- <deploymentId> --description "…"`. Ez új verziót tesz a
   meglévő web app címe mögé, így a címed és a kapcsolódási kódod nem változik.
 - **Orbit Health (első alkalommal):** egy üres mappában `clasp create-script --type standalone --title "Orbit Health"`.
   Utána a kapott `scriptId` egy `v1/backend/health/.clasp.json` fájlba kerül (`"rootDir": "."`). Ez a fájl nincs

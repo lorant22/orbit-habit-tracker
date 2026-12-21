@@ -92,13 +92,14 @@ A `v1/backend` mappában, PowerShellben:
 ```powershell
 npm --prefix v1/backend run login
 npm --prefix v1/backend run push
-npx --prefix v1/backend clasp update-deployment <deploymentId> --description "Orbit backend vX"
+npm --prefix v1/backend run redeploy -- <deploymentId> --description "Orbit backend vX"
 npm --prefix v1/backend run push:health
 npm --prefix v1/backend run logout
 ```
 
 A cím ugyanaz marad. A `<deploymentId>` a `npm --prefix v1/backend run deployments` kimenetében látszik (nem a
-`@HEAD` sor). A `push:health` az Orbit Health scriptet frissíti (annak nincs web appja, így
+`@HEAD` sor). A `npx --prefix v1/backend clasp …` alak a repó gyökeréből nem működik („Project settings not found”),
+mert a clasp az aktuális mappában keresi a `.clasp.json`-t; az `npm run` a `v1/backend` mappában futtatja. A `push:health` az Orbit Health scriptet frissíti (annak nincs web appja, így
 deployment sem kell hozzá). Új jogosultság esetén az adott script `setup()`, illetve `setupHealth()`
 függvényének újbóli futtatásával kell engedélyezni. A Google Health beállítása: [health-setup.md](health-setup.md).
 
@@ -109,6 +110,7 @@ függvényének újbóli futtatásával kell engedélyezni. A Google Health beá
   A frissítés után az első szinkron feltölti őket.
 - Ha egy eszközön még a régi app fut, az új backend után ezt írja: „The backend is newer than this app”. Az app újratöltése
   (iPhone-on bezárás és újranyitás) megoldja.
+- Élesítve 2026-12-21 (a web app 4. verziója, „Orbit backend v2 (M9 goals)”); a ping `"version":2`-t ad.
 
 ## Fejlesztés és tesztek (helyben, Google nélkül)
 

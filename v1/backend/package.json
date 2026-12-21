@@ -10,7 +10,8 @@
     "logout": "clasp logout",
     "push": "clasp push --force",
     "push:health": "cd health && clasp push --force",
-    "deployments": "clasp list-deployments"
+    "deployments": "clasp list-deployments",
+    "redeploy": "clasp update-deployment"
   },
   "devDependencies": {
     "@google/clasp": "^3.4.1"
