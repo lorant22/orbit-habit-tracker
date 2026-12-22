@@ -121,7 +121,8 @@ függvényének újbóli futtatásával kell engedélyezni. A Google Health beá
   a Data and sync alatt jelzi. A frissítés után az első szinkron feltölti őket.
 - A naplóban személyes szöveg van: ugyanott tárolódik, mint minden más (a saját Drive-od, „Orbit DB” és a heti
   mentések), és ugyanúgy csak a scripted és te látod.
-- Ugyanaz a parancssor, mint fent; leírásnak pl. `--description "Orbit backend v3 (M11 journal)"`.
+- Élesítve 2026-12-22 (a web app 5. verziója, „Orbit backend v3 (M11 journal)”); a ping `"version":3`-at ad.
+  A `deployments` lista közvetlenül a frissítés után még a régi verziót mutathatja; a ping a mérvadó.
 
 ## Fejlesztés és tesztek (helyben, Google nélkül)
 

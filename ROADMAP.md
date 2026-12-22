@@ -192,7 +192,7 @@ A Sheet „Trackers” lapján a gyakoriság az „Every” oszlopban látszik (
   A Today-en nem jelennek meg.
 - **Today-sor:** egy apró sor, csak ha valami ma esedékes vagy lejárt (pl. „2 tasks due (1 late)”); kikapcsolható.
 
-### Napló (Journal) – ✅ 11. mérföldkő (kész helyben 2026-12-21; a backend 3 élesítése vár)
+### Napló (Journal) – ✅ 11. mérföldkő (élesben 2026-12-22, a backend 3-mal együtt)
 A megvalósítás eltérései: saját fül helyett Today-sor + More → Journal (a Today-sor kikapcsolható); a kontextus a
 check-in értékeken és az alváson túl a szokásokat és a rögzített időt is mutatja.
 - **Napi bejegyzés:** szabad szöveg, opcionális rovatokkal (Gondolatok / Érzések / Tervek; ki-be kapcsolhatók).

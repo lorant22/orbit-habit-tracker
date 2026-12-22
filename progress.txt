@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-21 (11. mérföldkő, Napló: kész helyben, commit után push és backend 3 élesítése vár)
+Utolsó frissítés: 2026-12-22 (11. mérföldkő, Napló: élesben, a backend 3-mal együtt)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -114,7 +114,10 @@ HOL TART
     kapcsolóval a régi backendet játssza (launch.json: orbit-backend-dev-old).
   - Az app a naplót csak 3-as backendnek küldi; addig az eszközön vár, és ezt jelzi.
   - Ellenőrizve: tsc, build, böngésző (demó és saját mód, laptop és telefon, régi → frissített helyi backend).
-  - Még NINCS feltöltve (push) és a backend 3 NINCS élesítve – mindkettőhöz a felhasználó jóváhagyása kell.
+  - App feltöltve 2026-12-22 (0fae0bc), a GitHub Pages kirakás sikeres, az élő bundle-ben benne van a Napló.
+  - Backend 3 élesítve 2026-12-22 (clasp push + update-deployment, a web app 5. verziója; a ping "version":3-at ad;
+    a hibás kulcsot elutasítja; clasp kijelentkeztetve). Új engedély nem kellett, a Health script nem változott.
+    A Journal lap és az Every oszlop az első szinkronnál jön létre az Orbit DB-ben (élesben még nem ellenőrizve).
 
 KÖVETKEZŐ LÉPÉSEK
 1. Telefonon: Tasks fül, egy saját teendő, a Today-sor; a Stats Habits | Health váltója.
@@ -122,9 +125,8 @@ KÖVETKEZŐ LÉPÉSEK
    Ha egy eszköz „The backend is newer than this app” hibát ír: az appot be kell zárni és újranyitni.
 3. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
    „Keep the screen on” kikapcsolása. Megjelennek-e a vonalgrafikonok koppintás nélkül.
-4. 11. Napló: push (jóváhagyással), majd backend 3 élesítése (a felhasználó: npm --prefix v1/backend run login,
-   utána push + redeploy, v1/docs/sync-setup.md „Frissítés a 11. mérföldkőhöz”). Telefonon: egy bejegyzés, és hogy
-   megjelenik-e a „Journal” lap az Orbit DB-ben. Utána 12. iPhone képernyőidő → 13. Összefüggés-labor.
+4. Telefonon: egy naplóbejegyzés, és hogy a szinkron után megjelenik-e a „Journal” lap az Orbit DB-ben (és az
+   „Every” oszlop a „Trackers” lapon). Utána 12. iPhone képernyőidő → 13. Összefüggés-labor.
 5. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
 6. Utána a ROADMAP 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező).
