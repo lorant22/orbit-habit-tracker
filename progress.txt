@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-23 (12. mérföldkő, iPhone képernyőidő: az app és a backend 4 élesben, a telefonos parancs beállítása vár)
+Utolsó frissítés: 2026-12-23 (12. mérföldkő, iPhone képernyőidő: élesben, a telefonos parancs is; 13/A összefüggés-labor: kész, feltöltve)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -50,7 +50,7 @@ HOL TART
   A web app címét a `npx clasp list-deployments` mutatja (v1/backend-ben); szándékosan nincs a repóban.
 - 2026-12-10: a felhasználó lefuttatta a setup()-ot (létrejött az Orbit mappa és az „Orbit DB” Sheet),
   és csatlakoztatta a laptopot. Az élő web app válasza: ready:true.
-- Valódi Google Health adat: alvás, pulzus, HRV, SpO2, légzés, bőrhő, lépés (2026-12-15). Összefüggés-labor még nincs.
+- Valódi Google Health adat: alvás, pulzus, HRV, SpO2, légzés, bőrhő, lépés (2026-12-15).
 - Git: main, origin = https://github.com/lorant22/orbit-habit-tracker (publikus).
   ÉLES app: https://lorant22.github.io/orbit-habit-tracker/ (minden main push után ~2 perc alatt frissül).
   Commit-szerző: GitHub noreply cím (a személyes e-mail nem kerül a publikus előzményekbe).
@@ -125,11 +125,17 @@ HOL TART
   - Ellenőrizve: tsc, build, böngésző (demó és saját mód, laptop és telefon, régi → frissített helyi backend).
   - A backend 4 ÉLESBEN 2026-12-23 óta (a ping 4-es verziót ad, kulcs nélkül minden kérés „unauthorized”). Élesítés előtt
     bekerült az iOS 27 valódi formája, a „Messenger (51m)” (72 teszt).
-  - A teljes parancs a telefonon még NEM futott végig.
+  - A telefonos parancs beállítva (iOS 27.0.1): az első futás 3 napot írt be, kihagyott sor nélkül.
+- 13/A mérföldkő (Összefüggés-labor) KÉSZ helyben, 2026-12-23 (részletek: v1/README.md „Összefüggés-labor”):
+  - Stats → Health: „What affects your sleep” és „What sleep does to your day”, tényezőnként saját oldal; a régi
+    „Habits and your sleep” helyén. Csak app, a backend nem változott.
+  - A képernyőidő jobban látszik: csempe a Health tetején, link a Data and sync kártyán, „Phone the day before” az 1D nézetben.
+  - Ellenőrizve: tsc, build, 15 új teszt (v1/app: npm test), 72 háttérteszt, böngésző (demó és saját mód, laptop és telefon).
+  - Feltöltve 2026-12-23 (a felhasználó jóváhagyásával).
 
 KÖVETKEZŐ LÉPÉSEK
-0. 12. mérföldkő: a parancs a telefonon a
-   v1/docs/screen-setup.md szerint: kulcs az appból, első futtatás 3 nappal, egyszer 28 nappal, majd a 0:30-as időzítés.
+0. 12. mérföldkő: 2026-12-24 reggel ellenőrizni, hogy a 0:30-as futás magától lement-e (More → Data and sync →
+   iPhone screen time: az utolsó jelentés ideje). Leírás: v1/docs/screen-setup.md.
    A művelet menüi iOS 27.0.1-en: Today, Yesterday, This week, Last week, This month, Specified day, in between.
 1. Telefonon: Tasks fül, egy saját teendő, a Today-sor; a Stats Habits | Health váltója.
 2. Telefonon: egy cél felvétele, és hogy a szinkron után megjelenik-e a „Goals” lap az Orbit DB-ben.
@@ -137,10 +143,11 @@ KÖVETKEZŐ LÉPÉSEK
 3. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
    „Keep the screen on” kikapcsolása. Megjelennek-e a vonalgrafikonok koppintás nélkül.
 4. Telefonon: egy naplóbejegyzés, és hogy a szinkron után megjelenik-e a „Journal” lap az Orbit DB-ben (és az
-   „Every” oszlop a „Trackers” lapon). A 12. után a 13. Összefüggés-labor jön.
+   „Every” oszlop a „Trackers” lapon).
 5. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
-6. Utána a ROADMAP 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező).
+6. 13/B gyorsrögzítés telefonról (NFC, Siri, Action button; backend 5, új kulcs): csak külön jóváhagyással.
+7. Utána a ROADMAP 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
 - npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).
@@ -158,5 +165,5 @@ FONTOS FÁJLOK
 - .github/workflows/deploy.yml – automatikus kirakás GitHub Pages-re
 
 FUTTATÁS
-  cd v1/app ; npm install ; npm run dev   → http://localhost:5173
+  cd v1/app ; npm install ; npm run dev   → http://localhost:5173 ; npm test → a labor tesztjei
   cd v1/backend ; npm install ; npm test  → háttértesztek; npm run dev → helyi háttér (127.0.0.1:8787)

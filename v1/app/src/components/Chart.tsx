@@ -241,10 +241,11 @@ export function RingStat({
   )
 }
 
-/** Stat tile: label · value · optional delta (direction × whether up is good) · optional sparkline. */
-export function StatTile({ label, value, unit, delta, deltaGood, hint, icon }: { label: string; value: string; unit?: string; delta?: string; deltaGood?: boolean | null; hint?: string; icon?: ReactNode }) {
+/** Stat tile: label · value · optional delta (direction × whether up is good). With onClick it is a button. */
+export function StatTile({ label, value, unit, delta, deltaGood, hint, icon, onClick }: { label: string; value: string; unit?: string; delta?: string; deltaGood?: boolean | null; hint?: string; icon?: ReactNode; onClick?: () => void }) {
+  const Box = onClick ? 'button' : 'div'
   return (
-    <div className="card stat-tile">
+    <Box className="card stat-tile" onClick={onClick}>
       <div className="stat-label">
         {icon}
         {label}
@@ -265,7 +266,7 @@ export function StatTile({ label, value, unit, delta, deltaGood, hint, icon }: {
           {hint && <span className="faint">{hint}</span>}
         </div>
       )}
-    </div>
+    </Box>
   )
 }
 

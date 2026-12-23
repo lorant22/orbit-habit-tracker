@@ -177,7 +177,7 @@ export function ScreenApp({ name }: { name: string }) {
 
   return (
     <div>
-      <SubHead eyebrow="Screen time" title={name} back="stats/health" />
+      <SubHead eyebrow="Screen time" title={name} back="stats/health/screen" />
       <div className="filter-row">
         <Seg<RangeId> label="Time range" value={range} onChange={setRange} options={RANGES.filter((r) => r.id !== '7d').map((r) => ({ value: r.id, label: r.label }))} />
       </div>

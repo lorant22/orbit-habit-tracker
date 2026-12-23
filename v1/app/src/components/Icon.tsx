@@ -120,7 +120,7 @@ export const UI = {
   Cloud, CloudOff, Command, Download, Ellipsis, GripVertical, House, LayoutGrid, List, Minus, Orbit, Paintbrush,
   Pause, Pencil, Play, Plus, RefreshCw, Repeat, Search, Settings, Sparkles, Square, SunMoon, Trash, TrendingDown,
   TrendingUp, Trophy, Undo2, Upload, X, Flame, Timer, Moon, Save, ChevronDown, Maximize, ListChecks, HeartPulse,
-  CalendarClock, CalendarCheck, Clock, Alert: CircleExclamationPoint,
+  CalendarClock, CalendarCheck, Clock, Smartphone, Alert: CircleExclamationPoint,
 }
 
 export function Icon({ name, size = 20, strokeWidth = 2, className }: { name: string; size?: number; strokeWidth?: number; className?: string }) {

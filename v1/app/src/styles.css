@@ -923,3 +923,36 @@ a.cal-day:hover { background: color-mix(in srgb, var(--text) 7%, transparent); c
 .key-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .key-row .grow { min-width: 0; }
 .key-row b { font-weight: 600; }
+
+/* sleep lab (milestone 13) */
+#screen, #lab { scroll-margin-top: 12px; }
+button.stat-tile { text-align: left; align-items: stretch; font: inherit; color: inherit; cursor: pointer; }
+.overview:has(> .ring-stats) .tile-grid.four { margin-bottom: 0; }
+.lab-list, .lab-rows { list-style: none; margin: 10px 0 0; padding: 0; }
+.lab-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 6px; margin: 0 -6px; border-radius: 10px; color: inherit; text-decoration: none; font-size: 14px; }
+.lab-list a:hover, .lab-rows button:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.lab-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lab-name svg { flex: none; color: var(--text-3); }
+.lab-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-diff { font-weight: 700; white-space: nowrap; }
+.lab-note { color: var(--text-2); font-size: 12.5px; }
+.lab-list .lab-note { grid-column: 1 / -1; }
+.lab-plot { position: relative; grid-column: 1 / -1; height: 16px; }
+.lab-plot i { position: absolute; display: block; }
+.lab-zero { left: 50%; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--text) 32%, transparent); }
+.lab-range { top: 6px; height: 4px; border-radius: 2px; }
+.lab-dot { top: 2px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.lab-measures { margin-bottom: calc(var(--d) * 12px); }
+.lab-verdict { margin: 14px 2px; font-size: 15px; line-height: 1.5; }
+.lab-rows li { border-top: 1px solid var(--line); }
+.lab-rows li:first-child { border-top: 0; }
+.lab-rows li:not(:has(button)), .lab-rows button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; width: 100%; padding: 9px 0; text-align: left; font: inherit; font-size: 14px; color: inherit; }
+.lab-rows .lab-note { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  .overview:has(> .ring-stats) .tile-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lab-list a { grid-template-columns: minmax(150px, 1.1fr) minmax(180px, 1.6fr) 96px 220px; gap: 16px; padding: 8px 6px; }
+  .lab-list .lab-plot { grid-column: 2; grid-row: 1; }
+  .lab-list .lab-diff { grid-column: 3; text-align: right; }
+  .lab-list .lab-note { grid-column: 4; }
+  .lab-list .lab-note.end { grid-column: 2 / -1; }
+}

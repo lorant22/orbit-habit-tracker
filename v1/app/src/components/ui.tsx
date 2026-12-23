@@ -104,8 +104,15 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  // on a phone a long row scrolls sideways: keep the chosen one in sight (without moving the page)
+  useEffect(() => {
+    const el = box.current
+    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2
+  }, [value])
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <div className="seg" role="group" aria-label={label} ref={box}>
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}

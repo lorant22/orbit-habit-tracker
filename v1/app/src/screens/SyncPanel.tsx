@@ -361,7 +361,8 @@ function ScreenSection({ s }: { s: SyncStatus }) {
       <p className="faint" style={{ fontSize: 13, margin: '2px 0 0' }}>
         {on && heard ? (
           <>
-            {st.latest ? `Latest day: ${weekdayName(st.latest, true)} ${prettyDate(st.latest)}` : 'No day received yet'} · last report {ago(heard, now)}
+            {st.latest ? `Latest day: ${weekdayName(st.latest, true)} ${prettyDate(st.latest)}` : 'No day received yet'} · last report {ago(heard, now)} ·{' '}
+            <a href="#/stats/health/screen">see it under Stats → Health</a>
           </>
         ) : on ? (
           <>The key is ready. Finish the shortcut on your iPhone ({guide}) and run it once.</>

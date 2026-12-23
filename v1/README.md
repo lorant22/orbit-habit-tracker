@@ -18,8 +18,9 @@ Az app felülete angol, a dokumentáció magyar.
 | 9 | **Célok** a Records fülön: rekord-, összeg- és lépéses célok, határidő és tervezett ütem, kapcsolt szokások, Past goals | ✅ élesben (app 2026-12-20, backend 2 2026-12-21) |
 | 10 | **Tasks fül** (ismétlődő teendők) + a Stats és az Insights összevonása (Habits \| Health) | ✅ élesben (2026-12-21) |
 | 11 | **Napló** (Journal): napi bejegyzés rovatokkal, aznapi kontextus, naptár, keresés, írási széria | ✅ élesben (app és backend 3: 2026-12-22) |
-| 12 | **iPhone képernyőidő**: éjszakai Shortcuts-parancs, saját kulcs, napi összeg, top appok, app-oldal | ✅ az app és a backend 4 élesben (2026-12-23); a telefonos parancs beállítása vár |
-| 13 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
+| 12 | **iPhone képernyőidő**: éjszakai Shortcuts-parancs, saját kulcs, napi összeg, top appok, app-oldal | ✅ élesben (2026-12-23), a telefonos parancs is |
+| 13/A | **Összefüggés-labor**: mi hat az alvásodra, és az alvás a napodra; tényezőnként saját oldal | ✅ kész, feltöltve (2026-12-23) |
+| 13/B | Gyorsrögzítés telefonról (Shortcuts, NFC, Siri) | ⏳ külön jóváhagyással |
 
 A számozás 2026-12-21-én változott: a 10–11. (képernyőidő, összefüggés-labor) 12–13. lett, a távlati terv 14–18.
 
@@ -35,14 +36,16 @@ npm run dev
 - iPhone-on ugyanazon a wifin: `http://<laptop-IP>:5173` (a Vite kiírja a címet). Így csak nézegetni
   lehet; telepíthető appként (Főképernyőhöz adás) HTTPS kell, vagyis majd a GitHub Pages-es változat.
 - Éles build: `npm run build` → `v1/app/dist/` (generált, törölhető).
+- Tesztek (a labor statisztikája): `npm test` a `v1/app` mappában.
 - Ikonok újragenerálása: `python scripts/make_icons.py` (Pillow kell).
 
 ## Mappák – mi fontos, mi törölhető
 
 | Útvonal | Mi ez | Törölhető? |
 |---------|-------|------------|
-| `app/src/lib/` | Adatmodell, adatbázis, statisztika, elemzések (`analytics.ts`), grafikon-alapok (`charts.ts`), dashboard-elrendezés, gyorsbevitel-értelmező, témamotor (`theme.ts`), design-változatok és A/B (`design.ts`), Drive-szinkron (`sync.ts`) | **nem**, ez a mag |
+| `app/src/lib/` | Adatmodell, adatbázis, statisztika, elemzések (`analytics.ts`), összefüggés-labor (`lab.ts`, `labmath.ts`), grafikon-alapok (`charts.ts`), dashboard-elrendezés, gyorsbevitel-értelmező, témamotor (`theme.ts`), design-változatok és A/B (`design.ts`), Drive-szinkron (`sync.ts`) | **nem**, ez a mag |
 | `app/src/components/`, `app/src/screens/` | Felület (grafikon-widgetek: `components/widgets.tsx`, `components/Chart.tsx`; a Stats Health nézete a régi nevén `screens/Insights.tsx`) | nem |
+| `app/test/` | A labor tesztjei (`npm test`) | nem (fejlesztéshez kell) |
 | `app/public/` | App ikonok (a `scripts/make_icons.py` generálja) | újragenerálható |
 | `app/dist/`, `app/node_modules/` | Generált | igen |
 | `backend/src/` | Apps Script háttér, „Orbit backend” (Sheet-adatbázis, szinkron, mentés, egészségsorok és képernyőidő fogadása); `npm run push` | **nem** |
@@ -135,9 +138,7 @@ npm run dev
 - Időtartamok: 7D / 30D / 90D / 1Y; a vödrözés automatikus: ≤31 nap napi, ≤120 nap heti, fölötte havi oszlopok.
   Az összehasonlítás mindig az előző ugyanilyen hosszú időszakkal történik.
 - Egészségadat párosítása: a HealthDay sor az **ébredés napjára** van datálva, így a „d” nap szokása a „d+1” sorral párosul.
-- „Habits and your sleep” (Stats → Health): az utolsó 12 hónapban a szokásos nap utáni éjszaka átlaga vs. a szokás nélküli napok utáni éjszaka.
-  Csak akkor jelenik meg egy szokás, ha mindkét oldalon legalább 6 éjszaka van; a ±3%-on belüli eltérés szürke („nincs valódi különbség”).
-  Ez korreláció, nem ok-okozat; a rendes összefüggés-labor (késleltetés, mintaszám, konfidencia) a 13. mérföldkő.
+- A korai „Habits and your sleep” nézet helyén 2026-12-23 óta az összefüggés-labor van (lásd „Összefüggés-labor”).
 - Napló: egy bejegyzés legfeljebb **30 000 karakter** (`MAX_JOURNAL_CHARS`, a rovatokkal együtt), és a tárolt JSON
   legfeljebb **39 000** (`MAX_JOURNAL_JSON`; a sortörés és az idézőjel JSON-ban 2 karakter, a backend 40 000 fölött szó
   nélkül eldobná). Mentés **700 ms** gépelési szünet után (`SAVE_MS`), és azonnal, ha elhagyod az oldalt vagy az appot.
@@ -181,7 +182,7 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
     - vonalnál mindkét vég a látható adathoz igazodik (`scale: true`);
     - a 100%-os „share” nézet marad 0–100;
     - a Mood/Energy vonal az 1–5 tartományon belül szűkül.
-  - Ahol a jelmagyarázat csak színkulcs (Habits and your sleep), ott `staticLegend`.
+  - Ahol a jelmagyarázat csak színkulcs (a labor kártyái), ott `staticLegend`.
   - Szabály új grafikonhoz: a jelmagyarázat címkéje egyezzen a sorozat nevével.
 - **Szokásbeállítások** (szerkesztő):
   - *One-tap amount*: időnél és darabnál egy koppintás ennyit rögzít. A hosszú nyomás (asztalon jobb klikk) megnyitja a részleteket.
@@ -331,6 +332,8 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
 - **Hol látszik:** Stats → Health → **Screen time**: az utolsó 7 lezárt nap átlaga és a változás az előző héthez képest (mindkét
   hétben legalább 4 nap adat kell hozzá), oszlopok a választott időtartamra, a legtöbbet használt appok. Egy appra koppintva
   (`#/stats/health/app/<név>`) a saját trendje, aránya, leghosszabb napja és a hét napjai szerinti átlaga.
+  2026-12-23 óta könnyebb megtalálni: a Health nézet tetején „Screen time” csempe (koppintásra a kártyára ugrik), link a
+  More → Data and sync kártyáján (`#/stats/health/screen`), az 1D nézetben pedig „Phone the day before”.
 - **Beállító kártya:** More → Data and sync → iPhone screen time: Set up, Copy (cím, kulcs), New key, Turn off, utolsó jelentés.
   Két napnál régebbi jelentésnél és nem értett soroknál szól.
 - **Döntések:**
@@ -345,7 +348,35 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
   A helyi háttér `--old` kapcsolója most a 3-as backendet játssza; a `GET /__shortcut?days=28` az iPhone parancsát.
 - **Ellenőrizve:** tsc, production build, 72 háttérteszt; böngészőben demó (30D/90D/1Y, táblázat, app-oldal, laptop és telefon méret)
   és saját mód: régi backend → „needs a newer backend” → frissítés → Set up → 28 nap importja → szinkron → hibás sor jelzése →
-  New key (a régi kulcs elutasítva) → Turn off. Konzolhiba nem volt. **Valódi iPhone-nal még nincs kipróbálva.**
+  New key (a régi kulcs elutasítva) → Turn off. Konzolhiba nem volt. **Valódi iPhone-ról (iOS 27.0.1) is megérkezett az adat 2026-12-23-án** (3 nap, kihagyott sor nélkül);
+  az éjszakai automatikus futás első ellenőrzése 2026-12-24 reggel.
+
+## Összefüggés-labor (13/A mérföldkő, 2026-12-23)
+
+- **Hol:** Stats → Health, két kártya:
+  - **What affects your sleep:** szokások, 21:00 utáni munka/tanulás, telefonozás, lépések → a rá következő éjszaka (teljes alvás, mélyalvás,
+    REM, HRV, nyugalmi pulzus, lefekvés ideje).
+  - **What sleep does to your day:** több alvás / mélyalvás, korábbi lefekvés, magasabb HRV → aznapi check-in (hangulat, energia, stressz, fókusz).
+- **Tényező oldala** (`#/stats/health/lab/<tényező>/<mérőszám>`): a két átlag, a különbség, minden éjszaka egy pötty, csak hétköznap / csak
+  hétvége / a második éjszaka, és a többi mérőszám. A `#/stats/health/lab` a kártyához görget.
+- **Ítéletek:**
+  - *Clear*: a sok összehasonlítás ellenére is kilóg (Benjamini–Hochberg, 5%).
+  - *Maybe*: a 95%-os tartomány nem tartalmazza a nullát, de lehet véletlen is.
+  - *No clear difference*: a tartomány mindkét irányt megengedi.
+  - Kevés adat: „5 of 8 nights so far”. Legalább **8 éjszaka vele és 8 nélküle** kell (`MIN_NIGHTS`).
+- **Számolás** (`lib/labmath.ts`, tiszta függvények): hétköznap csak hétköznappal, hétvége (péntek és szombat éjszaka) csak hétvégével, a két
+  válasz súlyozva összevonva; Welch-féle szórás és t-eloszlás. Egy rész kimarad, ha valamelyik oldalán 3-nál kevesebb éjszaka van.
+- **Párosítás** (`lib/lab.ts`), az utolsó 12 hónap:
+  - Egy szokás „nélküli” nap csak az lehet, amikor bármit rögzítettél az Orbitban; a kihagyott napok ismeretlenek.
+  - A napok több mint 80%-án végzett időtartam- vagy darabszokásnál a szokásosnál több / kevesebb a kérdés (medián).
+  - Késői munka/tanulás: legalább 15 perc stopper 21:00 után a Work vagy a Study területen; az olvasás (`t-reading`) nem számít bele.
+    Kezdőidő nélküli bejegyzésnél a nap ismeretlen.
+  - Képernyőidő és lépés: a saját mediánod feletti napok a többivel szemben.
+- **Határok:** korreláció, nem ok-okozat (a kártya is kiírja). Az iPhone csak napi összeget ad, ezért a lefekvés előtti telefonozás hatása
+  külön nem látszik.
+- **Ellenőrizve:** 15 teszt: a t-eloszlás táblázati értékei, a hétvége nem téveszti meg, a beépített hatásokat jó mérettel és iránnyal
+  találja meg; hatás nélküli, generált életekben 2880 összevetésből 4 téves „Clear” (60 laborból 4-ben). Böngészőben demó (laptop, telefon,
+  sötét és világos téma), kevés adatos állapot, és saját mód helyi háttérrel (28 nap képernyőidő). Konzolhiba nem volt.
 
 ## Napló (11. mérföldkő, 2026-12-21)
 
@@ -391,8 +422,8 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
 - **Tracker-részletoldal** (`#/stats/t/<id>`, a scoreboardról vagy a tracker lap grafikon-ikonjáról): széria, legjobb széria
   (heti célnál hetekben), konzisztencia, összeg/átlag; naptár, trend, hét napjai, napszak, utolsó bejegyzések.
 - **Insights** (`#/insights`): átlagos alvás, mélyalvás, nyugalmi pulzus, HRV, lépés; alvásfázisok, alvásablak
-  (elalvás → ébredés, lefekvési idő szórása), RHR és HRV vonal 7 napos átlaggal, lépések, és a „Habits and your sleep” korai nézet
-  mérőszám-választóval. Demó módban generált alvásadat; valódi adat a 6. mérföldkőtől (Fitbit Air → Google Health).
+  (elalvás → ébredés, lefekvési idő szórása), RHR és HRV vonal 7 napos átlaggal, lépések, és egy korai „Habits and your sleep” nézet
+  (2026-12-23 óta a labor váltja). Demó módban generált alvásadat; valódi adat a 6. mérföldkőtől (Fitbit Air → Google Health).
 
 
 ## Design Lab (4. mérföldkő)

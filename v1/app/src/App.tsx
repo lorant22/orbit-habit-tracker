@@ -17,6 +17,7 @@ const Stats = lazy(() => import('./screens/Stats').then((m) => ({ default: m.Sta
 const TrackerStats = lazy(() => import('./screens/TrackerStats').then((m) => ({ default: m.TrackerStats })))
 const Insights = lazy(() => import('./screens/Insights').then((m) => ({ default: m.Insights })))
 const ScreenApp = lazy(() => import('./screens/ScreenTime').then((m) => ({ default: m.ScreenApp })))
+const LabPage = lazy(() => import('./screens/Lab').then((m) => ({ default: m.LabPage })))
 const GoalPage = lazy(() => import('./screens/GoalPage').then((m) => ({ default: m.GoalPage })))
 const Journal = lazy(() => import('./screens/Journal').then((m) => ({ default: m.Journal })))
 
@@ -51,15 +52,20 @@ function Shell() {
       content = sub === 'goal' && route[2] ? <GoalPage id={route[2]} /> : <Records openRecord={sub === 'r' ? route[2] : undefined} />
       break
     case 'stats': {
-      // #/stats/habits, #/stats/health(/night/<date>, /app/<name>), #/stats/t/<tracker>; bare #/stats opens the last view
+      // #/stats/habits, #/stats/health(/night/<date>, /app/<name>, /lab/<factor>/<measure>, /screen, /lab), #/stats/t/<tracker>; bare #/stats opens the last view
       const view = sub === 'habits' || sub === 'health' ? sub : lastStatsView()
       content =
         sub === 't' && route[2] ? (
           <TrackerStats id={route[2]} />
         ) : sub === 'health' && route[2] === 'app' && route[3] ? (
           <ScreenApp name={decode(route[3])} />
+        ) : sub === 'health' && route[2] === 'lab' && route[3] ? (
+          <LabPage factor={decode(route[3])} outcome={route[4] && decode(route[4])} />
         ) : view === 'health' ? (
-          <Insights night={sub === 'health' && route[2] === 'night' ? (route[3] ?? 'latest') : undefined} />
+          <Insights
+            night={sub === 'health' && route[2] === 'night' ? (route[3] ?? 'latest') : undefined}
+            jump={sub === 'health' && (route[2] === 'screen' || route[2] === 'lab') ? route[2] : undefined}
+          />
         ) : (
           <Stats />
         )

@@ -4,7 +4,8 @@ Az iPhone a képernyőidőt nem adja ki weboldalnak vagy szervernek, csak egy, a
 Ez a parancs minden éjjel elküldi az utolsó 3 nap app-perceit az Orbit backendnek. Egyszer kell beállítani.
 
 > **Állapot (2026-12-23):** a backend 4 élesben van. A művelet menüi és a lista formája („Messenger (51m)”) iOS 27.0.1-en,
-> képernyőkép alapján ellenőrizve. A teljes parancs a telefonon még nem futott végig.
+> képernyőkép alapján ellenőrizve. A teljes parancs
+> a telefonon lefutott (3 nap, kihagyott sor nélkül).
 
 ## Mi kell hozzá
 
@@ -59,13 +60,13 @@ Futtasd kézzel. Az iPhone engedélyt kér a képernyőidőhöz és a `script.go
 Jó válasz: `{"ok":true,"days":3,"written":3,"skipped":0}`.
 
 Az előzményhez írd át a Repeat számát `28`-ra, futtasd le egyszer, majd állítsd vissza `3`-ra. (Az iPhone kb. négy hetet
-őriz meg részletesen.) Utána az Orbitban: Sync now → Stats → Health → **Screen time**.
+őriz meg részletesen.) Utána az Orbitban: Sync now → Stats → Health: a felső „Screen time” csempe a **Screen time** kártyára ugrik.
 
 ## 4. Éjszakai automatizmus
 
-- **iOS 27:** a parancs szerkesztőjében adj hozzá *Time of Day* indítót: `0:30`, naponta.
+- **iOS 27:** a parancs szerkesztőjében (Edit) **Automation** → **Time of Day**: `0:30`, naponta.
 - **iOS 26:** Automation → **Time of Day**, `0:30`, Daily → **Run Immediately** → az *Orbit Screen Time* parancs.
-- Mindkettőnél: a parancs (i) gombja alatt, Privacy: **Allow Running When Locked** legyen bekapcsolva.
+- Mindkettőnél: a szerkesztő (i) gombja alatt, Privacy: **Allow Running When Locked** legyen bekapcsolva.
 
 Másnap a More → Data and sync alatt látszik, mikor jött az utolsó jelentés.
 

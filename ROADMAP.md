@@ -152,7 +152,7 @@ asztalon is.
 - Szinkron: új *Goals* lap az Orbit DB-ben (a háttér egyszeri frissítése).
 - „Később finomítunk rajta” – a felhasználó szerint a 3 típus jó kiindulás.
 
-### 12. iPhone képernyőidő (régen 10.) – ✅ az app és a backend 4 élesben (2026-12-23); a telefonos parancs beállítása vár
+### 12. iPhone képernyőidő (régen 10.) – ✅ kész és élesben (2026-12-23), a telefonos parancs is
 Terv jóváhagyva 2026-12-22. Megvalósítás: v1/README.md „iPhone képernyőidő”, telefon: v1/docs/screen-setup.md. Eltérések az
 alábbi eredeti tervtől: 0:30-kor fut és az utolsó 3 napot küldi (így pótol), naponta egy sor (nem apponként), a weboldalak neve
 nem tárolódik. Kimaradt, később jöhet: napi limit, a laptop képernyőideje. Az alvásra gyakorolt hatás a 13. mérföldkőé.
@@ -168,9 +168,15 @@ nem tárolódik. Kimaradt, később jöhet: napi limit, a laptop képernyőideje
 - **iOS 27.0.1-en megnézve (2026-12-23):** van *Yesterday* és *Specified day* (tetszőleges nap); egy elem adatai: *App*, *Website*,
   *Duration*, *Description*. Szövegként soronként egy app: „Messenger (51m)”, „Camera (50s)”.
 
-### 13. Összefüggés-labor és gyorsrögzítés (régen 11., még korábban 7.)
-- A Stats → Health „Habits and your sleep” része az alap; ide jön a képernyőidő és a késő esti stopperek hatása az
-  alvásra, valamint a Shortcuts/NFC gyorsrögzítés.
+### 13. Összefüggés-labor és gyorsrögzítés (régen 11., még korábban 7.) – 13/A ✅ kész (2026-12-23), 13/B jóváhagyásra vár
+A labor megvalósítása: v1/README.md „Összefüggés-labor”. A terv két része:
+  - **13/A Labor** – ✅ jóváhagyva és kész 2026-12-23 (csak app; backend, engedély, telefonos beállítás nem kell): Stats → Health „What affects your sleep”, tényezőnként
+    saját oldal. Tényezők: szokások, 21:00 utáni munka/tanulás (stopperek), képernyőidő, lépések. Kimenet: alvás, mélyalvás, REM,
+    HRV, nyugalmi pulzus, lefekvés ideje; visszafelé: alvás → másnapi hangulat, energia, fókusz. Ítélet: Clear / Maybe /
+    No clear difference / túl kevés éjszaka (legalább 8–8). Hétköznap és hétvége külön összevetve, szigorúbb küszöb a sok
+    összehasonlítás miatt. Próba: a demó beépített hatásait megtalálja-e, összekevert adatban csendben marad-e.
+  - **13/B Gyorsrögzítés** (backend 5, új, csak írni tudó kulcs): NFC-matrica, Siri, Action button vagy ikon → kész, +1, stopper
+    indítás/leállítás. Külön jóváhagyással, az A után.
 
 ## Ismétlődő teendők (10.) és Napló (11.) – jóváhagyva 2026-12-20; mindkettő kész (2026-12-21), részletek: v1/README.md „Tasks”, „Napló”
 
@@ -240,7 +246,7 @@ Most 5 fül van (Today, Records, Stats, Insights, More). Az iPhone alsó sávjá
 | 9 | Célok | nagy célok kapcsolt szokásokkal és rekordokkal, archívum – **kész** |
 | 10 | Ismétlődő teendők (Tasks fül) + Stats/Health összevonás | hajvágás, növényöntözés: mikor esedékes – **kész (2026-12-21)** |
 | 11 | Napló | napi bejegyzés hangulattal, energiával, alvással; új „Journal” lap (backend-frissítés) – **kész (2026-12-21)** |
-| 12 | iPhone képernyőidő | appokra bontott napi képernyőidő a Shortcuts-on át – **az app és a backend 4 élesben (2026-12-23), a telefon beállítása vár** |
+| 12 | iPhone képernyőidő | appokra bontott napi képernyőidő a Shortcuts-on át – **kész (2026-12-23)** |
 | 13 | Összefüggés-labor, Shortcuts/NFC | mi hat az alvásra; gyorsabb rögzítés |
 | 14 | **Teendők és projektek** | Inbox/Today/Projects, gyorsbevitel, stopper → időkövetés, Drive-szinkron |
 | 15 | **Jegyzetek** | Markdown, napi jegyzet, keresés, `.md` fájlok a Drive-on |

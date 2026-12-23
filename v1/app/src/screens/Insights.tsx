@@ -1,18 +1,19 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ChartCard, EChart, RingStat, StatTile } from '../components/Chart'
 import { UI } from '../components/Icon'
 import { Seg, Sheet } from '../components/ui'
 import type { Ctx } from '../components/widgets'
-import { avg, bucketKey, bucketKeys, bucketLabel, clockFromEvening, habitEffects, HEALTH_METRICS, healthMap, periodTitle, rolling, sd, type Bucket, type HealthMetric } from '../lib/analytics'
+import { avg, bucketKey, bucketKeys, bucketLabel, clockFromEvening, healthMap, periodTitle, rolling, sd, type Bucket } from '../lib/analytics'
 import { addDays, prettyDate, rangeDays, weekdayName } from '../lib/dates'
-import { barSeries, categoryAxis, esc, grid, lineSeries, mix, stackedBars, tooltip, ttRow, valueAxis, type Option } from '../lib/charts'
+import { barSeries, categoryAxis, grid, lineSeries, mix, stackedBars, tooltip, ttRow, valueAxis, type Option } from '../lib/charts'
 import { mode } from '../lib/db'
 import { go } from '../lib/router'
 import { fmtMinutes, fmtNumber } from '../lib/format'
 import { savePrefs, useHealthFrom, usePrefs } from '../lib/hooks'
-import { colorOf } from '../lib/theme'
-import type { HealthDay } from '../lib/types'
-import { useScreenDays } from '../lib/screen'
+import { colorOf, getTheme } from '../lib/theme'
+import type { HealthDay, ScreenDay } from '../lib/types'
+import { finished, perDay, useScreenDays, within } from '../lib/screen'
+import { LabCard, useLab } from './Lab'
 import { ScreenTimeCard } from './ScreenTime'
 import { StatsTabs, useRange, useStatsCtx } from './Stats'
 import type { RangeId } from '../lib/analytics'
@@ -32,14 +33,40 @@ const VIEWS: { value: View; label: string }[] = [
   { value: '1y', label: '1Y' },
 ]
 
-/** `night`: show one night (a wake-up date, or 'latest') instead of the averages. Today's sleep card opens it. */
-export function Insights({ night }: { night?: string }) {
+const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: getTheme().motion === 'off' ? 'auto' : 'smooth' })
+
+/** Opens the page at a card and keeps it there while the charts above are still growing (until you scroll). */
+function holdAt(id: string) {
+  const align = () => document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  const grow = new ResizeObserver(align)
+  const own = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+  const stop = () => {
+    grow.disconnect()
+    clearTimeout(timer)
+    for (const e of own) window.removeEventListener(e, stop)
+  }
+  const timer = setTimeout(stop, 2000)
+  for (const e of own) window.addEventListener(e, stop, { passive: true })
+  align()
+  grow.observe(document.querySelector('.main') ?? document.body)
+  return stop
+}
+
+/**
+ * `night`: show one night (a wake-up date, or 'latest') instead of the averages. Today's sleep card opens it.
+ * `jump`: scroll to a card once it is there (#/stats/health/screen, #/stats/health/lab).
+ */
+export function Insights({ night, jump }: { night?: string; jump?: 'screen' | 'lab' }) {
   const [rawRange, setRange] = useRange()
   const range = rawRange === '7d' ? '30d' : rawRange // a week is too short for sleep patterns
   const ctx = useStatsCtx(range)
   const healthRows = useHealthFrom(addDays(ctx?.today ?? '2000-01-01', -800))
   const health = useMemo(() => healthMap(healthRows ?? []), [healthRows])
   const screenRows = useScreenDays()
+  const ready = !!ctx && !!healthRows && !!screenRows
+  useEffect(() => {
+    if (ready && jump) return holdAt(jump)
+  }, [ready, jump])
 
   if (!ctx || !healthRows || !screenRows) return <div className="empty">Loading…</div>
 
@@ -88,10 +115,10 @@ export function Insights({ night }: { night?: string }) {
         />
       </div>
       {night
-        ? healthRows.length > 0 && <NightView date={night} today={ctx.today} health={health} />
+        ? healthRows.length > 0 && <NightView date={night} today={ctx.today} health={health} screen={screenRows} />
         : healthRows.length > 0
-          ? <HealthView ctx={ctx} health={health} screen={screen} />
-          : screen}
+          ? <HealthView ctx={ctx} health={health} screen={screen} screenRows={screenRows} />
+          : screen && <div id="screen">{screen}</div>}
       {mode === 'drive' && !night && !screenRows.length && (
         <p className="faint" style={{ fontSize: 13, marginTop: 14 }}>
           Your iPhone’s screen time can show here too: <a href="#/more/data">set it up under Data and sync</a>.
@@ -101,8 +128,16 @@ export function Insights({ night }: { night?: string }) {
   )
 }
 
-function HealthView({ ctx, health, screen }: { ctx: Ctx; health: Map<string, HealthDay>; screen: ReactNode }) {
+function HealthView({ ctx, health, screen, screenRows }: { ctx: Ctx; health: Map<string, HealthDay>; screen: ReactNode; screenRows: ScreenDay[] }) {
   const { b } = ctx
+  const lab = useLab(ctx, health, screenRows)
+  const phone = useMemo(() => {
+    const done = finished(screenRows)
+    const before = within(done, b.prevFrom, b.prevTo)
+    const now = perDay(within(done, b.from, b.to))
+    const prev = before.length >= 4 ? perDay(before) : null
+    return { now, diff: now !== null && prev !== null ? now - prev : null }
+  }, [screenRows, b])
   const rows = (from: string, to: string) => rangeDays(from, to).map((d) => health.get(d)).filter((h): h is HealthDay => !!h)
   const cur = useMemo(() => rows(b.from, b.to), [health, b])
   const prev = useMemo(() => rows(b.prevFrom, b.prevTo), [health, b])
@@ -183,10 +218,21 @@ function HealthView({ ctx, health, screen }: { ctx: Ctx; health: Map<string, Hea
             <UI.Pencil size={14} />
           </button>
         </div>
-        <div className="tile-grid three">
+        <div className={`tile-grid ${phone.now !== null ? 'four' : 'three'}`}>
           <StatTile label="Deep sleep" value={deep.a !== null ? fmtMinutes(deep.a) : '—'} delta={deep.diff !== undefined ? `${sign(deep.diff)}${fmtMinutes(Math.abs(deep.diff))}` : undefined} deltaGood={deep.good} />
           <StatTile label="Resting HR" value={rhr.a !== null ? fmtNumber(rhr.a) : '—'} unit="bpm" delta={rhr.diff !== undefined ? `${sign(rhr.diff)}${fmtNumber(Math.abs(rhr.diff))}` : undefined} deltaGood={rhr.good} hint="lower is better" />
           <StatTile label="HRV" value={hrv.a !== null ? fmtNumber(hrv.a, 0) : '—'} unit="ms" delta={hrv.diff !== undefined ? `${sign(hrv.diff)}${fmtNumber(Math.abs(hrv.diff), 0)}` : undefined} deltaGood={hrv.good} />
+          {phone.now !== null && (
+            <StatTile
+              label="Screen time"
+              icon={<UI.Smartphone size={13} />}
+              value={fmtMinutes(phone.now)}
+              delta={phone.diff !== null && Math.abs(phone.diff) >= 1 ? `${sign(phone.diff)}${fmtMinutes(Math.abs(phone.diff))}` : undefined}
+              deltaGood={phone.diff === null ? null : phone.diff < 0}
+              hint="a day · by app"
+              onClick={() => jumpTo('screen')}
+            />
+          )}
         </div>
       </div>
       <GoalsSheet open={editGoals} onClose={() => setEditGoals(false)} />
@@ -195,10 +241,21 @@ function HealthView({ ctx, health, screen }: { ctx: Ctx; health: Map<string, Hea
         <div className="dash-item full">
           <SleepStages ctx={ctx} health={health} />
         </div>
-        {screen && <div className="dash-item full">{screen}</div>}
-        <div className="dash-item full">
-          <HabitsAndSleep ctx={ctx} health={health} />
-        </div>
+        {lab && (
+          <div className="dash-item full" id="lab">
+            <LabCard lab={lab.night} c={ctx.c} />
+          </div>
+        )}
+        {screen && (
+          <div className="dash-item full" id="screen">
+            {screen}
+          </div>
+        )}
+        {lab && lab.day.outcomes.length > 0 && lab.day.factors.length > 0 && (
+          <div className="dash-item full">
+            <LabCard lab={lab.day} c={ctx.c} />
+          </div>
+        )}
         <div className="dash-item half">
           <SleepWindow ctx={ctx} health={health} />
         </div>
@@ -229,7 +286,7 @@ const STAGES: { k: Num; label: string; color: () => string }[] = [
 ]
 
 /** One night, dated by the morning you woke up, compared with the 30 nights before it. */
-function NightView({ date, today, health }: { date: string; today: string; health: Map<string, HealthDay> }) {
+function NightView({ date, today, health, screen }: { date: string; today: string; health: Map<string, HealthDay>; screen: ScreenDay[] }) {
   const prefs = usePrefs()
   const nights = useMemo(() => [...health.values()].filter((h) => h.sleepMin !== undefined && h.date <= today).map((h) => h.date).sort(), [health, today])
   const d = date === 'latest' ? nights[nights.length - 1] : date
@@ -261,6 +318,8 @@ function NightView({ date, today, health }: { date: string; today: string; healt
   if (h?.spo2 !== undefined) tiles.push({ label: 'SpO₂', value: fmtNumber(h.spo2, 0), unit: '%', extra: {} })
   if (h?.skinTempDelta !== undefined) tiles.push({ label: 'Skin temp', value: `${h.skinTempDelta > 0 ? '+' : ''}${fmtNumber(h.skinTempDelta, 1)}`, unit: '°C', hint: 'vs your baseline', extra: {} })
   if (h?.napMin) tiles.push({ label: 'Naps that day', value: fmtMinutes(h.napMin), extra: {} })
+  const phone = screen.find((r) => r.date === addDays(d, -1))
+  if (phone) tiles.push({ label: 'Phone the day before', value: fmtMinutes(phone.totalMin), extra: {} })
 
   return (
     <>
@@ -608,65 +667,6 @@ function StepsBars({ ctx, health }: { ctx: Ctx; health: Map<string, HealthDay> }
   return (
     <ChartCard title="Steps" subtitle={b.bucket === 'day' ? 'Per day' : `Daily average per ${b.bucket}`} table={{ columns: ['Period', 'Steps'], rows: data.keys.map((k, i) => [periodTitle(k, b.bucket), data.values[0][i] === null ? '—' : Math.round(data.values[0][i]!).toLocaleString('en-US')]) }}>
       <EChart option={option} height={210} />
-    </ChartCard>
-  )
-}
-
-// ---------------------------------------------------------------- habits → sleep (diverging bars)
-function HabitsAndSleep({ ctx, health }: { ctx: Ctx; health: Map<string, HealthDay> }) {
-  const { c } = ctx
-  const [metric, setMetric] = useState<HealthMetric>('deepMin')
-  const meta = HEALTH_METRICS.find((m) => m.id === metric)!
-  const from = addDays(ctx.today, -364)
-  const effects = useMemo(() => habitEffects(ctx.trackers, ctx.dayMaps, health, from, ctx.today, metric).slice(0, 10), [ctx, health, from, metric])
-  const fmt = (v: number) => (meta.unit === 'min' ? fmtMinutes(Math.abs(v)) : `${fmtNumber(Math.abs(v))} ${meta.unit}`)
-  const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(v)}`
-  // Diverging: blue = better night, red = worse, gray = too small to matter (< 3% of the average).
-  const base = avg(effects.map((e) => e.withoutAvg)) ?? 1
-  const better = colorOf('blue')
-  const worse = colorOf('red')
-  const neutral = mix(c.surface, c.text, 0.35)
-  const tone = (diff: number) => (Math.abs(diff) < Math.abs(base) * 0.03 ? neutral : (meta.higherIsBetter ? diff > 0 : diff < 0) ? better : worse)
-  const option = useMemo<Option>(() => {
-    const list = [...effects].reverse()
-    return {
-      grid: grid({ left: 8, right: 48 }),
-      tooltip: tooltip(c, {
-        trigger: 'item',
-        formatter: (p: { dataIndex: number }) => {
-          const e = list[p.dataIndex]
-          return `<div style="font-weight:600;margin-bottom:6px">${e.tracker.polarity === 'bad' ? 'After a day with' : 'After a day of'} ${esc(e.tracker.name)}</div>${ttRow(tone(e.diff), 'With', `${meta.unit === 'min' ? fmtMinutes(e.withAvg) : fmtNumber(e.withAvg) + ' ' + meta.unit} (${e.nWith} nights)`)}${ttRow(neutral, 'Without', `${meta.unit === 'min' ? fmtMinutes(e.withoutAvg) : fmtNumber(e.withoutAvg) + ' ' + meta.unit} (${e.nWithout} nights)`)}<div style="margin-top:6px"><b>${signed(e.diff)}</b> ${meta.label.toLowerCase()}</div>`
-        },
-      }),
-      xAxis: valueAxis(c, { axisLabel: { color: c.text3, fontSize: 11, formatter: (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)}` } }),
-      yAxis: categoryAxis(c, list.map((e) => e.tracker.name), { axisLine: { show: true, lineStyle: { color: c.axis } }, axisLabel: { color: c.text2, fontSize: 12, width: 110, overflow: 'truncate' } }),
-      series: [
-        {
-          type: 'bar',
-          barMaxWidth: 18,
-          data: list.map((e) => ({ value: Math.round(e.diff * 10) / 10, itemStyle: { color: tone(e.diff), borderRadius: e.diff >= 0 ? [0, 4, 4, 0] : [4, 0, 0, 4] }, label: { position: e.diff >= 0 ? 'right' : 'left' } })),
-          label: { show: true, color: c.text2, fontSize: 11, formatter: (p: { value: number }) => signed(p.value) },
-          labelLayout: { hideOverlap: true },
-        },
-      ],
-    }
-  }, [effects, c, meta])
-  return (
-    <ChartCard
-      title="Habits and your sleep · early look"
-      subtitle="The night after a day with the habit vs without it, last 12 months. Correlation, not proof: the full lab comes in milestone 13."
-      staticLegend
-      legend={[
-        { label: 'Better night', color: better },
-        { label: 'Worse night', color: worse },
-        { label: 'No real difference', color: neutral },
-      ]}
-      table={{ columns: ['Habit', 'With', 'Without', 'Difference', 'Nights (with / without)'], rows: effects.map((e) => [e.tracker.name, fmt(e.withAvg), fmt(e.withoutAvg), signed(e.diff), `${e.nWith} / ${e.nWithout}`]) }}
-    >
-      <div style={{ marginBottom: 10 }}>
-        <Seg label="Health measure" value={metric} onChange={setMetric} options={HEALTH_METRICS.map((m) => ({ value: m.id, label: m.label }))} />
-      </div>
-      {effects.length ? <EChart option={option} height={Math.max(160, effects.length * 34 + 30)} /> : <div className="faint">Not enough nights yet: each habit needs at least 6 nights with and 6 without.</div>}
     </ChartCard>
   )
 }
