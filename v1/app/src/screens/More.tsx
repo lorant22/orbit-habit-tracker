@@ -32,7 +32,7 @@ export function More({ sub }: { sub?: string }) {
         <MenuLink href="design" icon="palette" title="Design Lab" sub="Themes, layouts, saved variants, A/B compare" />
         <MenuLink href="data" icon="droplet" title="Data and sync" sub={mode === 'demo' ? 'Demo mode · switch to your own data' : mode === 'drive' ? 'Synced with your Google Drive · backup' : 'Local data · connect Google Drive sync'} />
       </div>
-      <p className="faint" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 24 }}>Orbit v1 · milestones 1–11</p>
+      <p className="faint" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 24 }}>Orbit v1 · milestones 1–12</p>
     </div>
   )
 }
@@ -239,6 +239,7 @@ function DataPage() {
       settings: await db.settings.toArray(),
       goals: await db.goals.toArray(),
       journal: await db.journal.toArray(),
+      screen: await db.screen.toArray(),
     }
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' })
     const a = document.createElement('a')

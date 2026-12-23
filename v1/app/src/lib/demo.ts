@@ -1,8 +1,8 @@
 import { db } from './db'
-import { addDays, fromISO, logicalDate, today, tsFor } from './dates'
+import { addDays, fromISO, logicalDate, today, toISO, tsFor } from './dates'
 import { seeded, uid } from './ids'
 import { starterData } from './seed'
-import type { BigGoal, Entry, Every, HealthDay, JournalEntry, Tracker } from './types'
+import type { BigGoal, Entry, Every, HealthDay, JournalEntry, ScreenDay, Tracker } from './types'
 import { everyDays, newUpkeep } from './upkeep'
 
 /**
@@ -166,9 +166,11 @@ export async function generateDemo(days = 180) {
   const goals = demoGoals(t0, entries, now)
   const upkeep = demoUpkeep(t0, now)
   const journal = demoJournal(t0, entries, now)
+  const screen = demoScreen(entries, now, days)
 
-  await db.transaction('rw', [db.areas, db.trackers, db.entries, db.health, db.goals, db.journal, db.kv], async () => {
-    await Promise.all([db.areas.clear(), db.trackers.clear(), db.entries.clear(), db.health.clear(), db.goals.clear(), db.journal.clear()])
+  await db.transaction('rw', [db.areas, db.trackers, db.entries, db.health, db.goals, db.journal, db.screen, db.kv], async () => {
+    await Promise.all([db.areas.clear(), db.trackers.clear(), db.entries.clear(), db.health.clear(), db.goals.clear(), db.journal.clear(), db.screen.clear()])
+    await db.screen.bulkPut(screen)
     await db.journal.bulkPut(journal)
     await db.areas.bulkPut(areas.map((a) => ({ ...a, dirty: 0 as const })))
     await db.trackers.bulkPut([...trackers, ...upkeep.trackers].map((t) => ({ ...t, dirty: 0 as const })))
@@ -206,6 +208,58 @@ export async function addDemoJournal() {
     await db.journal.bulkPut(demoJournal(today(), entries, Date.now()))
     await db.kv.put({ key: 'demoJournalAdded', value: true })
   })
+}
+
+/** A demo made before milestone 12 gets sample screen time once. */
+export async function addDemoScreen() {
+  if ((await db.screen.count()) > 0 || (await db.kv.get('demoScreenAdded'))) return
+  const entries = await db.entries.where('trackerId').anyOf(['t-noscreens', 't-run']).toArray()
+  await db.transaction('rw', [db.screen, db.kv], async () => {
+    await db.screen.bulkPut(demoScreen(entries, Date.now()))
+    await db.kv.put({ key: 'demoScreenAdded', value: true })
+  })
+}
+
+/** Sample screen time (milestone 12): less on days with "no screens" evenings, more on weekends, slowly falling. */
+function demoScreen(entries: Entry[], now: number, days = 180): ScreenDay[] {
+  const r = seeded(20261223)
+  const on = (id: string) => new Set(entries.filter((e) => e.trackerId === id && !e.deleted).map((e) => e.date))
+  const quiet = on('t-noscreens')
+  const ran = on('t-run')
+  const end = toISO(new Date()) // calendar days, as on the phone; the last finished one is yesterday
+  const list: { name: string; min: number; chance: number; evening?: boolean }[] = [
+    { name: 'Instagram', min: 52, chance: 0.97, evening: true },
+    { name: 'YouTube', min: 48, chance: 0.9, evening: true },
+    { name: 'WhatsApp', min: 27, chance: 1 },
+    { name: 'Safari', min: 25, chance: 0.97 },
+    { name: 'Reddit', min: 17, chance: 0.7, evening: true },
+    { name: 'Spotify', min: 11, chance: 0.85 },
+    { name: 'Mail', min: 9, chance: 0.9 },
+    { name: 'Notes', min: 8, chance: 0.7 },
+    { name: 'Maps', min: 12, chance: 0.35 },
+    { name: 'Photos', min: 6, chance: 0.6 },
+    { name: 'Camera', min: 3, chance: 0.5 },
+    { name: 'Clock', min: 2, chance: 0.8 },
+    { name: 'App Store', min: 4, chance: 0.2 },
+  ]
+  const out: ScreenDay[] = []
+  for (let i = days - 1; i >= 1; i--) {
+    const date = addDays(end, -i)
+    const skip = i > 20 && r.chance(0.02) // a night the phone did not report
+    const dow = (fromISO(date).getDay() + 6) % 7
+    const f = (0.85 + 0.35 * (i / days)) * (dow >= 5 ? 1.3 : 1)
+    const apps = list
+      .filter((a) => r.chance(a.chance))
+      .map((a) => ({ name: a.name, min: Math.round(a.min * f * (a.evening && quiet.has(date) ? 0.55 : 1) * (a.name === 'Spotify' && ran.has(date) ? 2.5 : 1) * Math.max(0.2, r.normal(1, 0.3))) }))
+      .filter((a) => a.min > 0)
+      .sort((a, b) => b.min - a.min)
+    if (skip) continue
+    out.push({
+      date, apps, totalMin: apps.reduce((n, a) => n + a.min, 0) + r.int(0, 3), webMin: Math.round((apps.find((a) => a.name === 'Safari')?.min ?? 0) * 0.8),
+      source: 'demo', updatedAt: now, deleted: 0, dirty: 0,
+    })
+  }
+  return out
 }
 
 /**

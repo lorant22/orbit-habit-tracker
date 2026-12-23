@@ -225,6 +225,21 @@ export interface Setting extends SyncFields {
 }
 
 /**
+ * iPhone screen time of one calendar day (milestone 12), sent by the shortcut on the phone. The app only
+ * reads these rows.
+ */
+export interface ScreenDay extends SyncFields {
+  date: string
+  /** all apps together; websites are not added, their time already counts for the browser */
+  totalMin: number
+  /** minutes on websites, as one sum (their names are never stored) */
+  webMin?: number
+  /** longest first; apps under a minute only count in the total */
+  apps: { name: string; min: number }[]
+  source: 'iphone' | 'demo'
+}
+
+/**
  * Journal (milestone 11): what you wrote about a day. Normally one per day; if two devices start the same
  * day offline, both entries are kept and shown together (a shared id would let one overwrite the other).
  * The optional sections (Thoughts, Feelings, Plans) can be switched on in the journal settings.

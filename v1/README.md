@@ -18,7 +18,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 9 | **Célok** a Records fülön: rekord-, összeg- és lépéses célok, határidő és tervezett ütem, kapcsolt szokások, Past goals | ✅ élesben (app 2026-12-20, backend 2 2026-12-21) |
 | 10 | **Tasks fül** (ismétlődő teendők) + a Stats és az Insights összevonása (Habits \| Health) | ✅ élesben (2026-12-21) |
 | 11 | **Napló** (Journal): napi bejegyzés rovatokkal, aznapi kontextus, naptár, keresés, írási széria | ✅ élesben (app és backend 3: 2026-12-22) |
-| 12 | iPhone képernyőidő (Shortcuts) | ⏳ |
+| 12 | **iPhone képernyőidő**: éjszakai Shortcuts-parancs, saját kulcs, napi összeg, top appok, app-oldal | ✅ kész helyben (2026-12-22); push, backend 4 és a telefonos beállítás vár |
 | 13 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
 
 A számozás 2026-12-21-én változott: a 10–11. (képernyőidő, összefüggés-labor) 12–13. lett, a távlati terv 14–18.
@@ -45,11 +45,12 @@ npm run dev
 | `app/src/components/`, `app/src/screens/` | Felület (grafikon-widgetek: `components/widgets.tsx`, `components/Chart.tsx`; a Stats Health nézete a régi nevén `screens/Insights.tsx`) | nem |
 | `app/public/` | App ikonok (a `scripts/make_icons.py` generálja) | újragenerálható |
 | `app/dist/`, `app/node_modules/` | Generált | igen |
-| `backend/src/` | Apps Script háttér, „Orbit backend” (Sheet-adatbázis, szinkron, mentés, egészségsorok fogadása); `npm run push` | **nem** |
+| `backend/src/` | Apps Script háttér, „Orbit backend” (Sheet-adatbázis, szinkron, mentés, egészségsorok és képernyőidő fogadása); `npm run push` | **nem** |
 | `backend/health/` | Apps Script „Orbit Health” (Google Health olvasása, átadás a háttérnek); `npm run push:health`. A `.clasp.json` helyi, nincs a repóban | **nem** |
 | `backend/test/`, `backend/tools/` | Tesztek és helyi háttérszerver szimulált Google-szolgáltatásokkal | nem (fejlesztéshez kell) |
 | `backend/node_modules/` | clasp és függőségei (generált) | igen |
 | `docs/sync-setup.md` | Drive-szinkron beállítása (az appból is erre mutat a „setup guide” link) | **nem** |
+| `docs/screen-setup.md` | iPhone képernyőidő: a Shortcuts-parancs lépései (az appból is erre mutat a „screen time guide” link) | **nem** |
 | `docs/security.md` | Biztonsági modell, védelmek, a felhasználó teendői | **nem** |
 | `docs/health-setup.md` | Google Health (Fitbit Air) beállítása: Personal Cloud projekt, API-k, a két script, egészség-kulcs, `setupHealth()` | **nem** |
 
@@ -103,6 +104,9 @@ npm run dev
 - **JournalEntry** (11. mérföldkő, `journal` tábla, a Sheet „Journal” lapja): `date` (logikai nap), `text`, opcionálisan
   `thoughts` / `feelings` / `plans`, `createdAt`. Véletlen azonosító, nem dátum: ha két eszköz offline ugyanarra a napra
   ír, mindkét bejegyzés megmarad (dátumkulccsal az egyik felülírná a másikat). A napi oldal ilyenkor mindkettőt mutatja.
+- **ScreenDay** (12. mérföldkő, `screen` tábla, a Sheet „Screen time” lapja): egy sor naptári naponként: `date`,
+  `totalMin` (minden app együtt), `webMin` (weboldalak összege, nem része a totalnak), `apps` (`{ name, min }`, csökkenő sorrend,
+  legfeljebb 80). Az app csak olvassa; a backend írja az iPhone parancsából.
 - **BigGoal** (9. mérföldkő, `goals` tábla, a Sheet „Goals” lapja): `kind` = `value` (érték egy rekordon), `amount`
   (egy szokás összege a `startDate`-től) vagy `milestone` (`steps` lépések, `doneAt` dátummal). Továbbá `trackerId`,
   `target` (időnél perc, m:ss rekordnál másodperc), `startValue` (a rekord állása a cél felvételekor), `deadline`
@@ -316,6 +320,32 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
   elvégzés tegnapra, új teendő korábbi dátummal (2 havonta → helyesen 11 napja lejárt), „Not yet”, példából indított
   új teendő, szerkesztés és törlés, a Today-sor be- és kikapcsolása, a Habits | Health váltó, a `#/stats` emlékezete és
   az `#/insights/night` átirányítás. Konzolhiba nem volt.
+
+## iPhone képernyőidő (12. mérföldkő, 2026-12-22)
+
+- **Út:** iPhone Shortcuts-parancs (éjjel 0:30, az utolsó 3 nap) → Orbit backend (`screenPush`, saját kulccsal) → „Screen time”
+  lap → a szokásos szinkronnal az eszközökre. Beállítás: [docs/screen-setup.md](docs/screen-setup.md).
+- **Miért így:** az iOS csak egy, a telefonon futó parancsnak adja ki a képernyőidőt (webappnak, szervernek nem). A parancs egyszerű
+  szöveget küld (`# 2026-12-21`, alatta `Instagram | 52m` sorok), a szigorú feldolgozás a backendben van
+  (`v1/backend/src/ScreenIn.js`), mert ott tesztelhető.
+- **Hol látszik:** Stats → Health → **Screen time**: az utolsó 7 lezárt nap átlaga és a változás az előző héthez képest (mindkét
+  hétben legalább 4 nap adat kell hozzá), oszlopok a választott időtartamra, a legtöbbet használt appok. Egy appra koppintva
+  (`#/stats/health/app/<név>`) a saját trendje, aránya, leghosszabb napja és a hét napjai szerinti átlaga.
+- **Beállító kártya:** More → Data and sync → iPhone screen time: Set up, Copy (cím, kulcs), New key, Turn off, utolsó jelentés.
+  Két napnál régebbi jelentésnél és nem értett soroknál szól.
+- **Döntések:**
+  - Weboldalak neve sehol nem tárolódik, csak a perceik összege; ez nincs a napi összegben, mert a böngésző ideje már tartalmazza.
+  - Naponta egy sor, nem apponként egy (az évente több ezer sor lenne).
+  - A nap éjféltől éjfélig tart (ahogy az iPhone számol), nem a hajnali 4-es logikai nap.
+  - Hiányzó nap = nincs adat, nem nulla; az átlag csak a meglévő napokból számol. A mai, még növő nap kimarad.
+  - Egy későbbi jelentés felülírja a napot, üres jelentés soha. Az utolsó 3 nap küldése miatt egy kimaradt éjszaka pótlódik.
+  - A nem egyértelmű időket (pl. „1:05”) a backend kihagyja és megszámolja, nem találgat.
+- **Határok:** legfeljebb 45 napos adat, 200 000 karakter egy kérésben, 80 app naponta név szerint, 60 karakteres név, napi 24 óra.
+- **Backend 4:** új „Screen time” lap (magától jön létre), `screenPush` és `screenKey` művelet. A sémaverzió marad 3. 71 teszt.
+  A helyi háttér `--old` kapcsolója most a 3-as backendet játssza; a `GET /__shortcut?days=28` az iPhone parancsát.
+- **Ellenőrizve:** tsc, production build, 71 háttérteszt; böngészőben demó (30D/90D/1Y, táblázat, app-oldal, laptop és telefon méret)
+  és saját mód: régi backend → „needs a newer backend” → frissítés → Set up → 28 nap importja → szinkron → hibás sor jelzése →
+  New key (a régi kulcs elutasítva) → Turn off. Konzolhiba nem volt. **Valódi iPhone-nal még nincs kipróbálva.**
 
 ## Napló (11. mérföldkő, 2026-12-21)
 

@@ -6,11 +6,15 @@
 // The app sends JSON as text/plain so the browser needs no CORS preflight. Unauthenticated callers learn
 // nothing: doGet returns no data and every failed key check gets the same 'unauthorized' answer.
 // A second key, the health key (showHealthKey(), HealthIn.js), is accepted for one op only: 'healthPush',
-// sent by the separate Orbit Health script. Neither key works for the other's ops.
+// sent by the separate Orbit Health script. A third one, the screen time key (ScreenIn.js), only for
+// 'screenPush', sent by the shortcut on the iPhone. No key works for another key's ops.
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
+
+/** Ops with a key of their own; every other op needs the app key. */
+var OP_KEYS = { healthPush: 'ORBIT_HEALTH_KEY', screenPush: 'ORBIT_SCREEN_KEY' };
 
 /** Constant-time string comparison for the key check. */
 function safeEqual_(a, b) {
@@ -37,14 +41,16 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: 'bad-request' });
   }
-  var healthPush = !!body && body.op === 'healthPush';
-  var key = props_().getProperty(healthPush ? 'ORBIT_HEALTH_KEY' : 'ORBIT_KEY');
+  var own = !!body && typeof body.op === 'string' && Object.prototype.hasOwnProperty.call(OP_KEYS, body.op);
+  var key = props_().getProperty(own ? OP_KEYS[body.op] : 'ORBIT_KEY');
   if (!key || !body || typeof body.key !== 'string' || !safeEqual_(body.key, key)) return json_({ ok: false, error: 'unauthorized' });
 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return json_({ ok: false, error: 'busy' });
   try {
-    if (healthPush) return json_(handleHealthPush_(body));
+    if (body.op === 'healthPush') return json_(handleHealthPush_(body));
+    if (body.op === 'screenPush') return json_(handleScreenPush_(body));
+    if (body.op === 'screenKey') return json_(handleScreenKey_(body));
     var db = openDb_();
     if (body.op === 'ping') return json_(handlePing_(db));
     if (body.op === 'sync') return json_(handleSync_(db, body));

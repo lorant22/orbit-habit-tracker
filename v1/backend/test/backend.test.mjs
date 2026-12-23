@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('setup', () => {
   test('creates Orbit/Orbit DB with the tabs, a 64-char key and the weekly backup trigger', () => {
     assert.equal(key.length, 64)
-    assert.deepEqual(w.tabs().map((t) => t.title), ['Areas', 'Trackers', 'Entries', 'Health', 'Settings', 'Goals', 'Journal'])
+    assert.deepEqual(w.tabs().map((t) => t.title), ['Areas', 'Trackers', 'Entries', 'Health', 'Settings', 'Goals', 'Journal', 'Screen time'])
     assert.deepEqual(header('Entries').slice(-5), ['id', 'updatedAt', 'deleted', 'rev', 'data'])
     const db = w.files.get(w.props.get('ORBIT_SHEET_ID'))
     assert.equal(w.files.get(db.parents[0]).name, 'Orbit')
@@ -161,8 +161,8 @@ describe('sync', () => {
     assert.deepEqual(col('Trackers', 'Area'), ['Study'])
     assert.equal('dirty' in JSON.parse(col('Entries', 'data')[0]), false)
     const ping = post(w.ctx, { key, op: 'ping' })
-    assert.deepEqual(ping.counts, { areas: 1, trackers: 1, entries: 2, health: 0, settings: 0, goals: 0, journal: 0 })
-    assert.equal(ping.version, 3)
+    assert.deepEqual(ping.counts, { areas: 1, trackers: 1, entries: 2, health: 0, settings: 0, goals: 0, journal: 0, screen: 0 })
+    assert.equal(ping.version, 4)
     assert.match(ping.sheetUrl, /^https:\/\/docs\.google\.com\/spreadsheets\//)
   })
 
@@ -283,7 +283,7 @@ describe('sync', () => {
     book.sheets = book.sheets.filter((s) => s.properties.title !== 'Goals')
     const r = sync({ since: 0, push: { goals: [{ id: 'g1', title: 'Run a marathon', kind: 'milestone', updatedAt: 5, deleted: 0 }] } })
     assert.equal(r.accepted, 1)
-    assert.equal(r.version, 3)
+    assert.equal(r.version, 4)
     assert.deepEqual(col('Goals', 'Title'), ['Run a marathon'])
     assert.deepEqual(col('Entries', 'id'), ['e1'])
   })
@@ -443,6 +443,134 @@ describe('health intake (Orbit Health → backend)', () => {
     assert.deepEqual(Object.keys(st).sort(), ['enabled', 'error', 'lastOk', 'lastRun', 'latest'])
     push({ off: true })
     assert.equal(w.ctx.healthStatus_().enabled, false)
+  })
+})
+
+describe('screen time (iPhone shortcut → backend)', () => {
+  const makeKey = (action = 'get') => post(w.ctx, { key, op: 'screenKey', action }).key
+  const push = (text, k = w.props.get('ORBIT_SCREEN_KEY')) => post(w.ctx, { key: k, op: 'screenPush', text })
+  const stored = (date) => JSON.parse(rows('Screen time').find((r) => r[0] === date)[header('Screen time').indexOf('data')])
+
+  test('the app key makes, replaces and removes the screen key; each key works only for its own ops', () => {
+    assert.equal(push('# x', 'x'.repeat(64)).error, 'unauthorized', 'no screen key yet')
+    assert.equal(push('# x', '').error, 'unauthorized', 'an empty key never matches a missing one')
+    const sk = makeKey()
+    assert.match(sk, /^[0-9a-f]{64}$/)
+    assert.notEqual(sk, key)
+    assert.equal(makeKey(), sk, 'asking again keeps it')
+
+    assert.equal(push('').ok, true)
+    assert.equal(push('', key).error, 'unauthorized', 'the app key cannot push screen time')
+    for (const op of ['ping', 'sync', 'screenKey', 'healthPush', 'nope', 'constructor', '__proto__']) assert.equal(post(w.ctx, { key: sk, op, action: 'get' }).error, 'unauthorized', op)
+    w.ctx.showHealthKey()
+    assert.equal(push('', w.props.get('ORBIT_HEALTH_KEY')).error, 'unauthorized')
+    assert.equal(post(w.ctx, { key: sk, op: 'healthPush', error: null }).error, 'unauthorized')
+    assert.equal(post(w.ctx, { key, op: 'screenKey', action: 'dump' }).error, 'bad-request')
+
+    const next = makeKey('new')
+    assert.notEqual(next, sk)
+    assert.equal(push('', sk).error, 'unauthorized', 'a new key invalidates the old one')
+    assert.equal(makeKey('off'), null)
+    assert.equal(push('', next).error, 'unauthorized')
+    assert.equal(w.ctx.screenStatus_().enabled, false)
+    makeKey()
+    w.ctx.removeScreenKey()
+    assert.equal(w.props.has('ORBIT_SCREEN_KEY'), false)
+  })
+
+  test('stores one row per day: apps by name, websites only as a sum outside the total', () => {
+    makeKey()
+    const r = push(`# ${day(-1)}\r\nInstagram | 52m\r\n\u200eWhatsApp | 1h 4m\r\nBooking.com | 5m\r\nlorant22.github.io | 26m\r\nen.wikipedia.org | 4m\r\nClock | 20s\r\n\r\n# ${day(-2)}\r\nNotes | 14m`)
+    assert.deepEqual(r, { ok: true, days: 2, written: 2, skipped: 0 })
+    assert.deepEqual(col('Screen time', 'Date'), [day(-2), day(-1)])
+    assert.deepEqual(col('Screen time', 'Total (h)'), [0.23, 2.02])
+    assert.deepEqual(col('Screen time', 'Top apps (min)'), ['Notes 14', 'WhatsApp 64, Instagram 52, Booking.com 5'])
+    assert.deepEqual(col('Screen time', 'Websites (min)'), [0, 30])
+    assert.deepEqual(stored(day(-1)).apps, [{ name: 'WhatsApp', min: 64 }, { name: 'Instagram', min: 52 }, { name: 'Booking.com', min: 5 }])
+    assert.equal(JSON.stringify([...w.cells('Screen time')]).includes('github'), false, 'no website name is kept anywhere')
+    assert.deepEqual(sync({ since: 0 }).changes.screen.map((x) => x.date), [day(-2), day(-1)], 'devices get the rows through the normal sync')
+  })
+
+  test('a later report of a day replaces it; the same or an empty one changes nothing', () => {
+    makeKey()
+    push(`# ${day(0)}\nNotes | 14m`)
+    const rev = w.props.get('ORBIT_REV')
+    assert.equal(push(`# ${day(0)}\nNotes | 14m`).written, 0)
+    assert.equal(push(`# ${day(0)}\n`).days, 0)
+    assert.equal(w.props.get('ORBIT_REV'), rev)
+    assert.equal(push(`# ${day(0)}\nNotes | 20m\nMaps | 3m`).written, 1)
+    assert.equal(rows('Screen time').length, 1)
+    assert.equal(stored(day(0)).totalMin, 23)
+    push(`# ${day(0)}\nNotes | 1m\n# ${day(0)}\nNotes | 30m`)
+    assert.equal(stored(day(0)).totalMin, 30, 'the same day twice in one text: the later block counts, nothing adds up')
+  })
+
+  test('reads the time formats iOS may use and refuses unclear ones', () => {
+    const s = w.ctx.screenSeconds_
+    const good = {
+      '26m': 1560, '1h 5m': 3900, '1h5m': 3900, '1 hr, 5 min': 3900, '2 hours 3 minutes': 7380, '1 hour and 1 second': 3601, '45s': 45,
+      '1 ó 5 p': 3900, '2 óra 3 perc': 7380, '10 mp': 10, '0:26:10': 1570, '1.5 h': 5400, '1,5 min': 90, PT1H5M: 3900, PT40S: 40, '1 hr. 5 min.': 3900,
+    }
+    for (const [t, sec] of Object.entries(good)) assert.equal(s(t), sec, t)
+    for (const t of ['', '26', '1:05', 'm', 'soon', '5 apples', '1h 5', '1h x', '-5m', 'PT', '12 constructor', '1h 5m!']) assert.equal(s(t), null, t)
+  })
+
+  test('works without a separator; lines it cannot read are counted, not guessed', () => {
+    makeKey()
+    const r = push(`Early 5m\n# ${day(-1)}\nNotes 1h 5m\n7 Minute Workout 12m\nLevel 5 3m\nA | b | 2m\nTabbed\t4m\nBroken\nBroken | soon\n| 5m\n${'x'.repeat(300)} | 5m`)
+    assert.deepEqual(stored(day(-1)).apps.map((a) => [a.name, a.min]), [['Notes', 65], ['7 Minute Workout', 12], ['Tabbed', 4], ['Level 5', 3], ['A | b', 2]])
+    assert.equal(r.skipped, 5)
+    assert.equal(w.ctx.screenStatus_().skipped, 5)
+  })
+
+  test('days out of range, impossible days and impossible totals are dropped', () => {
+    makeKey()
+    const text = [day(-46), day(2), '2026-02-31', 'today', "'; DROP"].map((d) => `# ${d}\nNotes | 5m`).join('\n')
+    assert.deepEqual(push(text), { ok: true, days: 0, written: 0, skipped: 10 })
+    assert.equal(push(`# ${day(-1)}\nNotes | 20h\nMaps | 5h`).days, 0)
+    assert.equal(rows('Screen time').length, 0)
+    for (const bad of [undefined, 5, ['x'], 'x'.repeat(200001)]) assert.equal(push(bad).error, 'bad-request')
+  })
+
+  test('odd names are only text: formulas stay raw, object keys do no harm', () => {
+    makeKey()
+    push(`# ${day(-1)}\n=IMPORTXML("https://attacker.example","//x") | 5m\n__proto__ | 4m\nconstructor | 3m\n${'N'.repeat(90)} | 2m`)
+    assert.ok(w.calls.valueWrites.every((o) => o === 'RAW'))
+    assert.deepEqual(stored(day(-1)).apps.map((a) => a.name), ['=IMPORTXML("https://attacker.example","//x")', '__proto__', 'constructor', 'N'.repeat(60)])
+    assert.equal(({}).min, undefined)
+  })
+
+  test('a full import stays small: at most 80 apps by name, everything in the total', () => {
+    makeKey()
+    const text = Array.from({ length: 28 }, (_, d) => `# ${day(-d)}\n` + Array.from({ length: 120 }, (_, i) => `App number ${i} | ${1 + (i % 9)}m`).join('\n')).join('\n')
+    const before = w.calls.valueWrites.length
+    assert.equal(push(text).written, 28)
+    assert.equal(w.calls.valueWrites.length - before, 1, 'one write for all days')
+    const d = stored(day(-3))
+    assert.equal(d.apps.length, 80)
+    assert.equal(d.totalMin, Array.from({ length: 120 }, (_, i) => 1 + (i % 9)).reduce((a, b) => a + b, 0))
+    assert.ok(JSON.stringify(d).length < 10000)
+  })
+
+  test('the status holds times and counts, never app names', () => {
+    assert.deepEqual({ ...post(w.ctx, { key, op: 'ping' }).screen }, { enabled: false, lastRun: null, latest: null, days: null, skipped: null })
+    makeKey()
+    push(`# ${day(-1)}\nInstagram | 5m\n# ${day(-2)}\nInstagram | 5m`)
+    push(`# ${day(-3)}\nInstagram | 5m`)
+    const st = sync({ since: 0 }).screen
+    assert.deepEqual([st.enabled, st.latest, st.days, st.skipped], [true, day(-1), 1, 0])
+    assert.equal(typeof st.lastRun, 'number')
+    assert.equal(/instagram/i.test(w.props.get('ORBIT_SCREEN_STATUS')), false)
+  })
+
+  test('an Orbit DB from before milestone 12 gets the Screen time tab', () => {
+    sync({ push: { entries: [entry('e1', 't1', '2026-12-01', 30)] } })
+    const book = w.books.get(w.props.get('ORBIT_SHEET_ID'))
+    book.sheets = book.sheets.filter((s) => s.properties.title !== 'Screen time')
+    makeKey()
+    assert.equal(push(`# ${day(-1)}\nNotes | 14m`).written, 1)
+    assert.deepEqual(col('Screen time', 'Top apps (min)'), ['Notes 14'])
+    assert.deepEqual(col('Entries', 'id'), ['e1'])
   })
 })
 

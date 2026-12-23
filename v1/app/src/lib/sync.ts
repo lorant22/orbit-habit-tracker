@@ -14,12 +14,12 @@ const DEBOUNCE_MS = 4000
 const INTERVAL_MS = 5 * 60 * 1000
 const MIN_GAP_MS = 20 * 1000
 /** backend versions this build understands */
-const BACKEND_VERSION = 3
+const BACKEND_VERSION = 4
 /**
  * The first backend version that stores each table. An older backend ignores a table it does not know
  * without saying so, so such rows stay dirty on this device until the backend is updated.
  */
-const TABLE_SINCE: Partial<Record<SyncTable, number>> = { goals: 2, journal: 3 }
+const TABLE_SINCE: Partial<Record<SyncTable, number>> = { goals: 2, journal: 3, screen: 4 }
 const supported = (t: SyncTable, version: number) => version >= (TABLE_SINCE[t] ?? 1)
 
 interface Stored {
@@ -29,6 +29,7 @@ interface Stored {
   lastSyncAt: number | null
   sheetUrl?: string
   health?: HealthStatus
+  screen?: ScreenStatus
   /** the backend version of the last answer (missing: an older build saved this, treat as 1) */
   version?: number
 }
@@ -47,6 +48,19 @@ export interface HealthStatus {
   latest: string | null
 }
 
+/** iPhone screen time as the backend reports it (milestone 12): times and counts only. */
+export interface ScreenStatus {
+  /** the shortcut's key exists */
+  enabled: boolean
+  /** when the shortcut last sent something */
+  lastRun: number | null
+  /** newest day received */
+  latest: string | null
+  /** days in the last report, and lines of it the backend could not read */
+  days: number | null
+  skipped: number | null
+}
+
 export type SyncPhase = 'off' | 'idle' | 'syncing' | 'offline' | 'error'
 
 export interface SyncStatus {
@@ -58,6 +72,9 @@ export interface SyncStatus {
   progress?: string
   sheetUrl?: string
   health?: HealthStatus
+  screen?: ScreenStatus
+  /** the backend version of the last answer */
+  backendVersion?: number
   /** changes waiting for a backend update, per table (tables the connected backend does not store yet) */
   waitingForBackend?: Partial<Record<SyncTable, number>>
 }
@@ -73,6 +90,7 @@ interface SyncResponse {
   more: boolean
   rev: number
   health?: unknown
+  screen?: unknown
 }
 
 export interface PingResponse {
@@ -82,6 +100,7 @@ export interface PingResponse {
   sheetUrl: string
   counts: Record<SyncTable, number>
   health?: unknown
+  screen?: unknown
 }
 
 export class SyncError extends Error {
@@ -130,6 +149,22 @@ function cleanHealth(h: unknown): HealthStatus | undefined {
     latest: typeof o.latest === 'string' && DATE_RE.test(o.latest) ? o.latest : null,
   }
 }
+/** The backend's screen time status, or undefined if it is missing (backend 3 or older) or malformed. */
+function cleanScreen(h: unknown): ScreenStatus | undefined {
+  if (!h || typeof h !== 'object') return undefined
+  const o = h as Record<string, unknown>
+  const num = (v: unknown) => (isNum(v) ? (v as number) : null)
+  return {
+    enabled: o.enabled === true,
+    lastRun: num(o.lastRun),
+    latest: typeof o.latest === 'string' && DATE_RE.test(o.latest) ? o.latest : null,
+    days: num(o.days),
+    skipped: num(o.skipped),
+  }
+}
+
+const isAppUse = (a: unknown) => !!a && typeof a === 'object' && typeof (a as { name?: unknown }).name === 'string' && isNum((a as { min?: unknown }).min)
+
 /** Shape check for records coming from the server; anything odd is ignored instead of stored. */
 function validRemote(t: SyncTable, r: unknown): r is Rec {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return false
@@ -137,6 +172,11 @@ function validRemote(t: SyncTable, r: unknown): r is Rec {
   if (typeof o.updatedAt !== 'number' || !Number.isFinite(o.updatedAt)) return false
   if (t === 'health')
     return typeof o.date === 'string' && DATE_RE.test(o.date) && HEALTH_NUM.every((k) => o[k] === undefined || isNum(o[k]))
+  if (t === 'screen')
+    return (
+      typeof o.date === 'string' && DATE_RE.test(o.date) && isNum(o.totalMin) && (o.webMin === undefined || isNum(o.webMin)) &&
+      Array.isArray(o.apps) && o.apps.every(isAppUse)
+    )
   if (typeof o.id !== 'string' || !ID_RE.test(o.id)) return false
   if (t === 'entries') return typeof o.trackerId === 'string' && typeof o.date === 'string' && DATE_RE.test(o.date)
   if (t === 'areas' || t === 'trackers') return typeof o.name === 'string'
@@ -180,6 +220,8 @@ let status: SyncStatus = {
   lastSyncAt: load()?.lastSyncAt ?? null,
   sheetUrl: safeSheetUrl(load()?.sheetUrl),
   health: cleanHealth(load()?.health),
+  screen: cleanScreen(load()?.screen),
+  backendVersion: load()?.version,
 }
 const listeners = new Set<() => void>()
 
@@ -205,6 +247,7 @@ const FRIENDLY: Record<string, string> = {
   'not-set-up': 'The backend is deployed, but setup() has not been run yet. Run it once in the Apps Script editor.',
   busy: 'The backend is busy with another device. Trying again shortly.',
   'bad-request': 'The backend could not read the request.',
+  'unknown-op': 'The Orbit backend is older than this app and does not know this yet. Update it first (sync setup guide, “Frissítés”).',
 }
 
 async function call<T>(conn: { url: string; key: string }, body: Record<string, unknown>, timeoutMs = 60000): Promise<T> {
@@ -249,7 +292,7 @@ async function call<T>(conn: { url: string; key: string }, body: Record<string, 
 
 // ---------------------------------------------------------------- applying results
 
-const keyOf = (t: SyncTable) => (t === 'health' ? 'date' : 'id')
+const keyOf = (t: SyncTable) => (t === 'health' || t === 'screen' ? 'date' : 'id')
 const table = (t: SyncTable) => db.table(t) as Table<Rec, string>
 
 /** Incoming copy wins unless this device has a newer unsent change. */
@@ -307,6 +350,7 @@ async function runSync(conn: Stored) {
   let pushed = 0
   let pulled = 0
   let health: HealthStatus | undefined
+  let screen: ScreenStatus | undefined
   const total = await dirtyCount()
   for (let round = 0; round < 500; round++) {
     const push: Partial<Record<SyncTable, Rec[]>> = {}
@@ -326,6 +370,7 @@ async function runSync(conn: Stored) {
       throw new SyncError('bad-response', 'The backend sent an unexpected answer.')
     await apply(push, res)
     health = cleanHealth(res.health) ?? health
+    screen = cleanScreen(res.screen) ?? screen
     since = res.rev
     const before = version
     version = typeof res.version === 'number' && Number.isFinite(res.version) ? res.version : 1
@@ -339,7 +384,7 @@ async function runSync(conn: Stored) {
     // another round only while the server has more for us, this push was a full batch, or rows were unlocked
     if (!res.more && sending < PUSH_BATCH && !unlocked) break
   }
-  return { pushed, pulled, health, waiting: await waiting(version) }
+  return { pushed, pulled, health, screen, version, waiting: await waiting(version) }
 }
 
 // ---------------------------------------------------------------- scheduling
@@ -365,10 +410,10 @@ export function syncNow(): Promise<void> {
   running = (async () => {
     setStatus({ phase: 'syncing', progress: undefined })
     try {
-      const { health, waiting: wait } = await runSync(conn)
+      const { health, screen, version, waiting: wait } = await runSync(conn)
       const at = Date.now()
-      save({ ...(load() ?? conn), lastSyncAt: at, health })
-      setStatus({ phase: 'idle', error: undefined, progress: undefined, lastSyncAt: at, health, waitingForBackend: wait })
+      save({ ...(load() ?? conn), lastSyncAt: at, health, screen })
+      setStatus({ phase: 'idle', error: undefined, progress: undefined, lastSyncAt: at, health, screen, backendVersion: version, waitingForBackend: wait })
     } catch (e) {
       const err = e instanceof SyncError ? e : new SyncError('error', String(e))
       const offline = err.code === 'offline' || err.code === 'network'
@@ -423,7 +468,7 @@ export async function connect(url: string, key: string): Promise<PingResponse> {
   const conn = { url: url.trim(), key: key.trim() }
   const ping = await testConnection(conn.url, conn.key)
   const sheetUrl = safeSheetUrl(ping.sheetUrl)
-  save({ ...conn, lastRev: 0, lastSyncAt: null, sheetUrl, health: cleanHealth(ping.health), version: ping.version })
+  save({ ...conn, lastRev: 0, lastSyncAt: null, sheetUrl, health: cleanHealth(ping.health), screen: cleanScreen(ping.screen), version: ping.version })
   await db.transaction('rw', SYNC_TABLES.map(table), async () => {
     for (const t of SYNC_TABLES) await table(t).toCollection().modify({ dirty: 1 })
   })
@@ -443,6 +488,27 @@ export function disconnect() {
   save(null)
   localStorage.setItem('orbit.mode', 'local')
   location.reload()
+}
+
+// ---------------------------------------------------------------- iPhone screen time (milestone 12)
+
+const SCREEN_KEY_RE = /^[0-9a-f]{64}$/
+
+/**
+ * The shortcut's own key: 'get' (made the first time), 'new' (the old one stops working) or 'off'. It can
+ * only add screen time. It is shown for copying and never stored on this device.
+ */
+export async function screenKey(action: 'get' | 'new' | 'off'): Promise<string | null> {
+  const conn = getConnection()
+  if (!conn) throw new SyncError('off', 'Connect Drive sync first.')
+  const res = await call<{ ok: true; key?: unknown; screen?: unknown }>(conn, { op: 'screenKey', action }, 30000)
+  const screen = cleanScreen(res.screen)
+  const s = load()
+  if (s && screen) save({ ...s, screen })
+  setStatus({ screen })
+  if (action === 'off') return null
+  if (typeof res.key !== 'string' || !SCREEN_KEY_RE.test(res.key)) throw new SyncError('bad-response', 'The backend sent an unexpected answer.')
+  return res.key
 }
 
 // ---------------------------------------------------------------- connection code (for the next device)

@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ChartCard, EChart, RingStat, StatTile } from '../components/Chart'
 import { UI } from '../components/Icon'
 import { Seg, Sheet } from '../components/ui'
 import type { Ctx } from '../components/widgets'
-import { avg, bucketKey, bucketKeys, bucketLabel, clockFromEvening, habitEffects, HEALTH_METRICS, healthMap, rolling, sd, type Bucket, type HealthMetric } from '../lib/analytics'
+import { avg, bucketKey, bucketKeys, bucketLabel, clockFromEvening, habitEffects, HEALTH_METRICS, healthMap, periodTitle, rolling, sd, type Bucket, type HealthMetric } from '../lib/analytics'
 import { addDays, prettyDate, rangeDays, weekdayName } from '../lib/dates'
 import { barSeries, categoryAxis, esc, grid, lineSeries, mix, stackedBars, tooltip, ttRow, valueAxis, type Option } from '../lib/charts'
 import { mode } from '../lib/db'
@@ -12,6 +12,8 @@ import { fmtMinutes, fmtNumber } from '../lib/format'
 import { savePrefs, useHealthFrom, usePrefs } from '../lib/hooks'
 import { colorOf } from '../lib/theme'
 import type { HealthDay } from '../lib/types'
+import { useScreenDays } from '../lib/screen'
+import { ScreenTimeCard } from './ScreenTime'
 import { StatsTabs, useRange, useStatsCtx } from './Stats'
 import type { RangeId } from '../lib/analytics'
 
@@ -20,12 +22,6 @@ type Num = keyof Pick<HealthDay, 'sleepMin' | 'deepMin' | 'remMin' | 'lightMin' 
 const clock = (minFrom18: number) => {
   const m = ((Math.round(minFrom18) + 18 * 60) % 1440 + 1440) % 1440
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
-}
-
-function periodTitle(key: string, b: Bucket) {
-  if (b === 'day') return `${weekdayName(key, true)} ${prettyDate(key)}`
-  if (b === 'week') return `Week of ${prettyDate(key)}`
-  return bucketLabel(key, 'month') + ' ' + key.slice(0, 4)
 }
 
 type View = RangeId | '1d'
@@ -43,8 +39,11 @@ export function Insights({ night }: { night?: string }) {
   const ctx = useStatsCtx(range)
   const healthRows = useHealthFrom(addDays(ctx?.today ?? '2000-01-01', -800))
   const health = useMemo(() => healthMap(healthRows ?? []), [healthRows])
+  const screenRows = useScreenDays()
 
-  if (!ctx || !healthRows) return <div className="empty">Loading…</div>
+  if (!ctx || !healthRows || !screenRows) return <div className="empty">Loading…</div>
+
+  const screen = screenRows.length > 0 && <ScreenTimeCard rows={screenRows} b={ctx.b} c={ctx.c} />
 
   return (
     <div>
@@ -88,12 +87,21 @@ export function Insights({ night }: { night?: string }) {
           }}
         />
       </div>
-      {healthRows.length > 0 && (night ? <NightView date={night} today={ctx.today} health={health} /> : <HealthView ctx={ctx} health={health} />)}
+      {night
+        ? healthRows.length > 0 && <NightView date={night} today={ctx.today} health={health} />
+        : healthRows.length > 0
+          ? <HealthView ctx={ctx} health={health} screen={screen} />
+          : screen}
+      {mode === 'drive' && !night && !screenRows.length && (
+        <p className="faint" style={{ fontSize: 13, marginTop: 14 }}>
+          Your iPhone’s screen time can show here too: <a href="#/more/data">set it up under Data and sync</a>.
+        </p>
+      )}
     </div>
   )
 }
 
-function HealthView({ ctx, health }: { ctx: Ctx; health: Map<string, HealthDay> }) {
+function HealthView({ ctx, health, screen }: { ctx: Ctx; health: Map<string, HealthDay>; screen: ReactNode }) {
   const { b } = ctx
   const rows = (from: string, to: string) => rangeDays(from, to).map((d) => health.get(d)).filter((h): h is HealthDay => !!h)
   const cur = useMemo(() => rows(b.from, b.to), [health, b])
@@ -187,6 +195,7 @@ function HealthView({ ctx, health }: { ctx: Ctx; health: Map<string, HealthDay> 
         <div className="dash-item full">
           <SleepStages ctx={ctx} health={health} />
         </div>
+        {screen && <div className="dash-item full">{screen}</div>}
         <div className="dash-item full">
           <HabitsAndSleep ctx={ctx} health={health} />
         </div>
@@ -645,7 +654,7 @@ function HabitsAndSleep({ ctx, health }: { ctx: Ctx; health: Map<string, HealthD
   return (
     <ChartCard
       title="Habits and your sleep · early look"
-      subtitle="The night after a day with the habit vs without it, last 12 months. Correlation, not proof: the full lab comes in milestone 11."
+      subtitle="The night after a day with the habit vs without it, last 12 months. Correlation, not proof: the full lab comes in milestone 13."
       staticLegend
       legend={[
         { label: 'Better night', color: better },

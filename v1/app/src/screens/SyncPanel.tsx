@@ -4,13 +4,17 @@ import { ago, SyncIcon, syncLabel, useNow } from '../components/SyncBadge'
 import { prettyDate, weekdayName } from '../lib/dates'
 import { mode } from '../lib/db'
 import {
-  canSync, connect, connectionCode, disconnect, isBackendUrl, parseConnectionCode, syncNow, SyncError, useSyncStatus, type SyncStatus,
-  type HealthStatus,
+  canSync, connect, connectionCode, disconnect, getConnection, isBackendUrl, parseConnectionCode, screenKey, syncNow, SyncError, useSyncStatus,
+  type HealthStatus, type SyncStatus,
 } from '../lib/sync'
 import { toast } from '../lib/toast'
 
 const GUIDE = 'https://github.com/lorant22/orbit-habit-tracker/blob/main/v1/docs/sync-setup.md'
 const HEALTH_GUIDE = 'https://github.com/lorant22/orbit-habit-tracker/blob/main/v1/docs/health-setup.md'
+
+const SCREEN_GUIDE = 'https://github.com/lorant22/orbit-habit-tracker/blob/main/v1/docs/screen-setup.md'
+/** the shortcut runs every night; after this long without a report something is off */
+const SCREEN_STALE_MS = 48 * 60 * 60 * 1000
 
 /** How often the Orbit Health script reports in, and when the app starts to worry. */
 const HEALTH_EVERY_MIN = 15
@@ -214,6 +218,7 @@ function Connected() {
       )}
 
       <HealthSection health={s.health} />
+      <ScreenSection s={s} />
 
       <div className="sync-sub">
         <div style={{ fontWeight: 600, fontSize: 14 }}>Add another device</div>
@@ -302,6 +307,148 @@ function HealthSection({ health }: { health?: HealthStatus }) {
           )}
         </>
       )}
+    </div>
+  )
+}
+
+/** iPhone screen time: the shortcut's address and key, and what the backend last received from it. */
+function ScreenSection({ s }: { s: SyncStatus }) {
+  const now = useNow()
+  const [key, setKey] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [ask, setAsk] = useState<'new' | 'off' | null>(null)
+  const [shown, setShown] = useState<string | null>(null)
+  const st = s.screen
+  const on = st?.enabled === true
+  const old = (s.backendVersion ?? 1) < 4
+  const heard = st?.lastRun ?? null
+  const guide = (
+    <a href={SCREEN_GUIDE} target="_blank" rel="noreferrer">
+      screen time guide
+    </a>
+  )
+
+  const run = async (action: 'get' | 'new' | 'off') => {
+    setBusy(true)
+    setError(null)
+    setAsk(null)
+    setShown(null)
+    try {
+      setKey(await screenKey(action))
+      if (action === 'new') toast('New key made · put it into the shortcut')
+      if (action === 'off') toast('Screen time is off · the days received so far stay')
+    } catch (e) {
+      setError(e instanceof SyncError ? e.message : String(e))
+    }
+    setBusy(false)
+  }
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast(`${what} copied`)
+    } catch {
+      setShown(text)
+    }
+  }
+
+  return (
+    <div className="sync-sub">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div style={{ fontWeight: 600, fontSize: 14 }}>iPhone screen time</div>
+        <span className={`badge${on && heard ? ' sync-on' : ''}`}>{!on ? 'Not set up' : heard ? 'On' : 'Waiting for the phone'}</span>
+      </div>
+      <p className="faint" style={{ fontSize: 13, margin: '2px 0 0' }}>
+        {on && heard ? (
+          <>
+            {st.latest ? `Latest day: ${weekdayName(st.latest, true)} ${prettyDate(st.latest)}` : 'No day received yet'} · last report {ago(heard, now)}
+          </>
+        ) : on ? (
+          <>The key is ready. Finish the shortcut on your iPhone ({guide}) and run it once.</>
+        ) : (
+          <>
+            A shortcut on your iPhone sends the minutes per app every night. It gets a key of its own that can only add screen time and
+            read nothing. Website names are never stored. Steps: {guide}.
+          </>
+        )}
+      </p>
+      {on && heard !== null && (st.skipped ?? 0) > 0 && (
+        <p className="sync-error" style={{ fontSize: 13, margin: '6px 0 0' }}>
+          {st.skipped} line{st.skipped === 1 ? '' : 's'} of the last report could not be read. Compare the shortcut with the {guide}.
+        </p>
+      )}
+      {on && heard !== null && now - heard > SCREEN_STALE_MS && (
+        <p className="sync-error" style={{ fontSize: 13, margin: '6px 0 0' }}>
+          No report for more than two days. Run the shortcut by hand once and check its automation in the Shortcuts app; the missing days
+          come along.
+        </p>
+      )}
+
+      {old && !on ? (
+        <p className="faint" style={{ fontSize: 13, margin: '6px 0 0' }}>
+          This needs a newer Orbit backend. Update it first (sync setup guide, “Frissítés”).
+        </p>
+      ) : key ? (
+        <div style={{ marginTop: 6 }}>
+          <div className="key-row">
+            <span className="grow">
+              <b>Address</b> <span className="faint">for “Get Contents of URL”</span>
+            </span>
+            <button className="btn sm" onClick={() => void copy(getConnection()?.url ?? '', 'Address')}>
+              Copy
+            </button>
+          </div>
+          <div className="key-row">
+            <span className="grow">
+              <b>Screen time key</b> <span className="faint">for the “key” field</span>
+            </span>
+            <button className="btn sm" onClick={() => void copy(key, 'Screen time key')}>
+              Copy
+            </button>
+          </div>
+          {shown && <input className="input" readOnly value={shown} onFocus={(e) => e.target.select()} style={{ marginTop: 8 }} autoFocus aria-label="Copy this" />}
+          <p className="faint" style={{ fontSize: 13, margin: '8px 0' }}>
+            Both go into the shortcut, so do not share the shortcut with anyone.
+          </p>
+          <button className="btn ghost sm" onClick={() => setKey(null)}>
+            Hide
+          </button>
+        </div>
+      ) : (
+        <div className="row wrap" style={{ marginTop: 10 }}>
+          <button className="btn sm" disabled={busy} onClick={() => void run('get')}>
+            {busy && <UI.RefreshCw size={14} className="spin" />} {on ? 'Show address and key' : 'Set up'}
+          </button>
+          {on && (
+            <>
+              <button className="btn ghost sm" disabled={busy} onClick={() => setAsk('new')}>
+                New key
+              </button>
+              <button className="btn ghost sm danger" disabled={busy} onClick={() => setAsk('off')}>
+                Turn off
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {ask && !key && (
+        <div style={{ marginTop: 10 }}>
+          <p style={{ fontSize: 13, margin: '0 0 8px' }}>
+            {ask === 'new'
+              ? 'The current key stops working at once. The shortcut needs the new one before it can send again.'
+              : 'The shortcut’s key stops working. The days received so far stay in Orbit.'}
+          </p>
+          <div className="row">
+            <button className={`btn sm${ask === 'off' ? ' danger' : ''}`} onClick={() => void run(ask)}>
+              {ask === 'new' ? 'Make a new key' : 'Turn off'}
+            </button>
+            <button className="btn ghost sm" onClick={() => setAsk(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p className="sync-error" style={{ fontSize: 13, margin: '8px 0 0' }}>{error}</p>}
     </div>
   )
 }

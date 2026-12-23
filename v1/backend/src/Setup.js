@@ -48,7 +48,8 @@ function showKey() {
 /** Replaces the key. Every device then has to be connected again with the new key. */
 function rotateKey() {
   props_().setProperty('ORBIT_KEY', newKey_());
-  console.log('New key: ' + props_().getProperty('ORBIT_KEY') + '\nReconnect every device in Orbit → More → Data and sync.');
+  console.log('New key: ' + props_().getProperty('ORBIT_KEY') + '\nReconnect every device in Orbit → More → Data and sync.\n' +
+    'If the old key may have leaked, make a new screen time key there too (iPhone screen time → New key).');
 }
 
 /** Saves every record as JSON into Drive "Orbit/Backups" and keeps the newest BACKUPS_TO_KEEP files. */

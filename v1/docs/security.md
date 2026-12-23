@@ -143,6 +143,21 @@ spreadsheets”, Gmail, Google Health írás, vagy az Orbit Health Drive-ot kér
   - Egy rekord legfeljebb 40 000 karakter, egy kérésben laponként legfeljebb 1000 rekord.
   - Furcsa mezőértékek (objektum, `NaN`) üres cellaként jelennek meg, így nem akaszthatják meg a szinkront.
   - `__proto__`-trükk ellen is véd.
+- **Három kulcs, három feladat** (`Main.js` → `OP_KEYS`; teszt ellenőrzi, hogy egyik sem jó a másik helyett):
+
+  | Kulcs | Hol van | Mire jó |
+  |---|---|---|
+  | app-kulcs | a készülékeiden | szinkron; a képernyőidő-kulcs lekérése, cseréje, törlése |
+  | egészség-kulcs | az Orbit Health scriptben | csak egészségsorok beírása |
+  | képernyőidő-kulcs | az iPhone parancsában | csak képernyőidő beírása |
+
+- **Képernyőidő** (12. mérföldkő):
+  - A parancsban lévő kulcs semmit nem olvas. Ha kikerül, legfeljebb hamis perceket írhatnak be az utolsó 45 napra. Ellenszer:
+    More → Data and sync → iPhone screen time → **New key** (a régi azonnal érvénytelen).
+  - A weboldalak nevét a backend eldobja, mielőtt bármit tárolna; csak a perceik összege marad. Az appok neve tárolódik.
+  - A válasz és az állapot csak időpontot és darabszámot tartalmaz, appnevet nem.
+  - Az appnevek RAW módban, szövegként íródnak; a láthatatlan és vezérlő karakterek kikerülnek belőlük.
+  - Ha az **app-kulcs** szivárgott ki, a `rotateKey()` után készíts új képernyőidő-kulcsot is, mert az app-kulccsal az is lekérhető volt.
 - Egyszerre egy kérés írhat (zár), így két eszköz nem írhatja felül egymást félúton.
 
 ## Az app védelme (`v1/app`)
@@ -198,6 +213,7 @@ spreadsheets”, Gmail, Google Health írás, vagy az Orbit Health Drive-ot kér
    - A GitHub különösen fontos: aki a repódba tud pusholni, az megváltoztathatja a telefonodon futó appot.
 2. **A kulcsot és a kapcsolódási kódot csak magadnak add át,** lehetőleg jelszókezelőn keresztül.
    - Ha kiszivárgott: Apps Script szerkesztő → `rotateKey()`, utána az eszközök újracsatlakoztatása.
+   - Az iPhone képernyőidő-parancsát se oszd meg senkivel: benne van a képernyőidő-kulcs.
 3. **A két Apps Script projektet, az Orbit DB táblázatot és a Google Cloud projektet ne oszd meg senkivel.**
    - Aki szerkesztheti valamelyik scriptet, az a te nevedben futó kódot írhat, annak a scriptnek az
      engedélyeivel (az Orbit Health esetében az egészségadatod olvasásával).

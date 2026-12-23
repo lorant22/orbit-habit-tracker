@@ -403,7 +403,7 @@ function handleSync_(db, body) {
 
   var changes = readRecords_(db, tables, wantChanges);
   var rejected = readRecords_(db, tables, rejectedIdx);
-  return { ok: true, version: BACKEND_VERSION, accepted: accepted, rejected: rejected, changes: changes, more: more, rev: cursor, health: healthStatus_() };
+  return { ok: true, version: BACKEND_VERSION, accepted: accepted, rejected: rejected, changes: changes, more: more, rev: cursor, health: healthStatus_(), screen: screenStatus_() };
 }
 
 function handlePing_(db) {
@@ -413,5 +413,5 @@ function handlePing_(db) {
   }));
   var counts = {};
   TABLE_ORDER.forEach(function (name, k) { counts[name] = vals[k] ? vals[k].length : 0; });
-  return { ok: true, version: BACKEND_VERSION, rev: Number(props_().getProperty('ORBIT_REV') || 0), sheetUrl: db.url, counts: counts, health: healthStatus_() };
+  return { ok: true, version: BACKEND_VERSION, rev: Number(props_().getProperty('ORBIT_REV') || 0), sheetUrl: db.url, counts: counts, health: healthStatus_(), screen: screenStatus_() };
 }

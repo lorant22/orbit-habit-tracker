@@ -16,6 +16,7 @@ import { Today } from './screens/Today'
 const Stats = lazy(() => import('./screens/Stats').then((m) => ({ default: m.Stats })))
 const TrackerStats = lazy(() => import('./screens/TrackerStats').then((m) => ({ default: m.TrackerStats })))
 const Insights = lazy(() => import('./screens/Insights').then((m) => ({ default: m.Insights })))
+const ScreenApp = lazy(() => import('./screens/ScreenTime').then((m) => ({ default: m.ScreenApp })))
 const GoalPage = lazy(() => import('./screens/GoalPage').then((m) => ({ default: m.GoalPage })))
 const Journal = lazy(() => import('./screens/Journal').then((m) => ({ default: m.Journal })))
 
@@ -26,6 +27,15 @@ const NAV: { id: string; label: string; icon: ReactNode }[] = [
   { id: 'tasks', label: 'Tasks', icon: <UI.ListChecks size={22} /> },
   { id: 'more', label: 'More', icon: <UI.Settings size={22} /> },
 ]
+
+/** Text from the address bar; a broken escape is shown as it is. */
+function decode(s: string): string {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
 
 export function App() {
   if (!mode) return <Welcome />
@@ -41,11 +51,13 @@ function Shell() {
       content = sub === 'goal' && route[2] ? <GoalPage id={route[2]} /> : <Records openRecord={sub === 'r' ? route[2] : undefined} />
       break
     case 'stats': {
-      // #/stats/habits, #/stats/health(/night/<date>), #/stats/t/<tracker>; bare #/stats opens the last view
+      // #/stats/habits, #/stats/health(/night/<date>, /app/<name>), #/stats/t/<tracker>; bare #/stats opens the last view
       const view = sub === 'habits' || sub === 'health' ? sub : lastStatsView()
       content =
         sub === 't' && route[2] ? (
           <TrackerStats id={route[2]} />
+        ) : sub === 'health' && route[2] === 'app' && route[3] ? (
+          <ScreenApp name={decode(route[3])} />
         ) : view === 'health' ? (
           <Insights night={sub === 'health' && route[2] === 'night' ? (route[3] ?? 'latest') : undefined} />
         ) : (

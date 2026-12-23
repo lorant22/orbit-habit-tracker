@@ -11,8 +11,9 @@
  * 2 (milestone 9): the Goals tab. The app sends goals only to a backend that reports version 2 or more,
  * because an older one would silently drop them.
  * 3 (milestone 11): the Journal tab (same rule: journal entries only go to version 3 or more).
+ * 4 (milestone 12): the Screen time tab, filled by the shortcut on the iPhone (ScreenIn.js).
  */
-var BACKEND_VERSION = 3;
+var BACKEND_VERSION = 4;
 
 var META_HEADERS = ['id', 'updatedAt', 'deleted', 'rev', 'data'];
 
@@ -27,10 +28,10 @@ var SCHEMA_VERSION = 3;
 
 /**
  * Push order matters: names of areas and trackers are needed for the readable entry and goal columns.
- * A tab missing from an older Orbit DB (Goals, milestone 9; Journal, milestone 11) is created on the
- * next request (ensureTabs_).
+ * A tab missing from an older Orbit DB (Goals, milestone 9; Journal, 11; Screen time, 12) is created on
+ * the next request (ensureTabs_).
  */
-var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals', 'journal'];
+var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals', 'journal', 'screen'];
 
 function fmtGoal_(g) {
   if (!g) return '';
@@ -76,6 +77,12 @@ function words_(r) {
   return ['text', 'thoughts', 'feelings', 'plans'].reduce(function (n, f) {
     return typeof r[f] === 'string' ? n + r[f].split(/\s+/).filter(function (w) { return w; }).length : n;
   }, 0);
+}
+
+/** "Instagram 52, YouTube 47, …": the ten longest used apps of a day */
+function topApps_(apps) {
+  if (!Array.isArray(apps)) return '';
+  return apps.slice(0, 10).map(function (a) { return a.name + ' ' + a.min; }).join(', ');
 }
 
 function dateOrBlank_(ms) {
@@ -199,6 +206,18 @@ var TABLES = {
       ['Thoughts', function (r) { return val_(r.thoughts); }],
       ['Feelings', function (r) { return val_(r.feelings); }],
       ['Plans', function (r) { return val_(r.plans); }],
+    ],
+  },
+  screen: {
+    sheet: 'Screen time',
+    key: 'date',
+    cols: [
+      ['Date', function (r) { return val_(r.date); }],
+      ['Total (h)', function (r) { return hours_(r.totalMin); }],
+      ['Apps', function (r) { return Array.isArray(r.apps) ? r.apps.length : ''; }],
+      ['Top apps (min)', function (r) { return topApps_(r.apps); }],
+      ['Websites (min)', function (r) { return val_(r.webMin); }],
+      ['Source', function (r) { return val_(r.source); }],
     ],
   },
 };

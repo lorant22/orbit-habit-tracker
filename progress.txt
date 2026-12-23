@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-22 (11. mérföldkő, Napló: élesben, a backend 3-mal együtt)
+Utolsó frissítés: 2026-12-22 (12. mérföldkő, iPhone képernyőidő: kész helyben, commit és push jóváhagyásra vár)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -118,15 +118,25 @@ HOL TART
   - Backend 3 élesítve 2026-12-22 (clasp push + update-deployment, a web app 5. verziója; a ping "version":3-at ad;
     a hibás kulcsot elutasítja; clasp kijelentkeztetve). Új engedély nem kellett, a Health script nem változott.
     A Journal lap és az Every oszlop az első szinkronnál jön létre az Orbit DB-ben (élesben még nem ellenőrizve).
+- 12. mérföldkő (iPhone képernyőidő) KÉSZ helyben, 2026-12-22 (részletek: v1/README.md „iPhone képernyőidő”):
+  - Az iPhone parancsa éjjel elküldi az utolsó 3 nap app-perceit; Stats → Health → Screen time, app-oldalak;
+    beállító kártya a More → Data and sync alatt. Demóban ~177 nap minta.
+  - Backend 4: „Screen time” lap, screenPush / screenKey, külön kulcs. 71 teszt.
+  - Ellenőrizve: tsc, build, böngésző (demó és saját mód, laptop és telefon, régi → frissített helyi backend).
+  - NINCS commitolva, NINCS feltöltve, a backend 4 NINCS élesítve, valódi iPhone-nal NINCS kipróbálva.
 
 KÖVETKEZŐ LÉPÉSEK
+0. 12. mérföldkő: (a) a felhasználó megnézi a telefonon, mit kínál a „Get App & Website Activity” (iOS-verzió, Yesterday vagy
+   egyedi dátum, Type: Apps, Name / Duration), és ez alapján pontosítjuk a v1/docs/screen-setup.md *-os pontjait;
+   (b) commit + push (jóváhagyással); (c) backend 4 élesítése (a felhasználó: npm --prefix v1/backend run login, utána
+   push + redeploy, v1/docs/sync-setup.md „Frissítés a 12. mérföldkőhöz”); (d) a parancs és az automatizmus a telefonon.
 1. Telefonon: Tasks fül, egy saját teendő, a Today-sor; a Stats Habits | Health váltója.
 2. Telefonon: egy cél felvétele, és hogy a szinkron után megjelenik-e a „Goals” lap az Orbit DB-ben.
    Ha egy eszköz „The backend is newer than this app” hibát ír: az appot be kell zárni és újranyitni.
 3. Telefonon: halkul-e még a zene; ha igen, csak a fókusz-nézetben vagy bárhol az appban; és segít-e a
    „Keep the screen on” kikapcsolása. Megjelennek-e a vonalgrafikonok koppintás nélkül.
 4. Telefonon: egy naplóbejegyzés, és hogy a szinkron után megjelenik-e a „Journal” lap az Orbit DB-ben (és az
-   „Every” oszlop a „Trackers” lapon). Utána 12. iPhone képernyőidő → 13. Összefüggés-labor.
+   „Every” oszlop a „Trackers” lapon). A 12. után a 13. Összefüggés-labor jön.
 5. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
 6. Utána a ROADMAP 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező).
@@ -138,6 +148,7 @@ FONTOS FÁJLOK
 - ROADMAP.md – távlati terv (jegyzetek, teendők, Notion, Claude)
 - v1/README.md – részletes leírás, döntések, paraméterek
 - v1/docs/sync-setup.md – Drive-szinkron beállítása
+- v1/docs/screen-setup.md – iPhone képernyőidő: a Shortcuts-parancs lépései
 - v1/docs/security.md – biztonsági modell és a felhasználó teendői
 - v1/docs/health-setup.md – Google Health (Fitbit Air) beállítása
 - v1/backend/src/ – Apps Script „Orbit backend” (npm run push)

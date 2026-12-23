@@ -907,3 +907,19 @@ a.cal-day:hover { background: color-mix(in srgb, var(--text) 7%, transparent); c
 @media (max-width: 720px) {
   .journal-top { grid-template-columns: 1fr; }
 }
+
+/* ---------- iPhone screen time (Stats → Health) ---------- */
+.screen-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 20px; margin-bottom: 12px; font-size: 13px; }
+.screen-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 28px; }
+.use-list { list-style: none; margin: 0; padding: 0; }
+.use-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; padding: 7px 6px; margin: 0 -6px; border-radius: 10px; color: inherit; text-decoration: none; font-size: 14px; }
+.use-list a:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.use-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.use-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow: hidden; }
+.use-bar i { display: block; height: 100%; border-radius: 3px; }
+@media (min-width: 900px) {
+  .screen-body { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; }
+}
+.key-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.key-row .grow { min-width: 0; }
+.key-row b { font-weight: 600; }

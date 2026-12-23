@@ -1,6 +1,6 @@
 // Aggregations behind the Stats screens (Habits and Health views). Pure functions over entries / health rows.
 
-import { addDays, diffDays, fromISO, monthStart, rangeDays, toISO, weekStart } from './dates'
+import { addDays, diffDays, fromISO, monthStart, prettyDate, rangeDays, toISO, weekdayName, weekStart } from './dates'
 import { aggregate, isDoneFor, isRunning, type DayMap } from './stats'
 import type { Area, Entry, HealthDay, Tracker } from './types'
 
@@ -61,6 +61,13 @@ export function bucketLabel(key: string, b: Bucket, short = false): string {
 }
 
 /** Groups entries by tracker id (ignores deleted + running). */
+/** "Mon Dec 21", "Week of Dec 21", "Dec 2026": a bucket spelled out for tooltips and tables */
+export function periodTitle(key: string, b: Bucket): string {
+  if (b === 'day') return `${weekdayName(key, true)} ${prettyDate(key)}`
+  if (b === 'week') return `Week of ${prettyDate(key)}`
+  return bucketLabel(key, 'month') + ' ' + key.slice(0, 4)
+}
+
 export function byTracker(entries: Entry[]): Map<string, Entry[]> {
   const m = new Map<string, Entry[]>()
   for (const e of entries) {
