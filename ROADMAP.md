@@ -152,7 +152,7 @@ asztalon is.
 - Szinkron: új *Goals* lap az Orbit DB-ben (a háttér egyszeri frissítése).
 - „Később finomítunk rajta” – a felhasználó szerint a 3 típus jó kiindulás.
 
-### 12. iPhone képernyőidő (régen 10.) – ✅ kész helyben (2026-12-22); push, backend 4 és a telefonos beállítás vár
+### 12. iPhone képernyőidő (régen 10.) – ✅ az app és a backend 4 élesben (2026-12-23); a telefonos parancs beállítása vár
 Terv jóváhagyva 2026-12-22. Megvalósítás: v1/README.md „iPhone képernyőidő”, telefon: v1/docs/screen-setup.md. Eltérések az
 alábbi eredeti tervtől: 0:30-kor fut és az utolsó 3 napot küldi (így pótol), naponta egy sor (nem apponként), a weboldalak neve
 nem tárolódik. Kimaradt, később jöhet: napi limit, a laptop képernyőideje. Az alvásra gyakorolt hatás a 13. mérföldkőé.
@@ -165,8 +165,8 @@ nem tárolódik. Kimaradt, később jöhet: napi limit, a laptop képernyőideje
     (csak erre jó, mint az egészség-kulcs);
   - új *ScreenTime* lap (dátum, app, perc);
   - az appban napi összeg, top appok, trend; később hatás az alvásra.
-- Nyitott: milyen formában adja a művelet az elemeket a parancsnak (név + időtartam szétszedhető-e), és
-  megy-e a tegnapi nap (ha az automatizmus éjfél után fut).
+- **iOS 27.0.1-en megnézve (2026-12-23):** van *Yesterday* és *Specified day* (tetszőleges nap); egy elem adatai: *App*, *Website*,
+  *Duration*, *Description*. Szövegként soronként egy app: „Messenger (51m)”, „Camera (50s)”.
 
 ### 13. Összefüggés-labor és gyorsrögzítés (régen 11., még korábban 7.)
 - A Stats → Health „Habits and your sleep” része az alap; ide jön a képernyőidő és a késő esti stopperek hatása az
@@ -240,7 +240,7 @@ Most 5 fül van (Today, Records, Stats, Insights, More). Az iPhone alsó sávjá
 | 9 | Célok | nagy célok kapcsolt szokásokkal és rekordokkal, archívum – **kész** |
 | 10 | Ismétlődő teendők (Tasks fül) + Stats/Health összevonás | hajvágás, növényöntözés: mikor esedékes – **kész (2026-12-21)** |
 | 11 | Napló | napi bejegyzés hangulattal, energiával, alvással; új „Journal” lap (backend-frissítés) – **kész (2026-12-21)** |
-| 12 | iPhone képernyőidő | appokra bontott napi képernyőidő a Shortcuts-on át – **kész helyben (2026-12-22)** |
+| 12 | iPhone képernyőidő | appokra bontott napi képernyőidő a Shortcuts-on át – **az app és a backend 4 élesben (2026-12-23), a telefon beállítása vár** |
 | 13 | Összefüggés-labor, Shortcuts/NFC | mi hat az alvásra; gyorsabb rögzítés |
 | 14 | **Teendők és projektek** | Inbox/Today/Projects, gyorsbevitel, stopper → időkövetés, Drive-szinkron |
 | 15 | **Jegyzetek** | Markdown, napi jegyzet, keresés, `.md` fájlok a Drive-on |

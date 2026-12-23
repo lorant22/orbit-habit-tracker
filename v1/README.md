@@ -18,7 +18,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 9 | **Célok** a Records fülön: rekord-, összeg- és lépéses célok, határidő és tervezett ütem, kapcsolt szokások, Past goals | ✅ élesben (app 2026-12-20, backend 2 2026-12-21) |
 | 10 | **Tasks fül** (ismétlődő teendők) + a Stats és az Insights összevonása (Habits \| Health) | ✅ élesben (2026-12-21) |
 | 11 | **Napló** (Journal): napi bejegyzés rovatokkal, aznapi kontextus, naptár, keresés, írási széria | ✅ élesben (app és backend 3: 2026-12-22) |
-| 12 | **iPhone képernyőidő**: éjszakai Shortcuts-parancs, saját kulcs, napi összeg, top appok, app-oldal | ✅ kész helyben (2026-12-22); push, backend 4 és a telefonos beállítás vár |
+| 12 | **iPhone képernyőidő**: éjszakai Shortcuts-parancs, saját kulcs, napi összeg, top appok, app-oldal | ✅ az app és a backend 4 élesben (2026-12-23); a telefonos parancs beállítása vár |
 | 13 | Összefüggés-labor, Shortcuts/NFC receptek | ⏳ |
 
 A számozás 2026-12-21-én változott: a 10–11. (képernyőidő, összefüggés-labor) 12–13. lett, a távlati terv 14–18.
@@ -326,7 +326,7 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
 - **Út:** iPhone Shortcuts-parancs (éjjel 0:30, az utolsó 3 nap) → Orbit backend (`screenPush`, saját kulccsal) → „Screen time”
   lap → a szokásos szinkronnal az eszközökre. Beállítás: [docs/screen-setup.md](docs/screen-setup.md).
 - **Miért így:** az iOS csak egy, a telefonon futó parancsnak adja ki a képernyőidőt (webappnak, szervernek nem). A parancs egyszerű
-  szöveget küld (`# 2026-12-21`, alatta `Instagram | 52m` sorok), a szigorú feldolgozás a backendben van
+  szöveget küld (`# 2026-12-21`, alatta `Instagram (52m)` sorok, ahogy az iOS 27 kiírja; `Instagram | 52m` és `Instagram 52m` is jó), a szigorú feldolgozás a backendben van
   (`v1/backend/src/ScreenIn.js`), mert ott tesztelhető.
 - **Hol látszik:** Stats → Health → **Screen time**: az utolsó 7 lezárt nap átlaga és a változás az előző héthez képest (mindkét
   hétben legalább 4 nap adat kell hozzá), oszlopok a választott időtartamra, a legtöbbet használt appok. Egy appra koppintva
@@ -341,9 +341,9 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
   - Egy későbbi jelentés felülírja a napot, üres jelentés soha. Az utolsó 3 nap küldése miatt egy kimaradt éjszaka pótlódik.
   - A nem egyértelmű időket (pl. „1:05”) a backend kihagyja és megszámolja, nem találgat.
 - **Határok:** legfeljebb 45 napos adat, 200 000 karakter egy kérésben, 80 app naponta név szerint, 60 karakteres név, napi 24 óra.
-- **Backend 4:** új „Screen time” lap (magától jön létre), `screenPush` és `screenKey` művelet. A sémaverzió marad 3. 71 teszt.
+- **Backend 4:** új „Screen time” lap (magától jön létre), `screenPush` és `screenKey` művelet. A sémaverzió marad 3. 72 teszt.
   A helyi háttér `--old` kapcsolója most a 3-as backendet játssza; a `GET /__shortcut?days=28` az iPhone parancsát.
-- **Ellenőrizve:** tsc, production build, 71 háttérteszt; böngészőben demó (30D/90D/1Y, táblázat, app-oldal, laptop és telefon méret)
+- **Ellenőrizve:** tsc, production build, 72 háttérteszt; böngészőben demó (30D/90D/1Y, táblázat, app-oldal, laptop és telefon méret)
   és saját mód: régi backend → „needs a newer backend” → frissítés → Set up → 28 nap importja → szinkron → hibás sor jelzése →
   New key (a régi kulcs elutasítva) → Turn off. Konzolhiba nem volt. **Valódi iPhone-nal még nincs kipróbálva.**
 

@@ -37,15 +37,15 @@ if (process.env.ORBIT_DEV_HEALTH !== '0') {
   setInterval(() => h.ctx.healthPull(), 60000).unref()
 }
 
-/** What the shortcut sends: "# date" lines, each followed by "App | duration" lines, a website among them. */
+/** What the shortcut sends: "# date" lines, each followed by "App (duration)" lines as iOS 27 writes them, a website among them. */
 function shortcutText(days) {
   const apps = [['Instagram', 52], ['YouTube', 47], ['\u200eWhatsApp', 28], ['Safari', 24], ['Spotify', 12], ['Notes', 9], ['Maps', 4]]
   const text = (min) => (min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min}m`)
   const out = []
   for (let i = 1; i <= days; i++) {
     out.push('# ' + new Date(Date.now() - i * 86400000).toISOString().slice(0, 10))
-    for (const [name, min] of apps) out.push(`${name} | ${text(Math.max(1, Math.round(min * (0.6 + Math.random() * 0.9))))}`)
-    out.push('en.wikipedia.org | 6m')
+    for (const [name, min] of apps) out.push(`${name} (${text(Math.max(1, Math.round(min * (0.6 + Math.random() * 0.9))))})`)
+    out.push('en.wikipedia.org (6m)')
   }
   return out.join('\n')
 }

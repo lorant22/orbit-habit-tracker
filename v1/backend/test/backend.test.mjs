@@ -515,6 +515,17 @@ describe('screen time (iPhone shortcut → backend)', () => {
     for (const t of ['', '26', '1:05', 'm', 'soon', '5 apples', '1h 5', '1h x', '-5m', 'PT', '12 constructor', '1h 5m!']) assert.equal(s(t), null, t)
   })
 
+  test('reads the list exactly as iOS 27 writes it: "Name (51m)"', () => {
+    makeKey()
+    const r = push(`# ${day(-1)}\nMessenger (51m)\nBrave (1h 41m)\nBambu Handy (13m)\nWeb (2m)\nlorant22.github.io (2m)\nCamera (50s)\nPhone (5s)\nNotes (beta) (4m)\nA | b (3m)\nTimer (5 min)`)
+    assert.deepEqual(r, { ok: true, days: 1, written: 1, skipped: 0 })
+    assert.deepEqual(stored(day(-1)).apps.map((a) => [a.name, a.min]), [
+      ['Brave', 101], ['Messenger', 51], ['Bambu Handy', 13], ['Timer', 5], ['Notes (beta)', 4], ['A | b', 3], ['Web', 2], ['Camera', 1],
+    ])
+    assert.equal(stored(day(-1)).webMin, 2, 'the Orbit site is a website, its time is already in "Web"')
+    assert.equal(push(`# ${day(-1)}\nNotes (beta)\n(5m)\nNotes ()\nNotes (soon)\nNotes (5m`).skipped, 5)
+  })
+
   test('works without a separator; lines it cannot read are counted, not guessed', () => {
     makeKey()
     const r = push(`Early 5m\n# ${day(-1)}\nNotes 1h 5m\n7 Minute Workout 12m\nLevel 5 3m\nA | b | 2m\nTabbed\t4m\nBroken\nBroken | soon\n| 5m\n${'x'.repeat(300)} | 5m`)

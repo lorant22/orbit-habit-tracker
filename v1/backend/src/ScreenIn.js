@@ -8,10 +8,11 @@
 //
 // The shortcut stays simple and this side stays strict. It sends plain text:
 //   # 2026-12-21
-//   Instagram | 52m
-//   Safari | 1h 4m
+//   Instagram (52m)
+//   Safari (1h 4m)
 //   # 2026-12-20
 //   …
+// That is how iOS 27 writes the action's list; "Instagram | 52m" and "Instagram 52m" work too.
 // Website names are never stored: iOS lists sites next to the apps, and their minutes are kept only as one
 // sum (webMin). They are not part of the day's total, because that time already counts for the browser.
 // The answer and the stored status hold times and counts only, never app names.
@@ -88,13 +89,22 @@ function screenSeconds_(text) {
   return found && !odd && !/[^\s,]/.test(rest) ? sum : null;
 }
 
-/** { name, sec } of one line ("Name | 1h 5m", a tab, or "Name 1h 5m"), or null */
+/** { name, sec } of one line ("Name (1h 5m)" as iOS writes it, "Name | 1h 5m", a tab, or "Name 1h 5m"), or null */
 function screenLine_(line) {
   if (line.length > SCREEN_MAX_LINE) return null;
-  var at = Math.max(line.lastIndexOf('|'), line.lastIndexOf('\t'));
-  var m = at < 0 ? SCREEN_TAIL.exec(line) : null;
-  var name = at < 0 ? (m ? m[1] : '') : line.slice(0, at);
-  var sec = screenSeconds_(at < 0 ? (m ? m[2] : '') : line.slice(at + 1));
+  var name = '';
+  var sec = null;
+  var open = line.charAt(line.length - 1) === ')' ? line.lastIndexOf('(') : -1;
+  if (open > 0) {
+    name = line.slice(0, open);
+    sec = screenSeconds_(line.slice(open + 1, -1));
+  }
+  if (sec === null) {
+    var at = Math.max(line.lastIndexOf('|'), line.lastIndexOf('\t'));
+    var m = at < 0 ? SCREEN_TAIL.exec(line) : null;
+    name = at < 0 ? (m ? m[1] : '') : line.slice(0, at);
+    sec = screenSeconds_(at < 0 ? (m ? m[2] : '') : line.slice(at + 1));
+  }
   name = name.replace(SCREEN_INVISIBLE, '').replace(/\s+/g, ' ').trim().slice(0, SCREEN_MAX_NAME);
   return name && sec !== null ? { name: name, sec: sec } : null;
 }

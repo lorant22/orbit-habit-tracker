@@ -126,6 +126,8 @@ függvényének újbóli futtatásával kell engedélyezni. A Google Health beá
 
 ### Frissítés a 12. mérföldkőhöz (iPhone képernyőidő, backend 4)
 
+Élesítve: 2026-12-23.
+
 - Új lap: „Screen time” (Date, Total (h), Apps, Top apps (min), Websites (min), Source). Magától jön létre a frissítés utáni első
   szinkronnál. `setup()` nem kell, új engedélyt nem kér.
 - Új kulcs: a képernyőidő-kulcsot az app készíti (More → Data and sync → iPhone screen time → Set up). A meglévő kulcsok nem változnak.
@@ -136,7 +138,7 @@ függvényének újbóli futtatásával kell engedélyezni. A Google Health beá
 ## Fejlesztés és tesztek (helyben, Google nélkül)
 
 - `npm --prefix v1/backend test`: a két Apps Script projekt valódi kódja fut szimulált Google-szolgáltatásokon
-  (71 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
+  (72 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
   Health API-ból olvas, és a szimulált háttérnek küld, ugyanazzal az átirányítással, mint élesben.
 - `npm --prefix v1/backend run dev`: helyi háttérszerver a `http://127.0.0.1:8787` címen, kulcs: `orbit-local-dev-key`.
   Egy szimulált Orbit Health 30 generált éjszakát tölt be, és percenként újraolvas (`ORBIT_DEV_HEALTH=0` nélküle indul).
