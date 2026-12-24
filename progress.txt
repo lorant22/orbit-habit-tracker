@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-24 (13/C, napszámláló: kész, feltöltve)
+Utolsó frissítés: 2026-12-24 (13/D, szabadnap és Review: kész, feltöltve)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -137,6 +137,10 @@ HOL TART
     célok határideje. Legfeljebb 3 kitűzve a Today-en; mérföldkőnapokon külön sor.
   - Rossz szokások: utolsó alkalom dátuma, legjobb széria, tiszta körök, megspórolt pénz vagy idő.
   - Csak app, a backend nem változott. Ellenőrizve: tsc, build, 26 app- és 72 háttérteszt, böngésző (demó és saját mód).
+- 13/D mérföldkő (Szabadnap és Review) KÉSZ, feltöltve 2026-12-24 (részletek: v1/README.md „Szabadnap és Review”):
+  - Today: „Day off” (Sick / Travel / Rest, több nap is); egy szokásra „Excuse today”. A széria vár, a heti/havi cél arányosan kisebb.
+  - Stats → Review: heti, havi, éves összefoglaló az előző időszakhoz mérve, „Worth noticing”, Year in pixels; Today-sor az első napon.
+  - Csak app, a backend nem változott. Ellenőrizve: tsc, build, 45 app- és 72 háttérteszt, böngésző (demó és saját mód).
 
 KÖVETKEZŐ LÉPÉSEK
 0. 12. mérföldkő: 2026-12-24 reggel ellenőrizni, hogy a 0:30-as futás magától lement-e (More → Data and sync →
@@ -151,8 +155,8 @@ KÖVETKEZŐ LÉPÉSEK
    „Every” oszlop a „Trackers” lapon).
 5. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
-6. Napszámláló: kipróbálni telefonon.
-   Döntésre vár: a többi javasolt funkció (ROADMAP.md, „Javaslat (2026-12-24)”, B–F). A 13/B most nem kell.
+6. Napszámláló, szabadnap és Review: kipróbálni telefonon.
+   Döntésre vár: a többi javasolt funkció (ROADMAP.md, „További javaslatok”, C–F). A 13/B most nem kell.
 7. Utána a ROADMAP 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
@@ -171,5 +175,5 @@ FONTOS FÁJLOK
 - .github/workflows/deploy.yml – automatikus kirakás GitHub Pages-re
 
 FUTTATÁS
-  cd v1/app ; npm install ; npm run dev   → http://localhost:5173 ; npm test → a labor tesztjei
+  cd v1/app ; npm install ; npm run dev   → http://localhost:5173 ; npm test → az app tesztjei
   cd v1/backend ; npm install ; npm test  → háttértesztek; npm run dev → helyi háttér (127.0.0.1:8787)

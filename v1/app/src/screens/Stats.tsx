@@ -63,12 +63,13 @@ function pctDelta(cur: number, prev: number): { text: string; up: boolean | null
   return { text: `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)}%`, up: p === 0 ? null : p > 0 }
 }
 
-/** Habits | Health under the Stats title. Remembers the choice, so the Stats tab reopens the same view. */
+/** Habits | Health | Review under the Stats title. Remembers the choice, so the Stats tab reopens the same view. */
 export function StatsTabs({ view }: { view: StatsView }) {
   useEffect(() => rememberStatsView(view), [view])
   const tabs: { id: StatsView; label: string; icon: ReactNode }[] = [
     { id: 'habits', label: 'Habits', icon: <UI.ChartColumn size={16} /> },
     { id: 'health', label: 'Health', icon: <UI.HeartPulse size={16} /> },
+    { id: 'review', label: 'Review', icon: <UI.CalendarCheck size={16} /> },
   ]
   return (
     <nav className="view-tabs" aria-label="Stats view">

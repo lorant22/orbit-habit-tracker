@@ -35,13 +35,14 @@ export function go(path: string) {
   location.hash = '#/' + path.replace(/^\//, '')
 }
 
-// The Stats tab opens the view (Habits or Health) that was open last, on this device.
-export type StatsView = 'habits' | 'health'
+// The Stats tab opens the view (Habits, Health or Review) that was open last, on this device.
+export type StatsView = 'habits' | 'health' | 'review'
 const STATS_VIEW_KEY = 'orbit.statsView'
 
 export function lastStatsView(): StatsView {
   try {
-    return localStorage.getItem(STATS_VIEW_KEY) === 'health' ? 'health' : 'habits'
+    const v = localStorage.getItem(STATS_VIEW_KEY)
+    return v === 'health' || v === 'review' ? v : 'habits'
   } catch {
     return 'habits'
   }

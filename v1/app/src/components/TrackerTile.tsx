@@ -13,6 +13,8 @@ export interface TileProps {
   byDefault?: boolean
   goal: GoalProgress | null
   streak: Streak
+  /** a day off, or this habit is excused on the day shown (and not done anyway) */
+  letOff?: boolean
   running?: Entry
   now: number
   onPrimary: () => void
@@ -30,6 +32,7 @@ function goalLabel(t: Tracker, g: GoalProgress): string {
 
 export function TrackerTile(p: TileProps) {
   const { tracker: t, value, goal, streak, running } = p
+  const rest = p.letOff && !running
   const done = isDoneFor(t, value)
   const bad = t.polarity === 'bad'
   const press = useLongPress(p.onDetails, p.onPrimary)
@@ -42,7 +45,8 @@ export function TrackerTile(p: TileProps) {
   else big = fmtValue(t, value ?? 0)
 
   let sub = ''
-  if (goal) sub = goalLabel(t, goal)
+  if (rest) sub = value ? 'off today · streak waits' : 'off · streak waits'
+  else if (goal) sub = goalLabel(t, goal)
   else if (t.kind === 'duration' && running && value) sub = `+ ${fmtMinutes(value)} earlier`
   else if (bad) sub = done ? 'tap again to undo' : 'not today'
   else if (t.kind === 'check' && p.byDefault) sub = done ? 'done by default · tap if skipped' : 'skipped · tap to undo'
@@ -56,7 +60,7 @@ export function TrackerTile(p: TileProps) {
 
   return (
     <div
-      className={`tile${done ? ' done' : ''}${bad ? ' bad' : ''}${running ? ' running' : ''}`}
+      className={`tile${done ? ' done' : ''}${bad ? ' bad' : ''}${running ? ' running' : ''}${rest ? ' let-off' : ''}`}
       style={{ '--c': p.color } as CSSProperties}
     >
       <button className="tile-main" aria-label={`${t.name}: ${big}. ${sub}`} {...press}>

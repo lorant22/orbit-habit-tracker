@@ -11,9 +11,9 @@ export function useAreas(): Area[] | undefined {
   return useLiveQuery(async () => (await db.areas.toArray()).filter((a) => !a.deleted).sort(byOrder), [])
 }
 
-/** Habits, timers, ratings and records: everything but chores (useUpkeep) and day counters (useCounters). */
+/** Habits, timers, ratings and records: everything but chores (useUpkeep), day counters (useCounters) and the days off (useDaysOff). */
 export function useTrackers(): Tracker[] | undefined {
-  return useLiveQuery(async () => (await db.trackers.toArray()).filter((t) => !t.deleted && !t.every && !t.counter).sort(byOrder), [])
+  return useLiveQuery(async () => (await db.trackers.toArray()).filter((t) => !t.deleted && !t.every && !t.counter && !t.dayOff).sort(byOrder), [])
 }
 
 /** Recurring chores (Tasks tab). */
@@ -30,14 +30,6 @@ export function useEntriesFrom(from: string): Entry[] | undefined {
   return useLiveQuery(
     async () => (await db.entries.where('date').aboveOrEqual(from).toArray()).filter((e) => !e.deleted),
     [from],
-  )
-}
-
-export function useEntriesOf(trackerId: string | undefined): Entry[] | undefined {
-  return useLiveQuery(
-    async () =>
-      trackerId ? (await db.entries.where('trackerId').equals(trackerId).toArray()).filter((e) => !e.deleted) : [],
-    [trackerId],
   )
 }
 
@@ -126,12 +118,14 @@ export interface Prefs {
   upkeepOnToday: boolean
   /** what Records → Days shows on Today (tracker and goal ids), at most three */
   pinnedDays: string[]
+  /** the line on Today on the first day of a new week, month or year */
+  reviewOnToday: boolean
   /** the journal row at the bottom of Today */
   journalOnToday: boolean
   /** optional journal sections shown under the free text */
   journalSections: ('thoughts' | 'feelings' | 'plans')[]
 }
-export const DEFAULT_PREFS: Prefs = { sleepGoalMin: 480, stepGoal: 10000, upkeepOnToday: true, pinnedDays: [], journalOnToday: true, journalSections: [] }
+export const DEFAULT_PREFS: Prefs = { sleepGoalMin: 480, stepGoal: 10000, upkeepOnToday: true, pinnedDays: [], reviewOnToday: true, journalOnToday: true, journalSections: [] }
 
 export function usePrefs(): Prefs {
   const row = useLiveQuery(() => db.settings.get('prefs'), [])

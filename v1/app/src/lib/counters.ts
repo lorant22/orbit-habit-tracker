@@ -63,6 +63,18 @@ export function nextMilestone(start: string, t0: string, clean = false): Milesto
   return n <= round ? { date: year, label: `${y} year${y === 1 ? '' : 's'}`, n } : { date: addDays(start, round), label: days(round), n: round }
 }
 
+/** The milestones of a count from `start` that fall on the days `a`…`b`, oldest first. */
+export function milestonesIn(start: string, a: string, b: string, clean = false): Milestone[] {
+  const out: Milestone[] = []
+  for (let d = a > start ? a : addDays(start, 1); d <= b; ) {
+    const m = nextMilestone(start, d, clean)
+    if (m.date > b) break
+    out.push(m)
+    d = addDays(m.date, 1)
+  }
+  return out
+}
+
 // ---------------------------------------------------------------- since: runs between restarts
 
 export interface Run {

@@ -11,7 +11,7 @@ import { autoColon, fmtNumber, fmtSeconds, fmtValue, parseClock } from '../lib/f
 import { completeGoal, GOAL_KINDS, goalState, goalTracker, newGoal, progressText, useGoals, type GoalState } from '../lib/goals'
 import { useAreas, useEntriesOfKinds, useToday, useTrackers } from '../lib/hooks'
 import { go } from '../lib/router'
-import { metricStats, type MetricStats } from '../lib/stats'
+import { DAY_OFF_ID, metricStats, type MetricStats } from '../lib/stats'
 import { useSyncStatus } from '../lib/sync'
 import { colorOf, useTheme } from '../lib/theme'
 import type { Area, BigGoal, BigGoalKind, Entry, Tracker } from '../lib/types'
@@ -39,7 +39,7 @@ export function Records({ openRecord, openDay }: { openRecord?: string; openDay?
   const goals = useGoals()
   const metrics = useMemo(() => (trackers ?? []).filter((t) => t.kind === 'metric' && !t.archived), [trackers])
   const goalTrackers = useMemo(() => (goals ?? []).filter((g) => !g.doneAt && !g.archivedAt && g.trackerId).map((g) => g.trackerId!), [goals])
-  const entries = useEntriesOfKinds([...new Set([...metrics.map((m) => m.id), ...goalTrackers])])
+  const entries = useEntriesOfKinds([...new Set([...metrics.map((m) => m.id), ...goalTrackers, DAY_OFF_ID])])
   const [openId, setOpenId] = useState<string | null>(openRecord ?? null)
   const [editing, setEditing] = useState<Tracker | null>(null)
   const [editingGoal, setEditingGoal] = useState<BigGoal | null>(null)

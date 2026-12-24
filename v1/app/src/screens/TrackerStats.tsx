@@ -117,7 +117,7 @@ export function TrackerStats({ id }: { id: string }) {
                     {weekdayName(e.date, true)} {prettyDate(e.date)}
                   </span>
                   <span className="grow" style={{ fontWeight: 600 }}>
-                    {fmtValue(t, e.value)}
+                    {e.excused ? 'Excused' : fmtValue(t, e.value)}
                     {e.note && <span className="faint" style={{ fontWeight: 400 }}> · {e.note}</span>}
                   </span>
                   {e.start !== undefined && (

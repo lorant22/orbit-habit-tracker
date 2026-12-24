@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { addEntry, setRating, softDelete, startTimer, stopTimer, toggleCheck, updateEntry } from '../lib/actions'
+import { addEntry, setRating, softDelete, startTimer, stopTimer, toggleCheck, toggleExcused, updateEntry } from '../lib/actions'
 import { pad2, prettyDate, relativeDayLabel, tsFor } from '../lib/dates'
 import { autoColon, fmtClock, fmtMinutes, fmtValue, parseClock, parseTimeOfDay } from '../lib/format'
 import { useNow } from '../lib/hooks'
@@ -20,6 +20,8 @@ export interface TrackerSheetProps {
   color: string
   date: string
   dayEntries: Entry[]
+  /** the whole day is off */
+  dayOff?: boolean
   goal: GoalProgress | null
   streak: Streak | null
   onClose: () => void
@@ -34,7 +36,9 @@ export function TrackerSheet(p: TrackerSheetProps) {
   )
 }
 
-function Body({ tracker: t, area, color, date, dayEntries, goal, streak, onClose, onEdit }: TrackerSheetProps & { tracker: Tracker }) {
+function Body({ tracker: t, area, color, date, dayEntries: rows, dayOff, goal, streak, onClose, onEdit }: TrackerSheetProps & { tracker: Tracker }) {
+  const dayEntries = rows.filter((e) => !e.excused)
+  const excused = dayEntries.length < rows.length
   const [custom, setCustom] = useState('')
   const [note, setNote] = useState('')
   const [startAt, setStartAt] = useState('')
@@ -115,6 +119,7 @@ function Body({ tracker: t, area, color, date, dayEntries, goal, streak, onClose
             {streak.count === 1 ? '' : 's'} {t.polarity === 'bad' ? 'clean' : 'streak'}
           </span>
         )}
+        {excused && <span className="chip">Excused</span>}
         {goal && (
           <span className="chip">
             Goal: {goal.measure === 'days' ? `${goal.value}/${goal.target} days` : t.kind === 'duration' ? `${fmtMinutes(goal.value)} / ${fmtMinutes(goal.target)}` : `${goal.value}/${goal.target}`}
@@ -235,6 +240,11 @@ function Body({ tracker: t, area, color, date, dayEntries, goal, streak, onClose
         <button className="btn ghost sm" onClick={() => onEdit(t)}>
           <UI.Pencil size={15} /> Edit tracker
         </button>
+        {(excused || (!dayOff && !done && t.polarity === 'good' && t.kind !== 'scale' && t.kind !== 'metric')) && (
+          <button className="btn ghost sm" onClick={() => toggleExcused(t, date)} title="Its streak and goals wait on this day">
+            {excused ? 'Not excused' : `Excuse ${relativeDayLabel(date) === 'Today' ? 'today' : 'this day'}`}
+          </button>
+        )}
         <button className="btn sm" onClick={onClose}>Done</button>
       </div>
     </div>

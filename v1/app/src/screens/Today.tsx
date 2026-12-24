@@ -1,4 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react'
+import { DayOffRow, DayOffSheet } from '../components/DayOff'
 import { DaysToday } from '../components/Days'
 import { Icon, UI } from '../components/Icon'
 import { QuickBar } from '../components/QuickBar'
@@ -9,9 +10,11 @@ import { Ring } from '../components/ui'
 import { addEntry, setRating, startTimer, stopTimer, toggleCheck } from '../lib/actions'
 import { addDays, prettyDate, relativeDayLabel, weekdayName } from '../lib/dates'
 import { ringHabits } from '../lib/analytics'
+import { useDaysOff } from '../lib/dayoff'
+import { periodLabel, reviewDue } from '../lib/review'
 import { fmtClock, fmtMinutes } from '../lib/format'
 import { useAreas, useEntriesFrom, useEntriesOfKinds, useHealthDay, useIsDesktop, useNow, usePrefs, useRunningTimers, useToday, useTrackers, useUpkeep } from '../lib/hooks'
-import { activeMs, aggregate, goalProgress, isDefaultDone, isDoneFor, isPaused, isRunning, minutesByArea, streak, type DayMap } from '../lib/stats'
+import { activeMs, aggregate, DAY_OFF_ID, goalProgress, isDefaultDone, isDoneFor, isPaused, isRunning, minutesByArea, streak, type DayMap } from '../lib/stats'
 import { colorOf, useTheme } from '../lib/theme'
 import type { Entry, HealthDay, Tracker } from '../lib/types'
 import { byDue, upkeepState } from '../lib/upkeep'
@@ -32,6 +35,8 @@ export function Today() {
   const isDesktop = useIsDesktop()
   const [sheetId, setSheetId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Tracker | null>(null)
+  const daysOff = useDaysOff()
+  const [offOpen, setOffOpen] = useState(false)
 
   const dayMaps = useMemo(() => {
     const m = new Map<string, DayMap>()
@@ -43,16 +48,17 @@ export function Today() {
       if (arr) arr.push(e)
       else byT.set(e.trackerId, [e])
     }
-    for (const t of trackers) m.set(t.id, aggregate(t, byT.get(t.id) ?? []))
+    for (const t of trackers) m.set(t.id, aggregate(t, [...(byT.get(t.id) ?? []), ...(byT.get(DAY_OFF_ID) ?? [])]))
     return m
   }, [trackers, entries, badIds, badEntries])
 
-  if (!areas || !trackers || !entries || !badEntries) return <div className="empty">Loading…</div>
+  if (!areas || !trackers || !entries || !badEntries || !daysOff) return <div className="empty">Loading…</div>
 
   const visible = trackers.filter((t) => !t.archived && t.showOnToday && t.kind !== 'metric')
   const checkins = visible.filter((t) => t.kind === 'scale' && t.checkin)
   const tiles = visible.filter((t) => !(t.kind === 'scale' && t.checkin))
-  const goodOnes = ringHabits(trackers)
+  const letOff = (t: Tracker) => !!dayMaps.get(t.id)?.off?.has(date)
+  const goodOnes = ringHabits(trackers).filter((t) => !letOff(t))
   const doneCount = goodOnes.filter((t) => isDoneFor(t, dayMaps.get(t.id)?.get(date))).length
   const areaMinutes = minutesByArea(trackers, entries, date)
   const colorFor = (t: Tracker) => colorOf(t.color ?? areas.find((a) => a.id === t.areaId)?.color)
@@ -89,16 +95,31 @@ export function Today() {
       <section className="card summary slim" aria-label="Day summary">
         <Ring pct={goodOnes.length ? doneCount / goodOnes.length : 0} size={40} stroke={5} color="var(--accent)" />
         <div className="grow">
-          <b className="num">
-            {doneCount}/{goodOnes.length}
-          </b>{' '}
-          habits done
+          {goodOnes.length || !daysOff.has(date) ? (
+            <>
+              <b className="num">
+                {doneCount}/{goodOnes.length}
+              </b>{' '}
+              habits done
+            </>
+          ) : (
+            'Nothing you have to do'
+          )}
         </div>
-        <a className="faint summary-link" href="#/stats/habits">
-          Stats <UI.ChevronRight size={15} />
-        </a>
+        <span className="row" style={{ gap: 14 }}>
+          {!daysOff.has(date) && (
+            <button className="faint summary-link" onClick={() => setOffOpen(true)}>
+              Day off
+            </button>
+          )}
+          <a className="faint summary-link" href="#/stats/habits">
+            Stats <UI.ChevronRight size={15} />
+          </a>
+        </span>
       </section>
+      <DayOffRow off={daysOff} date={date} onEdit={() => setOffOpen(true)} />
 
+      {isToday && <ReviewDue t0={todayIso} entries={entries} />}
       {isToday && <DaysToday t0={todayIso} areas={areas} />}
       {isToday && <UpkeepDue t0={todayIso} />}
       <LastNight date={date} isToday={isToday} />
@@ -184,7 +205,8 @@ export function Today() {
                     tracker={t}
                     color={colorFor(t)}
                     value={days.get(date)}
-                    byDefault={isDefaultDone(t, date)}
+                    byDefault={isDefaultDone(t, date) && !daysOff.has(date)}
+                    letOff={letOff(t)}
                     goal={goalProgress(t, days, date)}
                     streak={streak(t, days, date)}
                     running={run}
@@ -226,6 +248,7 @@ export function Today() {
         area={areas.find((a) => a.id === sheetTracker?.areaId)}
         color={sheetTracker ? colorFor(sheetTracker) : 'var(--accent)'}
         date={date}
+        dayOff={daysOff.has(date)}
         dayEntries={entries.filter((e) => e.trackerId === sheetId && (e.date === date || (isRunning(e) && date === todayIso)))}
         goal={sheetTracker ? goalProgress(sheetTracker, dayMaps.get(sheetTracker.id) ?? new Map(), date) : null}
         streak={sheetTracker ? streak(sheetTracker, dayMaps.get(sheetTracker.id) ?? new Map(), date) : null}
@@ -236,6 +259,7 @@ export function Today() {
         }}
       />
       <TrackerEditor tracker={editing} areas={areas} onClose={() => setEditing(null)} />
+      <DayOffSheet open={offOpen} off={daysOff} date={date} onClose={() => setOffOpen(false)} />
     </div>
   )
 }
@@ -265,6 +289,23 @@ function JournalRow({ date, isToday }: { date: string; isToday: boolean }) {
           </>
         )}
       </div>
+      <UI.ChevronRight size={18} className="faint" />
+    </a>
+  )
+}
+
+/** On the first day of a new week, month or year: the one that has just ended, summed up (can be switched off there). */
+function ReviewDue({ t0, entries }: { t0: string; entries: Entry[] }) {
+  const prefs = usePrefs()
+  const due = reviewDue(t0)
+  if (!prefs.reviewOnToday || !due || !entries.some((e) => !e.deleted && e.date >= due.from && e.date < t0 && e.trackerId !== DAY_OFF_ID)) return null
+  return (
+    <a className="card day-today review-today" href={`#/stats/review/${due.per}/${due.from}`}>
+      <UI.CalendarCheck size={19} />
+      <span className="grow">
+        <b>Your {due.per} in review</b>
+        <span className="faint">{periodLabel(due.per, due.from, t0)}</span>
+      </span>
       <UI.ChevronRight size={18} className="faint" />
     </a>
   )

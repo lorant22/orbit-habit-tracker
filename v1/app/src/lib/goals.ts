@@ -83,7 +83,7 @@ export function goalState(g: BigGoal, t: Tracker | undefined, entries: Entry[], 
     done.forEach((d, i) => series.push({ date: d, value: i + 1 }))
     valueOn = (d) => done.filter((x) => x <= d).length
   } else if (g.kind === 'amount' && t) {
-    const days = aggregate(t, entries.filter((e) => e.trackerId === t.id), t0)
+    const days = aggregate(t, entries, t0)
     const dayValue = (d: string) => (t.kind === 'check' ? (isDone(days.get(d)) ? 1 : 0) : (days.get(d) ?? 0))
     let sum = 0
     const cum = new Map<string, number>()

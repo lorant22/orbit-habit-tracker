@@ -1,7 +1,7 @@
 import { db, stamp } from './db'
 import { logicalDate } from './dates'
 import { fmtMinutes, fmtValue } from './format'
-import { activeMs, isDefaultDone, isPaused, isRunning } from './stats'
+import { activeMs, DAY_OFF_ID, isDefaultDone, isPaused, isRunning } from './stats'
 import { deviceId, getFocusPrefs, lastTarget, runShortcut } from './focus'
 import { go } from './router'
 import { uid } from './ids'
@@ -60,7 +60,8 @@ export async function addEntry(
  */
 export async function toggleCheck(t: Tracker, date: string) {
   const existing = (await liveEntries(t.id, date)).sort((a, b) => a.createdAt - b.createdAt)
-  const byDefault = isDefaultDone(t, date)
+  // nothing is done by default on a day off
+  const byDefault = isDefaultDone(t, date) && !(await liveEntries(DAY_OFF_ID, date)).length
   const last = existing[existing.length - 1]
   const doneNow = last ? last.value > 0 : byDefault
   const ids = existing.map((e) => e.id)
@@ -73,6 +74,18 @@ export async function toggleCheck(t: Tracker, date: string) {
       if (ids.length) await restore(ids)
     },
   })
+}
+
+/** Lets one habit off for one day: its streak and goals wait. Again: takes it back. */
+export async function toggleExcused(t: Tracker, date: string) {
+  const old = (await liveEntries(t.id, date)).filter((e) => e.excused)
+  if (old.length) {
+    await softDelete(old.map((e) => e.id))
+    toast(`${t.name} · no longer excused`, { undo: () => restore(old.map((e) => e.id)) })
+    return
+  }
+  const e = await addEntry(t, date, 0, { excused: true }, { silent: true })
+  toast(`${t.name} · excused`, { undo: () => softDelete([e.id]) })
 }
 
 /** One rating per day: tapping the same value again clears it. */

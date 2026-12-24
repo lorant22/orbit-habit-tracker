@@ -2,7 +2,7 @@
 
 import { cleanState } from './counters'
 import { addDays, diffDays, fromISO, monthStart, prettyDate, rangeDays, today, toISO, weekdayName, weekStart } from './dates'
-import { aggregate, isDoneFor, isRunning, type DayMap } from './stats'
+import { aggregate, DAY_OFF_ID, goalTarget, isDoneFor, isRunning, type DayMap } from './stats'
 import type { Area, Entry, HealthDay, Tracker } from './types'
 
 export type RangeId = '7d' | '30d' | '90d' | '1y'
@@ -83,7 +83,8 @@ export function byTracker(entries: Entry[]): Map<string, Entry[]> {
 export function dayMapsFor(trackers: Tracker[], entries: Entry[]): Map<string, DayMap> {
   const g = byTracker(entries)
   const out = new Map<string, DayMap>()
-  for (const t of trackers) out.set(t.id, aggregate(t, g.get(t.id) ?? []))
+  const off = g.get(DAY_OFF_ID) ?? []
+  for (const t of trackers) out.set(t.id, aggregate(t, [...(g.get(t.id) ?? []), ...off]))
   return out
 }
 
@@ -135,7 +136,7 @@ export interface HabitDay {
 
 /**
  * Today's ring for every day of [from, to]: how many of the ring habits were done, out of those that
- * existed that day (from the earlier of their creation and their first log).
+ * existed that day (from the earlier of their creation and their first log) and were not let off.
  */
 export function habitDays(habits: Tracker[], dayMaps: Map<string, DayMap>, from: string, to: string): HabitDay[] {
   const since = new Map<string, string>()
@@ -151,6 +152,7 @@ export function habitDays(habits: Tracker[], dayMaps: Map<string, DayMap>, from:
     for (const t of habits) {
       if (since.get(t.id)! > date) continue
       const ok = isDoneFor(t, dayMaps.get(t.id)?.get(date))
+      if (!ok && dayMaps.get(t.id)?.off?.has(date)) continue
       total++
       if (ok) done++
       const a = byArea.get(t.areaId) ?? { done: 0, total: 0 }
@@ -168,13 +170,14 @@ export interface Consistency {
   pct: number
 }
 
-/** Share of days in range the habit was done (bad habits: share of days avoided). */
+/** Share of days in range the habit was done, days off left out (bad habits: share of days avoided). */
 export function consistency(t: Tracker, days: DayMap, from: string, to: string): Consistency {
   // a bad habit's clean days may begin before it was added (the last time it happened is known)
   const added = toISO(new Date(t.createdAt))
   const first = t.polarity === 'bad' && t.lastSlip && t.lastSlip < added ? addDays(t.lastSlip, 1) : added
   const start = maxDate(from, first)
-  const span = start > to ? 0 : diffDays(to, start) + 1
+  let span = start > to ? 0 : diffDays(to, start) + 1
+  for (const d of days.off ?? []) if (d >= start && d <= to) span--
   let done = 0
   for (const [d, v] of days) if (d >= start && d <= to && isDoneFor(t, v)) done++
   if (t.polarity === 'bad') done = span - done
@@ -195,7 +198,9 @@ export function longestStreak(t: Tracker, days: DayMap, t0: string = today()): {
     let best = 0
     let cur = 0
     for (let ws = weeks[0]; ws && ws <= weeks[weeks.length - 1]; ws = addDays(ws, 7)) {
-      cur = (perWeek.get(ws) ?? 0) >= g.target ? cur + 1 : 0
+      const need = goalTarget(t, days, ws)
+      if (need <= 0) continue // all of it was off
+      cur = (perWeek.get(ws) ?? 0) >= need ? cur + 1 : 0
       best = Math.max(best, cur)
     }
     return { count: best, unit: 'week' }
@@ -205,7 +210,9 @@ export function longestStreak(t: Tracker, days: DayMap, t0: string = today()): {
   let cur = 0
   let prev = ''
   for (const d of dates) {
-    cur = prev && diffDays(d, prev) === 1 ? cur + 1 : 1
+    if (prev) do prev = addDays(prev, 1)
+    while (prev < d && days.off?.has(prev))
+    cur = prev === d ? cur + 1 : 1
     best = Math.max(best, cur)
     prev = d
   }

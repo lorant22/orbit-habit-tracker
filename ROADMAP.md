@@ -251,15 +251,30 @@ A felhasználó kérése: nézzük meg, mit tudnak a népszerű habit/lifestyle 
 - **Nem ide való:** ami rendszeresen visszatér és teendő (fodrász): az marad a Tasks fülön.
 - **Megvalósítás:** tracker új `counter` mezővel (ahogy az `every`), a reset egy bejegyzés. Csak app, backend nem változik.
 
+### Szabadnap és összefoglalók („Day off”, „Review”) – ✅ 13/D mérföldkő, kész (2026-12-24), részletek: v1/README.md „Szabadnap és Review”
+- **Day off (egész nap vagy több nap):** a Today-en, ok: Sick / Travel / Rest, dátumtól–dátumig, előre és utólag is. **Egy szokásra:** hosszú
+  nyomás a csempén → „Excuse today”. (A „skipped” szó foglalt: a „done by default” szokásnál azt jelenti, hogy nem csináltad meg.)
+- **Szabályok:** a szabadnap nem növeli és nem töri meg a szériát, és kimarad a nevezőből (consistency, gyűrűk). Ha aznap mégis megcsinálod,
+  beleszámít. Heti/havi cél arányosan csökken (3 nap/hét, 2 szabadnap → 3 × 5/7, felfelé kerekítve 3); teljes szabad hét kimarad. „Done by
+  default” ilyenkor nem kész, hanem szabad. Rossz szokásra nem hat: a megcsúszás megcsúszás.
+- **Labor:** a Sick napok utáni éjszakák kimaradnak az összehasonlításból (a betegség önmagában rontja az alvást).
+- **Review:** harmadik nézet a Stats-on (Habits | Health | Review): Week / Month / Year, lapozható. Szokások %, idő területenként, alvás,
+  check-in, mind az előző időszakhoz mérve; rekordok, elért célok, napszámláló-mérföldkövek, szabadnapok száma. Legfeljebb 3 szabályból
+  képzett mondat („Worth noticing”). Today-sor az új hét/hónap/év első napján (kikapcsolható).
+- **Year in pixels:** a Year nézetben, 12 × 31 rács; választható: Mood, Energy, Stress, Focus, Sleep, Habits. Egy nap koppintásra a napló oldala.
+- **Tárolás:** rejtett tracker `dayOff` mezővel, naponta egy bejegyzés; egy szokás felmentése: a szokás 0 értékű bejegyzése `excused` jelzéssel.
+  A Review semmit nem tárol. Csak app, a backend nem változik.
+- **Nincs benne:** címkék („mi volt ma”): az F ponttal (tünetek) együtt érdemes, mert ugyanaz a felület.
+
 ### További javaslatok, sorrendben
 | Jel | Mi | Mit vált ki | Méret |
 |-----|----|-------------|-------|
 | A ✅ | Days + rossz szokások bővítése (kész 2026-12-24) | day counter, quit-appok | kicsi, csak app |
-| B | Skip nap (beteg, utazás: a széria nem törik) és heti/havi/éves összefoglaló, „Year in pixels” hangulatból, „mi volt ma” címkék | Streaks, Daylio | közepes |
+| B ✅ | Szabadnap és heti/havi/éves összefoglaló, „Year in pixels” (kész 2026-12-24); a „mi volt ma” címkék az F-hez kerültek | Streaks, Daylio | közepes |
 | C | Edzésnapló: gyakorlat, sorozat, ismétlés, súly, pihenő-stopper; a rekordok maguktól frissülnek | Strong, Hevy | nagy |
 | D | Rutinok: reggeli/esti lépéssor stopperrel | Routinery | közepes |
 | E | Emlékeztetők: előbb műszaki próba (web push az Apps Scriptből nem magától értetődő) | a legtöbb habit app | próba, utána közepes/nagy |
-| F | Tünetek és gyógyszer/vitamin a laborban | Bearable | kicsi |
+| F | Tünetek és gyógyszer/vitamin a laborban, „mi volt ma” címkék | Bearable, Daylio | kicsi |
 | – | Teendők, jegyzetek, napi idővonal | Todoist-félék, Structured | már a 14–18. terve |
 
 - **Nem javasolt:** pontok/virtuális állat, közösség, kalória-adatbázis, teljes pénzügy.
@@ -277,7 +292,7 @@ A felhasználó kérése: nézzük meg, mit tudnak a népszerű habit/lifestyle 
 | 10 | Ismétlődő teendők (Tasks fül) + Stats/Health összevonás | hajvágás, növényöntözés: mikor esedékes – **kész (2026-12-21)** |
 | 11 | Napló | napi bejegyzés hangulattal, energiával, alvással; új „Journal” lap (backend-frissítés) – **kész (2026-12-21)** |
 | 12 | iPhone képernyőidő | appokra bontott napi képernyőidő a Shortcuts-on át – **kész (2026-12-23)** |
-| 13 | Összefüggés-labor (13/A), napszámláló (13/C) | mi hat az alvásra; napok valami óta / valamiig – **kész**; a gyorsrögzítés (13/B) elhalasztva |
+| 13 | Összefüggés-labor (13/A), napszámláló (13/C), szabadnap és összefoglalók (13/D) | mi hat az alvásra; napok valami óta / valamiig; heti, havi, éves visszatekintés – **kész**; a gyorsrögzítés (13/B) elhalasztva |
 | 14 | **Teendők és projektek** | Inbox/Today/Projects, gyorsbevitel, stopper → időkövetés, Drive-szinkron |
 | 15 | **Jegyzetek** | Markdown, napi jegyzet, keresés, `.md` fájlok a Drive-on |
 | 16 | **Notion-szinkron** | import + kétirányú feladatszinkron az átállás idejére |

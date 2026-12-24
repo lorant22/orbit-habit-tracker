@@ -322,18 +322,20 @@ export function CalendarWidget({ ctx, actions, tracker }: W & { tracker: Tracker
   const months = ctx.isDesktop ? 12 : 6
   const from = addDays(ctx.today, -(months * 30.5))
   const color = tracker ? trackerColor(tracker, ctx.areas) : c.accent
-  const days = tracker ? ctx.dayMaps.get(tracker.id) ?? new Map() : new Map<string, number>()
+  const days: DayMap = (tracker && ctx.dayMaps.get(tracker.id)) || new Map()
+  const offCount = [...(days.off ?? [])].filter((d) => d >= from && d <= ctx.today).length
   const option = useMemo<Option>(() => {
     if (!tracker) return {}
+    const off = [...(days.off ?? [])].filter((d) => d >= from && d <= ctx.today)
     const data = [...days.entries()].filter(([d, v]) => d >= from && v > 0).map(([d, v]) => [d, Math.round(v * 10) / 10])
     const max = Math.max(1, ...data.map((d) => Number(d[1])))
     const binary = tracker.kind === 'check'
     return {
       tooltip: tooltip(c, {
         trigger: 'item',
-        formatter: (p: { value: [string, number] }) => `<b>${weekdayName(p.value[0], true)} ${prettyDate(p.value[0])}</b><br/>${binary ? (tracker.polarity === 'bad' ? 'Happened' : 'Done') : esc(fmtValue(tracker, p.value[1]))}`,
+        formatter: (p: { seriesIndex: number; value: [string, number] }) => `<b>${weekdayName(p.value[0], true)} ${prettyDate(p.value[0])}</b><br/>${p.seriesIndex ? 'Off' : binary ? (tracker.polarity === 'bad' ? 'Happened' : 'Done') : esc(fmtValue(tracker, p.value[1]))}`,
       }),
-      visualMap: { show: false, min: 0, max, inRange: { color: binary ? [color, color] : seqRamp(color, c).slice(1) } },
+      visualMap: { show: false, seriesIndex: 0, min: 0, max, inRange: { color: binary ? [color, color] : seqRamp(color, c).slice(1) } },
       calendar: {
         range: [from, ctx.today],
         top: 22,
@@ -347,14 +349,18 @@ export function CalendarWidget({ ctx, actions, tracker }: W & { tracker: Tracker
         monthLabel: { color: c.text3, fontSize: 10 },
         yearLabel: { show: false },
       },
-      series: [{ type: 'heatmap', coordinateSystem: 'calendar', data, itemStyle: { borderRadius: 2 } }],
+      series: [
+        { type: 'heatmap', coordinateSystem: 'calendar', data, itemStyle: { borderRadius: 2 } },
+        // days it was let off: a small dot
+        { type: 'scatter', coordinateSystem: 'calendar', symbolSize: 4, itemStyle: { color: c.text3 }, data: off.map((d) => [d, 0]) },
+      ],
     }
   }, [tracker, days, from, c, color, ctx.today])
   const doneDays = [...days.entries()].filter(([d, v]) => d >= from && v > 0).length
   return (
     <ChartCard
       title={tracker ? tracker.name : 'Calendar heatmap'}
-      subtitle={tracker ? `${doneDays} ${tracker.polarity === 'bad' ? 'days it happened' : 'active days'} in the last ${months} months` : 'Pick a tracker with the gear button'}
+      subtitle={tracker ? `${doneDays} ${tracker.polarity === 'bad' ? 'days it happened' : 'active days'} in the last ${months} months${offCount ? ` · dots: ${offCount} off` : ''}` : 'Pick a tracker with the gear button'}
       table={tracker ? { columns: ['Date', 'Value'], rows: [...days.entries()].filter(([d, v]) => d >= from && v > 0).sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, v]) => [prettyDate(d) + ' ' + d.slice(0, 4), fmtValue(tracker, v)]) } : undefined}
       actions={actions}
     >

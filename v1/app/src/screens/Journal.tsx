@@ -12,7 +12,8 @@ import {
   wordCount, writingStreak, type JournalSection,
 } from '../lib/journal'
 import { go } from '../lib/router'
-import { activeMs, aggregate, isDoneFor } from '../lib/stats'
+import { daysOffIn, OFF_REASONS } from '../lib/dayoff'
+import { activeMs, aggregate, DAY_OFF_ID, isDoneFor } from '../lib/stats'
 import { useSyncStatus } from '../lib/sync'
 import type { JournalEntry } from '../lib/types'
 
@@ -295,16 +296,19 @@ function DayContext({ date }: { date: string }) {
     .filter((t) => t.kind === 'scale' && t.checkin && !t.archived)
     .map((t) => ({ t, v: byT(t.id).slice(-1)[0]?.value }))
     .filter((r) => r.v !== undefined)
-  const habits = ringHabits(trackers)
-  // the same day value Today uses (counts "done by default" habits too)
-  const done = habits.filter((t) => isDoneFor(t, aggregate(t, byT(t.id), date).get(date))).length
+  // the same day value Today uses (counts "done by default" habits too, leaves out what was let off)
+  const ring = ringHabits(trackers).map((t) => ({ t, days: aggregate(t, entries, date) }))
+  const habits = ring.filter((r) => !r.days.off?.has(date))
+  const done = habits.filter((r) => isDoneFor(r.t, r.days.get(date))).length
+  const off = OFF_REASONS.find((r) => r.value === daysOffIn(entries).get(date))
   const minutes = trackers
     .filter((t) => t.kind === 'duration')
     .reduce((n, t) => n + byT(t.id).reduce((m, e) => m + (e.start && !e.end ? Math.round(activeMs(e) / 60000) : e.value), 0), 0)
   const items: { icon: string; text: string }[] = [
+    ...(off ? [{ icon: off.icon, text: `Day off · ${off.label.toLowerCase()}` }] : []),
     ...ratings.map(({ t, v }) => ({ icon: t.icon, text: `${t.name} ${v}/${t.scaleMax ?? 5}` })),
     ...(night?.sleepMin ? [{ icon: 'moon', text: `Slept ${fmtMinutes(night.sleepMin)}` }] : []),
-    ...(habits.length && entries.length ? [{ icon: 'target', text: `${done} of ${habits.length} habits` }] : []),
+    ...(habits.length && entries.some((e) => e.trackerId !== DAY_OFF_ID) ? [{ icon: 'target', text: `${done} of ${habits.length} habits` }] : []),
     ...(minutes ? [{ icon: 'clock', text: `${fmtMinutes(minutes)} logged` }] : []),
   ]
   if (!items.length) return null

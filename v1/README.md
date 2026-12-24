@@ -22,6 +22,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 13/A | **Összefüggés-labor**: mi hat az alvásodra, és az alvás a napodra; tényezőnként saját oldal | ✅ kész, feltöltve (2026-12-23) |
 | 13/B | Gyorsrögzítés telefonról (Shortcuts, NFC, Siri) | ⏸ elhalasztva (a felhasználó döntése, 2026-12-24) |
 | 13/C | **Napszámláló** (Days): valami óta, valamiig, két nap között; rossz szokásoknál tiszta napok, legjobb széria, megspórolt pénz | ✅ kész, feltöltve (2026-12-24) |
+| 13/D | **Szabadnap** (beteg, utazás, pihenő; egy szokás felmentése) és **Review** (heti, havi, éves összefoglaló, Year in pixels) | ✅ kész, feltöltve (2026-12-24) |
 
 A számozás 2026-12-21-én változott: a 10–11. (képernyőidő, összefüggés-labor) 12–13. lett, a távlati terv 14–18.
 
@@ -37,14 +38,14 @@ npm run dev
 - iPhone-on ugyanazon a wifin: `http://<laptop-IP>:5173` (a Vite kiírja a címet). Így csak nézegetni
   lehet; telepíthető appként (Főképernyőhöz adás) HTTPS kell, vagyis majd a GitHub Pages-es változat.
 - Éles build: `npm run build` → `v1/app/dist/` (generált, törölhető).
-- Tesztek (a labor statisztikája és a napszámítás): `npm test` a `v1/app` mappában.
+- Tesztek (labor, napszámítás, szabadnap, Review): `npm test` a `v1/app` mappában.
 - Ikonok újragenerálása: `python scripts/make_icons.py` (Pillow kell).
 
 ## Mappák – mi fontos, mi törölhető
 
 | Útvonal | Mi ez | Törölhető? |
 |---------|-------|------------|
-| `app/src/lib/` | Adatmodell, adatbázis, statisztika, elemzések (`analytics.ts`), összefüggés-labor (`lab.ts`, `labmath.ts`), napszámláló (`counters.ts`: számítás, `days.ts`: adatbázis), grafikon-alapok (`charts.ts`), dashboard-elrendezés, gyorsbevitel-értelmező, témamotor (`theme.ts`), design-változatok és A/B (`design.ts`), Drive-szinkron (`sync.ts`) | **nem**, ez a mag |
+| `app/src/lib/` | Adatmodell, adatbázis, statisztika, elemzések (`analytics.ts`), összefüggés-labor (`lab.ts`, `labmath.ts`), napszámláló (`counters.ts`: számítás, `days.ts`: adatbázis), szabadnap (`dayoff.ts`; a szabályai a `stats.ts`-ben), összefoglalók (`review.ts`), grafikon-alapok (`charts.ts`), dashboard-elrendezés, gyorsbevitel-értelmező, témamotor (`theme.ts`), design-változatok és A/B (`design.ts`), Drive-szinkron (`sync.ts`) | **nem**, ez a mag |
 | `app/src/components/`, `app/src/screens/` | Felület (grafikon-widgetek: `components/widgets.tsx`, `components/Chart.tsx`; a Stats Health nézete a régi nevén `screens/Insights.tsx`) | nem |
 | `app/test/` | A labor és a napszámláló tesztjei (`npm test`) | nem (fejlesztéshez kell) |
 | `app/public/` | App ikonok (a `scripts/make_icons.py` generálja) | újragenerálható |
@@ -431,6 +432,30 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
 - **Korlát:** kezdőképernyő-widget nincs (webapp iPhone-on nem tud ilyet); csak egész napokat számol.
 - **Ellenőrizve:** 11 új teszt (hónapvégek, szökőnap, óraátállítás, mérföldkövek, nullázások, tiszta körök), tsc, build; böngészőben demó
   és saját mód a helyi backenddel (feltöltés, törlés, visszatöltés), telefon- és laptopméret, sötét és világos téma. Valódi iPhone-on még nem.
+
+## Szabadnap és Review (13/D mérföldkő, 2026-12-24)
+
+- **Szabadnap:** a Today felső sorában „Day off”: ok (Sick / Travel / Rest), első és utolsó nap, előre és utólag is, egyszerre legfeljebb
+  92 nap. Utána külön sor mutatja, onnan szerkeszthető vagy törölhető; minden mentés visszavonható.
+- **Egy szokás egy napra:** hosszú nyomás a csempén → „Excuse today” (visszavonás ugyanott: „Not excused”).
+- **Szabályok** (`stats.ts`: `aggregate` → `DayMap.off`, `goalTarget`):
+  - A széria áll: a szabadnap nem növeli és nem töri meg. Ha a szokást aznap mégis megcsinálod, rendes napnak számít.
+  - Kimarad a Today gyűrűjéből, a Consistency-ből és a szokásteljesítésből.
+  - Heti és havi cél arányosan kisebb, felfelé kerekítve (heti 3 nap, 2 szabadnap → 3; heti 7 óra → 5 óra). A teljesen szabad hét kimarad.
+  - „Done by default” szokás ilyenkor nem kész, hanem szabad. Rossz szokásra, értékelésre és rekordra nincs hatása.
+  - Labor: a Sick napok utáni éjszakák és a Sick napok check-injei kimaradnak az összehasonlításból; a másik két ok marad.
+- **Review** (Stats harmadik nézete, `#/stats/review/week|month|year/<nap>`):
+  - Szokások %, alvás, idő területenként, check-in átlagok, szabadnapok, események (elért cél, rekord, leghosszabb széria, számláló-mérföldkő).
+  - Csak befejezett napok: a futó időszak tegnapig tart, és az előző időszak ugyanannyi napjával van összevetve.
+  - Nincs összevetés, ha az előző időszak elején még nem volt naplózás (hét: 1, hónap: 4, év: 31 nap türelem).
+  - „Worth noticing”, legfeljebb 3 mondat: 7+ napja hallgató szokás (ha addig legalább 3-szor lett volna szokásos), nagy változás
+    (héten 40, hónapon/éven 25 százalékpont), alvás ± 30 perc (hónap/év: 20), leggyengébb hétköznap, sok üres nap.
+  - Today-sor az új hét, hónap vagy év első napján; kapcsoló a Review alján (`reviewOnToday`).
+- **Year in pixels:** az éves nézetben 12 hónap × 31 nap; Mood, Energy, Stress, Focus, Sleep, Habits. Koppintásra az aznapi naplóoldal.
+- **Adat:** rejtett tracker (`t-dayoff`, `dayOff` mező), naponta egy bejegyzés (`off-<dátum>` azonosító, az ok a `note` mezőben); a felmentés
+  a szokás 0 értékű bejegyzése `excused` jelzéssel. A Review semmit nem tárol. A backend nem változott, újratelepítés nem kell.
+- **Ellenőrizve:** 19 új teszt, tsc, build; böngészőben demó és saját mód a helyi backenddel (feltöltés, törlés, visszatöltés), telefon- és
+  laptopméret, sötét és világos téma. Valódi iPhone-on még nem.
 
 ## Stats és Insights (3. mérföldkő)
 

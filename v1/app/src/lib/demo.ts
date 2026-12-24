@@ -5,6 +5,7 @@ import { newCounter } from './days'
 import { savePrefs } from './hooks'
 import { seeded, uid } from './ids'
 import { starterData } from './seed'
+import { DAY_OFF_ID } from './stats'
 import type { BigGoal, Counter, Entry, Every, HealthDay, JournalEntry, ScreenDay, Tracker } from './types'
 import { everyDays, newUpkeep } from './upkeep'
 
@@ -184,6 +185,7 @@ export async function generateDemo(days = 180) {
     await db.kv.delete('demoDaysAdded')
   })
   await addDemoDays()
+  await addDemoDaysOff()
 }
 
 /** A demo made before milestone 9 gets the sample goals once (Regenerate demo makes everything anew). */
@@ -399,4 +401,27 @@ function demoGoals(t0: string, entries: Entry[], now: number): BigGoal[] {
       startDate: day(-150), startValue: 9, linked: ['t-gym'], doneAt: day(-20),
     },
   ]
+}
+
+/** The demo gets a flu and a trip once (milestone 13/D); its sample habits rest on those days. */
+export async function addDemoDaysOff() {
+  if ((await db.trackers.get(DAY_OFF_ID)) || (await db.kv.get('demoDaysOffAdded'))) return
+  const t0 = today()
+  const now = Date.now()
+  const blocks = [{ reason: 'sick', from: 26, to: 24 }, { reason: 'travel', from: 96, to: 92 }]
+  const rests = new Set((await db.trackers.toArray()).filter((t) => t.polarity === 'good' && t.kind !== 'metric' && t.kind !== 'scale' && !t.every && !t.counter).map((t) => t.id))
+  await db.transaction('rw', [db.trackers, db.entries, db.kv], async () => {
+    await db.trackers.put({
+      id: DAY_OFF_ID, name: 'Day off', areaId: '', kind: 'check', icon: 'armchair', polarity: 'good', dayOff: true,
+      showOnToday: false, archived: false, order: 999, createdAt: now, updatedAt: now, deleted: 0, dirty: 0,
+    })
+    for (const b of blocks)
+      for (let i = b.from; i >= b.to; i--) {
+        const date = addDays(t0, -i)
+        const samples = await db.entries.where('date').equals(date).filter((e) => e.source === 'demo' && rests.has(e.trackerId)).primaryKeys()
+        await db.entries.bulkDelete(samples)
+        await db.entries.put({ id: `off-${date}`, trackerId: DAY_OFF_ID, date, value: 1, note: b.reason, source: 'demo', createdAt: now, updatedAt: now, deleted: 0, dirty: 0 })
+      }
+    await db.kv.put({ key: 'demoDaysOffAdded', value: true })
+  })
 }

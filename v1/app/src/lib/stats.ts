@@ -2,7 +2,14 @@ import { addDays, diffDays, periodEnd, periodStart, rangeDays, today, weekStart 
 import { cleanState } from './counters'
 import type { Entry, Tracker } from './types'
 
-export type DayMap = Map<string, number>
+/**
+ * A tracker's value per day. `off`: the days it was let off (a day off, or this habit excused) and was not done
+ * anyway. They neither break nor grow a streak, and do not count in shares and goals.
+ */
+export type DayMap = Map<string, number> & { off?: ReadonlySet<string> }
+
+/** The hidden tracker of the days off (see dayoff.ts). */
+export const DAY_OFF_ID = 't-dayoff'
 
 export function isRunning(e: Entry) {
   return e.start !== undefined && e.end === undefined
@@ -28,13 +35,22 @@ export function isDefaultDone(t: Tracker, date: string) {
 
 /**
  * Aggregate a tracker's entries into one value per day. A "done by default" habit counts every day from
- * defaultDoneFrom up to `until` (today) as done, except the days it was marked skipped (value 0).
+ * defaultDoneFrom up to `until` (today) as done, except the days it was marked skipped (value 0) and days off.
+ * `entries` may hold other trackers' rows too; the days off are read from them.
  */
 export function aggregate(t: Tracker, entries: Entry[], until: string = today()): DayMap {
   const m: DayMap = new Map()
   const sorted = [...entries].sort((a, b) => a.createdAt - b.createdAt)
+  // a slip is a slip on a day off too, and records and ratings have no streak
+  const canBeOff = t.polarity !== 'bad' && t.kind !== 'metric' && t.kind !== 'scale'
+  const off = new Set<string>()
   for (const e of sorted) {
+    if (e.trackerId === DAY_OFF_ID && !e.deleted && e.value > 0 && canBeOff) off.add(e.date)
     if (e.deleted || e.trackerId !== t.id || isRunning(e)) continue
+    if (e.excused) {
+      if (canBeOff) off.add(e.date)
+      continue
+    }
     const prev = m.get(e.date)
     switch (t.kind) {
       case 'check':
@@ -54,8 +70,11 @@ export function aggregate(t: Tracker, entries: Entry[], until: string = today())
     }
   }
   if (t.kind === 'check' && t.defaultDoneFrom && t.polarity !== 'bad') {
-    for (let d = t.defaultDoneFrom, n = 0; d <= until && n < 4000; d = addDays(d, 1), n++) if (!m.has(d)) m.set(d, 1)
+    for (let d = t.defaultDoneFrom, n = 0; d <= until && n < 4000; d = addDays(d, 1), n++) if (!m.has(d) && !off.has(d)) m.set(d, 1)
   }
+  // done anyway: a day like any other
+  for (const d of off) if (isDoneFor(t, m.get(d))) off.delete(d)
+  if (off.size) m.off = off
   return m
 }
 
@@ -67,6 +86,19 @@ export function isDone(v: number | undefined) {
 export function isDoneFor(t: Tracker, v: number | undefined) {
   if (t.goal && t.goal.per === 'day' && t.goal.measure === 'total') return v !== undefined && v >= t.goal.target
   return isDone(v)
+}
+
+/**
+ * What a weekly or monthly goal asks for in the period around `date`: less in proportion to its days off
+ * (rounded up to whole days or amounts), 0 when all of it was off.
+ */
+export function goalTarget(t: Tracker, days: DayMap, date: string): number {
+  const { per, target } = t.goal!
+  if (per === 'day' || !days.off) return target
+  const all = rangeDays(periodStart(date, per), periodEnd(date, per))
+  const free = all.filter((d) => !days.off!.has(d)).length
+  // the small step back keeps 7 × 3/7 from becoming 4
+  return free === all.length ? target : Math.ceil((target * free) / all.length - 1e-9)
 }
 
 export interface Streak {
@@ -91,13 +123,17 @@ export function streak(t: Tracker, days: DayMap, today: string): Streak {
       )
     let ws = weekStart(today)
     let count = 0
-    const thisWeekMet = weekValue(ws) >= g.target
-    if (thisWeekMet) count++
+    // a week that was off from start to end is passed over
+    const met = (w: string) => {
+      const need = goalTarget(t, days, w)
+      return need > 0 ? weekValue(w) >= need : null
+    }
+    const thisWeekMet = met(ws) !== false
+    if (met(ws)) count++
     ws = addDays(ws, -7)
-    while (weekValue(ws) >= g.target) {
-      count++
+    for (let n = 0, ok = met(ws); ok !== false && n < 520; n++, ok = met(ws)) {
+      if (ok) count++
       ws = addDays(ws, -7)
-      if (count > 520) break
     }
     return { count, unit: 'week', safe: thisWeekMet }
   }
@@ -106,12 +142,11 @@ export function streak(t: Tracker, days: DayMap, today: string): Streak {
   let count = 0
   const todayDone = isDoneFor(t, days.get(today))
   if (!todayDone) d = addDays(today, -1)
-  while (isDoneFor(t, days.get(d))) {
-    count++
-    d = addDays(d, -1)
-    if (count > 3650) break
+  for (let n = 0; n < 3650; n++, d = addDays(d, -1)) {
+    if (isDoneFor(t, days.get(d))) count++
+    else if (!days.off?.has(d)) break
   }
-  return { count, unit: 'day', safe: todayDone }
+  return { count, unit: 'day', safe: todayDone || !!days.off?.has(today) }
 }
 
 export interface GoalProgress {
@@ -124,7 +159,9 @@ export interface GoalProgress {
 
 export function goalProgress(t: Tracker, days: DayMap, date: string): GoalProgress | null {
   if (!t.goal) return null
-  const { per, measure, target } = t.goal
+  const { per, measure } = t.goal
+  const target = goalTarget(t, days, date)
+  if (target <= 0) return null
   const from = periodStart(date, per)
   const to = periodEnd(date, per)
   let value = 0

@@ -110,6 +110,8 @@ export interface Tracker extends SyncFields {
    * Stats and goals.
    */
   counter?: Counter
+  /** the hidden tracker that holds the days off (lib/dayoff.ts); its entries are the days, their note the reason */
+  dayOff?: boolean
   /** bad habits: the last time it happened before it was tracked here; clean days count from the next day */
   lastSlip?: string
   /** bad habits: what a week of it used to cost, in any unit (money, hours) */
@@ -127,6 +129,8 @@ export interface Entry extends SyncFields {
   trackerId: string
   /** logical day (YYYY-MM-DD), respects the "day starts at" setting */
   date: string
+  /** value 0: this habit is let off on this day, so its streak and goals wait (never set on a real log) */
+  excused?: boolean
   /** check: 1 (0 = skipped a "done by default" habit), duration: minutes, count: amount, scale: rating, metric: measured value */
   value: number
   /** timed sessions: epoch ms. start without end = timer still running */

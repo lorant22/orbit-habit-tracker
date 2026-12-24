@@ -13,7 +13,7 @@ import {
 } from '../lib/goals'
 import { useAreas, useEntriesOfKinds, useToday, useTrackers } from '../lib/hooks'
 import { go } from '../lib/router'
-import { aggregate, goalProgress, isDone } from '../lib/stats'
+import { aggregate, DAY_OFF_ID, goalProgress, isDone } from '../lib/stats'
 import { colorOf, useTheme } from '../lib/theme'
 import { COLOR_NAMES, type BigGoal, type Entry, type Tracker } from '../lib/types'
 
@@ -26,7 +26,7 @@ export function GoalPage({ id }: { id: string }) {
   const trackers = useTrackers()
   const g = goals?.find((x) => x.id === id)
   const habitIds = useMemo(() => (g ? [...new Set([...(g.trackerId ? [g.trackerId] : []), ...g.linked])] : []), [g])
-  const entries = useEntriesOfKinds(habitIds)
+  const entries = useEntriesOfKinds(useMemo(() => [...habitIds, DAY_OFF_ID], [habitIds]))
   const [editing, setEditing] = useState<BigGoal | null>(null)
 
   if (!goals || !areas || !trackers || !entries) return <div className="empty">Loading…</div>
@@ -263,7 +263,7 @@ function HabitsCard({ habits, entries, areasColor, t0 }: { habits: Tracker[]; en
     const thisWeek = weekStart(t0)
     const weeks = Array.from({ length: 12 }, (_, i) => addDays(thisWeek, (i - 11) * 7))
     const rows = habits.map((h) => {
-      const days = aggregate(h, entries.filter((e) => e.trackerId === h.id), t0)
+      const days = aggregate(h, entries, t0)
       const perWeek = weeks.map((w) => {
         let n = 0
         for (let i = 0; i < 7; i++) {

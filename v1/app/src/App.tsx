@@ -13,6 +13,7 @@ import { Tasks } from './screens/Tasks'
 import { Today } from './screens/Today'
 
 // Chart screens pull in ECharts (~700 kB), so they load on first visit instead of with Today.
+const Review = lazy(() => import('./screens/Review').then((m) => ({ default: m.Review })))
 const Stats = lazy(() => import('./screens/Stats').then((m) => ({ default: m.Stats })))
 const TrackerStats = lazy(() => import('./screens/TrackerStats').then((m) => ({ default: m.TrackerStats })))
 const Insights = lazy(() => import('./screens/Insights').then((m) => ({ default: m.Insights })))
@@ -52,8 +53,8 @@ function Shell() {
       content = sub === 'goal' && route[2] ? <GoalPage id={route[2]} /> : <Records openRecord={sub === 'r' ? route[2] : undefined} openDay={sub === 'day' ? route[2] : undefined} />
       break
     case 'stats': {
-      // #/stats/habits, #/stats/health(/night/<date>, /app/<name>, /lab/<factor>/<measure>, /screen, /lab), #/stats/t/<tracker>; bare #/stats opens the last view
-      const view = sub === 'habits' || sub === 'health' ? sub : lastStatsView()
+      // #/stats/habits, #/stats/health(/night/<date>, /app/<name>, /lab/<factor>/<measure>, /screen, /lab), #/stats/review(/week|month|year(/<date>)), #/stats/t/<tracker>; bare #/stats opens the last view
+      const view = sub === 'habits' || sub === 'health' || sub === 'review' ? sub : lastStatsView()
       content =
         sub === 't' && route[2] ? (
           <TrackerStats id={route[2]} />
@@ -61,6 +62,8 @@ function Shell() {
           <ScreenApp name={decode(route[3])} />
         ) : sub === 'health' && route[2] === 'lab' && route[3] ? (
           <LabPage factor={decode(route[3])} outcome={route[4] && decode(route[4])} />
+        ) : view === 'review' ? (
+          <Review per={sub === 'review' ? route[2] : undefined} date={sub === 'review' ? route[3] : undefined} />
         ) : view === 'health' ? (
           <Insights
             night={sub === 'health' && route[2] === 'night' ? (route[3] ?? 'latest') : undefined}

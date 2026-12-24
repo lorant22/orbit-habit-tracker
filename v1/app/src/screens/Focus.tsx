@@ -6,9 +6,9 @@ import { discardTimer, pauseTimer, resumeTimer, startTimer, stopTimer, updateFoc
 import { db } from '../lib/db'
 import { cleanShortcutName, deviceId, rememberTarget, runShortcut, setFocusPrefs, useFocusPrefs } from '../lib/focus'
 import { fmtClock, fmtMinutes } from '../lib/format'
-import { useAreas, useEntriesOf, useNow, useTrackers } from '../lib/hooks'
+import { useAreas, useEntriesOfKinds, useNow, useTrackers } from '../lib/hooks'
 import { go } from '../lib/router'
-import { activeMs, aggregate, goalProgress, isPaused, isRunning, streak, type GoalProgress } from '../lib/stats'
+import { activeMs, aggregate, DAY_OFF_ID, goalProgress, isPaused, isRunning, streak, type GoalProgress } from '../lib/stats'
 import { colorOf } from '../lib/theme'
 import type { Entry, FocusGuard, Tracker } from '../lib/types'
 
@@ -31,7 +31,7 @@ export function Focus({ id }: { id: string }) {
   const trackers = useTrackers()
   const areas = useAreas()
   const t = e ? trackers?.find((x) => x.id === e.trackerId) : undefined
-  const all = useEntriesOf(e?.trackerId)
+  const all = useEntriesOfKinds(useMemo(() => (e ? [e.trackerId, DAY_OFF_ID] : []), [e?.trackerId]))
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => ev.key === 'Escape' && close()

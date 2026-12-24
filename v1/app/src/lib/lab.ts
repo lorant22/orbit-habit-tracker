@@ -3,13 +3,14 @@
 //
 // Night side: something on day d → the night that follows it (health rows are dated by the wake-up day, d + 1).
 // Day side: the night you woke up from on day d → your check-in on day d.
+// Sick days are left out: being ill changes the night and the next day by itself.
 // Only days that are really known count: a habit without a log is a "no" only if anything was logged that day.
 
 import { clockFromEvening } from './analytics'
 import { addDays, fromISO, toISO, tsFor } from './dates'
 import { fmtMinutes, fmtNumber } from './format'
 import { effectOf, median, passes, type Effect, type Obs } from './labmath'
-import { isDoneFor, isRunning, type DayMap } from './stats'
+import { DAY_OFF_ID, isDoneFor, isRunning, type DayMap } from './stats'
 import type { Area, Entry, HealthDay, ScreenDay, Tracker } from './types'
 
 /** nights needed with and without something before the lab says anything */
@@ -254,7 +255,8 @@ function judge(side: Side, factors: Factor[], outcomes: Outcome[]): Lab {
 export function buildLab({ today, areas, trackers, entries, dayMaps, health, screen }: LabInput): Record<Side, Lab> {
   const from = addDays(today, -364)
   const to = addDays(today, -1)
-  const active = new Set(entries.filter((e) => !e.deleted).map((e) => e.date))
+  const active = new Set(entries.filter((e) => !e.deleted && e.trackerId !== DAY_OFF_ID).map((e) => e.date))
+  const sick = new Set(entries.filter((e) => !e.deleted && e.trackerId === DAY_OFF_ID && e.value > 0 && e.note === 'sick').map((e) => e.date))
   const rows = [...health.entries()]
 
   const night = [
@@ -272,7 +274,10 @@ export function buildLab({ today, areas, trackers, entries, dayMaps, health, scr
     usualFactor('n-hrv', 'day', 'Higher HRV than usual', 'heart-pulse', by('hrv'), (v) => `${fmtNumber(v, 0)} ms`),
   ]
   // something that never happened (or was never measured) is no factor
-  const real = (f: Factor | null): f is Factor => !!f && [...f.days.values()].some(Boolean)
+  const real = (f: Factor | null): f is Factor => {
+    if (f) for (const d of sick) f.days.delete(d)
+    return !!f && [...f.days.values()].some(Boolean)
+  }
   return { night: judge('night', night.filter(real), nights), day: judge('day', day.filter(real), dayOutcomes(trackers, dayMaps)) }
 }
 

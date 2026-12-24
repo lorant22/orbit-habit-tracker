@@ -11,7 +11,7 @@ import {
   ListChecks, CalendarClock, CalendarCheck, CircleExclamationPoint, Scissors, Shirt, WashingMachine, Car, Stethoscope, ShowerHead, SprayCan, PawPrint, Wrench,
   Recycle, Bath, Droplets, Sofa, Refrigerator, Banknote, Receipt, Hammer, Shovel, Dog, Cat, Syringe, Glasses,
   TrendingDown, TrendingUp, Trophy, Undo2, Upload, Users, Utensils, Weight, Wine, X, Zap,
-  Baby, Cake, CigaretteOff, Gift, HeartHandshake, KeyRound, PartyPopper, Pin, Plane, RotateCcw,
+  Armchair, Baby, Cake, CigaretteOff, Gift, HeartHandshake, KeyRound, PartyPopper, Pin, Plane, RotateCcw, Thermometer,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -123,6 +123,9 @@ export const TRACKER_ICONS: Record<string, LucideIcon> = {
   baby: Baby,
   plane: Plane,
   'cigarette-off': CigaretteOff,
+  // days off
+  thermometer: Thermometer,
+  armchair: Armchair,
 }
 
 /** UI icons */
