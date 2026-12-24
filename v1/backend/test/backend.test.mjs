@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('setup', () => {
   test('creates Orbit/Orbit DB with the tabs, a 64-char key and the weekly backup trigger', () => {
     assert.equal(key.length, 64)
-    assert.deepEqual(w.tabs().map((t) => t.title), ['Areas', 'Trackers', 'Entries', 'Health', 'Settings', 'Goals', 'Journal', 'Screen time'])
+    assert.deepEqual(w.tabs().map((t) => t.title), ['Areas', 'Trackers', 'Entries', 'Health', 'Settings', 'Goals', 'Journal', 'Screen time', 'To-dos'])
     assert.deepEqual(header('Entries').slice(-5), ['id', 'updatedAt', 'deleted', 'rev', 'data'])
     const db = w.files.get(w.props.get('ORBIT_SHEET_ID'))
     assert.equal(w.files.get(db.parents[0]).name, 'Orbit')
@@ -161,8 +161,8 @@ describe('sync', () => {
     assert.deepEqual(col('Trackers', 'Area'), ['Study'])
     assert.equal('dirty' in JSON.parse(col('Entries', 'data')[0]), false)
     const ping = post(w.ctx, { key, op: 'ping' })
-    assert.deepEqual(ping.counts, { areas: 1, trackers: 1, entries: 2, health: 0, settings: 0, goals: 0, journal: 0, screen: 0 })
-    assert.equal(ping.version, 4)
+    assert.deepEqual(ping.counts, { areas: 1, trackers: 1, entries: 2, health: 0, settings: 0, goals: 0, journal: 0, screen: 0, todos: 0 })
+    assert.equal(ping.version, 5)
     assert.match(ping.sheetUrl, /^https:\/\/docs\.google\.com\/spreadsheets\//)
   })
 
@@ -283,7 +283,7 @@ describe('sync', () => {
     book.sheets = book.sheets.filter((s) => s.properties.title !== 'Goals')
     const r = sync({ since: 0, push: { goals: [{ id: 'g1', title: 'Run a marathon', kind: 'milestone', updatedAt: 5, deleted: 0 }] } })
     assert.equal(r.accepted, 1)
-    assert.equal(r.version, 4)
+    assert.equal(r.version, 5)
     assert.deepEqual(col('Goals', 'Title'), ['Run a marathon'])
     assert.deepEqual(col('Entries', 'id'), ['e1'])
   })

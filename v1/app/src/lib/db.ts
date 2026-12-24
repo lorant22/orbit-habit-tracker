@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Area, BigGoal, Entry, HealthDay, JournalEntry, KV, ScreenDay, Setting, Tracker } from './types'
+import type { Area, BigGoal, Entry, HealthDay, JournalEntry, KV, ScreenDay, Setting, Todo, Tracker } from './types'
 
 /**
  * demo  – separate database filled with generated sample data (safe playground)
@@ -30,6 +30,7 @@ class OrbitDB extends Dexie {
   goals!: EntityTable<BigGoal, 'id'>
   journal!: EntityTable<JournalEntry, 'id'>
   screen!: EntityTable<ScreenDay, 'date'>
+  todos!: EntityTable<Todo, 'id'>
 
   constructor(name: string) {
     super(name)
@@ -58,6 +59,8 @@ class OrbitDB extends Dexie {
     this.version(4).stores({ journal: 'id, date, updatedAt, dirty' })
     // v5 (milestone 12): iPhone screen time
     this.version(5).stores({ screen: 'date, updatedAt, dirty' })
+    // v6 (milestone 14): to-dos
+    this.version(6).stores({ todos: 'id, updatedAt, dirty' })
   }
 }
 
@@ -71,7 +74,7 @@ export function stamp<T extends object>(obj: T): T & { updatedAt: number; dirty:
 }
 
 /** Tables that sync with the Drive database, in push order (names first, then what refers to them). */
-export const SYNC_TABLES = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals', 'journal', 'screen'] as const
+export const SYNC_TABLES = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals', 'journal', 'screen', 'todos'] as const
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
 export async function getKV<T>(key: string, fallback: T): Promise<T> {

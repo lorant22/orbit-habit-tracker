@@ -75,7 +75,8 @@ function Shell() {
       break
     }
     case 'tasks':
-      content = <Tasks />
+      // #/tasks/todo, #/tasks/upkeep
+      content = <Tasks view={sub === 'upkeep' ? 'upkeep' : 'todo'} />
       break
     case 'journal':
       content = <Journal date={sub} />

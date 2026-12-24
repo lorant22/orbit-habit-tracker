@@ -12,8 +12,9 @@
  * because an older one would silently drop them.
  * 3 (milestone 11): the Journal tab (same rule: journal entries only go to version 3 or more).
  * 4 (milestone 12): the Screen time tab, filled by the shortcut on the iPhone (ScreenIn.js).
+ * 5 (milestone 14): the To-dos tab, merged field by field and kept in step with Notion (TodosIn.js).
  */
-var BACKEND_VERSION = 4;
+var BACKEND_VERSION = 5;
 
 var META_HEADERS = ['id', 'updatedAt', 'deleted', 'rev', 'data'];
 
@@ -28,10 +29,10 @@ var SCHEMA_VERSION = 3;
 
 /**
  * Push order matters: names of areas and trackers are needed for the readable entry and goal columns.
- * A tab missing from an older Orbit DB (Goals, milestone 9; Journal, 11; Screen time, 12) is created on
+ * A tab missing from an older Orbit DB (Goals, milestone 9; Journal, 11; Screen time, 12; To-dos, 14) is created on
  * the next request (ensureTabs_).
  */
-var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals', 'journal', 'screen'];
+var TABLE_ORDER = ['areas', 'trackers', 'entries', 'health', 'settings', 'goals', 'journal', 'screen', 'todos'];
 
 function fmtGoal_(g) {
   if (!g) return '';
@@ -218,6 +219,21 @@ var TABLES = {
       ['Top apps (min)', function (r) { return topApps_(r.apps); }],
       ['Websites (min)', function (r) { return val_(r.webMin); }],
       ['Source', function (r) { return val_(r.source); }],
+    ],
+  },
+  todos: {
+    sheet: 'To-dos',
+    key: 'id',
+    cols: [
+      ['Task', function (r) { return val_(r.title); }],
+      ['Due', function (r) { return r.due ? r.due + (r.time ? ' ' + r.time : '') : ''; }],
+      ['Done', function (r) { return r.done ? 'yes' : ''; }],
+      ['Done on', function (r) { return val_(r.doneAt); }],
+      ['Area', function (r) { return val_(r.area); }],
+      ['Time needed (min)', function (r) { return val_(r.effort); }],
+      ['Who', function (r) { return { me: 'me', claude: 'Claude', review: 'Claude prepared it', waiting: 'waiting for someone' }[r.who] || ''; }],
+      ['Note', function (r) { return val_(r.note); }],
+      ['In Notion', function (r) { return r.notionId ? 'yes' : ''; }],
     ],
   },
 };

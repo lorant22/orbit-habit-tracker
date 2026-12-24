@@ -94,6 +94,7 @@ npm --prefix v1/backend run login
 npm --prefix v1/backend run push
 npm --prefix v1/backend run redeploy -- <deploymentId> --description "Orbit backend vX"
 npm --prefix v1/backend run push:health
+npm --prefix v1/backend run push:notion
 npm --prefix v1/backend run logout
 ```
 
@@ -135,18 +136,29 @@ függvényének újbóli futtatásával kell engedélyezni. A Google Health beá
 - Ugyanaz a parancssor, mint fent; leírásnak pl. `--description "Orbit backend v4 (M12 screen time)"`.
 - Utána a telefon beállítása: [screen-setup.md](screen-setup.md).
 
+### Frissítés a 14. mérföldkőhöz (Teendők, backend 5)
+
+Élesítve: **még nem**.
+
+- Új lap: „To-dos”. Magától jön létre a frissítés utáni első szinkronnál. `setup()` nem kell, új engedélyt nem kér.
+- Sorrend: előbb az app (push), aztán a backend. Amíg a backend régi, a teendők a készüléken várnak, és ezt az app jelzi.
+- Leírásnak pl. `--description "Orbit backend v5 (M14 to-dos)"`.
+- Utána, ha a Notionnel is összekötöd: [notion-setup.md](notion-setup.md).
+
 ## Fejlesztés és tesztek (helyben, Google nélkül)
 
-- `npm --prefix v1/backend test`: a két Apps Script projekt valódi kódja fut szimulált Google-szolgáltatásokon
-  (72 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
+- `npm --prefix v1/backend test`: a három Apps Script projekt valódi kódja fut szimulált Google-szolgáltatásokon
+  (101 teszt). A háttér a Sheets és Drive API szimulált változatán fut. Az Orbit Health egy szimulált Google
   Health API-ból olvas, és a szimulált háttérnek küld, ugyanazzal az átirányítással, mint élesben.
 - `npm --prefix v1/backend run dev`: helyi háttérszerver a `http://127.0.0.1:8787` címen, kulcs: `orbit-local-dev-key`.
   Egy szimulált Orbit Health 30 generált éjszakát tölt be, és percenként újraolvas (`ORBIT_DEV_HEALTH=0` nélküle indul).
+  Egy szimulált Orbit Notion 20 másodpercenként egyeztet egy próba-Notionnel (`ORBIT_DEV_NOTION=0` nélküle indul;
+  `GET /__notion?edit=<cím>&due=…`, `?add=<cím>` ott módosít).
   A fejlesztői app (`npm run dev`) ehhez csatlakoztatható. Két eszközt úgy szimulálhatsz, hogy az appot a
   `http://localhost:5173` és a `http://127.0.0.1:5173` címen is megnyitod: a két cím külön böngészőtárhelyet kap.
   Az adatok a szerver leállításával elvesznek. A `GET /__dump` az összes lap tartalmát mutatja.
-- `node v1/backend/tools/dev-server.mjs --old --port 8788`: a helyi háttér az előző (2-es) backendként indul
-  (nincs Journal lap és Every oszlop). A `GET /__update` az adatok megtartásával a mostanira „frissíti”, mint
+- `node v1/backend/tools/dev-server.mjs --old --port 8788`: a helyi háttér az előző (4-es) backendként indul
+  (nincs To-dos lap). A `GET /__update` az adatok megtartásával a mostanira „frissíti”, mint
   egy redeploy. Így próbálható ki, hogyan vár az app a backend frissítésére.
 
 ## Hibaelhárítás

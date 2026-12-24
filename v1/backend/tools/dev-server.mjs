@@ -6,12 +6,16 @@
 // health data, as before setupHealth()).
 // GET /__shortcut?days=28 plays the iPhone shortcut: sends that many generated days of screen time (after
 // the app has made the screen time key).
-// --old (with --port 8788): behaves like backend 3, before the Screen time tab, to test how the app waits
+// A fake Orbit Notion script keeps the to-dos in step with a fake Notion every 20 seconds
+// (ORBIT_DEV_NOTION=0 starts without it, as before setupNotion()). GET /__notion shows the fake Notion's
+// tasks, /__notion?edit=<title>&due=YYYY-MM-DD (or &done=1, &note=…) edits one there, ?add=<title> adds
+// one, and every such call runs a sync at once.
+// --old (with --port 8788): behaves like backend 4, before the To-dos tab, to test how the app waits
 // for a backend update. GET /__update then turns it into the current backend with the data kept, as a
 // redeploy does.
 import { createServer } from 'node:http'
 import { seedDemoHealth } from './fake-health.mjs'
-import { loadBackend, loadHealthScript } from './fakes.mjs'
+import { loadBackend, loadHealthScript, loadNotionScript } from './fakes.mjs'
 
 const arg = (name) => {
   const i = process.argv.indexOf(name)
@@ -21,12 +25,11 @@ const PORT = Number(arg('--port') || process.env.PORT || 8787)
 const KEY = process.env.ORBIT_DEV_KEY || 'orbit-local-dev-key'
 
 const w = loadBackend()
-const current = { v: w.ctx.BACKEND_VERSION, order: w.ctx.TABLE_ORDER, screenKey: w.ctx.handleScreenKey_ }
+const current = { v: w.ctx.BACKEND_VERSION, order: w.ctx.TABLE_ORDER }
 let old = process.argv.includes('--old')
 if (old) {
-  w.ctx.BACKEND_VERSION = 3
-  w.ctx.TABLE_ORDER = current.order.filter((t) => t !== 'screen')
-  w.ctx.handleScreenKey_ = () => ({ ok: false, error: 'unknown-op' })
+  w.ctx.BACKEND_VERSION = 4
+  w.ctx.TABLE_ORDER = current.order.filter((t) => t !== 'todos')
 }
 w.ctx.setup()
 w.props.set('ORBIT_KEY', KEY)
@@ -35,6 +38,27 @@ if (process.env.ORBIT_DEV_HEALTH !== '0') {
   seedDemoHealth(h.health, new Date().toISOString().slice(0, 10), 30)
   h.ctx.setupHealth()
   setInterval(() => h.ctx.healthPull(), 60000).unref()
+}
+
+let notion = null
+if (!old && process.env.ORBIT_DEV_NOTION !== '0') {
+  notion = loadNotionScript(w)
+  const n = notion.notion
+  const day = (i) => new Date(Date.now() + i * 86400000).toISOString().slice(0, 10)
+  const thesis = n.addProject('Thesis')
+  n.addProject('Kitchen shelf')
+  n.addProject('Old project', 'Done')
+  const ch = n.add({ title: 'Chapter 2', due: day(3), area: 'Study', effort: 'Half a day', who: 'Me', project: thesis, note: 'Outline is ready, check section 2.' })
+  n.add({ title: 'Outline', done: true, parent: ch })
+  n.add({ title: 'First draft', parent: ch, project: thesis, area: 'Study' })
+  n.add({ title: 'Send the form', due: day(-2), area: 'Study', effort: '5 min', who: 'Me' })
+  n.add({ title: 'Call the dentist', due: { start: `${day(0)}T13:00:00.000Z`, end: null, time_zone: null }, area: 'Home', effort: '5 min', who: 'Me' })
+  n.add({ title: 'Compare train tickets', area: 'Home', who: 'Claude' })
+  n.add({ title: 'Draft reply to the office', due: day(1), area: 'Job', who: 'Drafted by Claude', note: 'The draft is in the page, please check it.' })
+  n.add({ title: 'Answer about the room', area: 'Home', who: 'Waiting' })
+  n.add({ title: 'Sort the photos', area: 'Home' })
+  notion.ctx.setupNotion()
+  setInterval(() => notion.ctx.notionSync(), 20000).unref()
 }
 
 /** What the shortcut sends: "# date" lines, each followed by "App (duration)" lines as iOS 27 writes them, a website among them. */
@@ -72,9 +96,19 @@ createServer((req, res) => {
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(out.getContent())
     return
   }
+  if (req.method === 'GET' && req.url?.startsWith('/__notion') && notion) {
+    const q = new URL(req.url, 'http://x').searchParams
+    const n = notion.notion
+    const p = q.get('edit') && n.find(q.get('edit'))
+    if (p) n.edit(p, { ...(q.has('due') ? { due: q.get('due') } : {}), ...(q.has('done') ? { done: q.get('done') === '1' } : {}), ...(q.has('note') ? { note: q.get('note') } : {}) })
+    if (q.get('add')) n.add({ title: q.get('add') })
+    notion.ctx.notionSync()
+    res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify({ tasks: n.tasks().map(n.read), log: notion.logs.slice(-3) }, null, 1))
+    return
+  }
   if (req.method === 'GET' && req.url === '/__update') {
     if (old) {
-      Object.assign(w.ctx, { BACKEND_VERSION: current.v, TABLE_ORDER: current.order, handleScreenKey_: current.screenKey })
+      Object.assign(w.ctx, { BACKEND_VERSION: current.v, TABLE_ORDER: current.order })
       old = false
     }
     res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }).end(`backend ${w.ctx.BACKEND_VERSION}`)

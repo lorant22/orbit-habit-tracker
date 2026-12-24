@@ -3,7 +3,8 @@
 //   ContentService, ScriptApp, Utilities, Session;
 // - Orbit Health (health/): PropertiesService, ScriptApp, Utilities, Session and UrlFetchApp, answered by
 //   the fake Google Health API (fake-health.mjs) and by the fake backend's doPost behind the same
-//   302 → script.googleusercontent.com redirect that a deployed web app sends.
+//   302 → script.googleusercontent.com redirect that a deployed web app sends;
+// - Orbit Notion (notion/): the same services, with the fake Notion API (fake-notion.mjs).
 // Only what the scripts call is implemented, but strictly: writes past a tab's grid fail like the real
 // API, every value write records its valueInputOption, unknown hosts throw. Used by the tests and the
 // local dev server.
@@ -13,6 +14,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { fakeUrlFetch, HEALTH_HOST, newHealthState } from './fake-health.mjs'
+import { FAKE_NOTION_TOKEN, newNotion, NOTION_HOST } from './fake-notion.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SHEET_MIME = 'application/vnd.google-apps.spreadsheet'
@@ -121,7 +123,7 @@ function scriptWorld() {
   return { props, userProps, stateTokens, triggers, logs, services }
 }
 
-/** Runs every .js file of `dir` (src or health) in one context, like Apps Script does. */
+/** Runs every .js file of `dir` (src, health or notion) in one context, like Apps Script does. */
 function runSources(dir, services) {
   const ctx = vm.createContext({ ...services, JSON, Math, Date, Number, String, Object, Array, Error, isFinite, encodeURIComponent })
   const folder = join(ROOT, dir)
@@ -395,6 +397,52 @@ export function loadHealthScript(backend, { configure = true, signIn = true } = 
     if (signIn) signInWithGoogle()
   }
   return { ctx, props, userProps, triggers, logs, calls, health, net, google, signInWithGoogle }
+}
+
+/**
+ * The Orbit Notion script (notion/) with a fake Notion, wired to the backend like loadHealthScript.
+ * `net`: { down } the backend answers 500, { lose } the backend does the work but its answer is lost.
+ */
+export function loadNotionScript(backend, { configure = true, notion = newNotion() } = {}) {
+  const { props, triggers, logs, services } = scriptWorld()
+  const calls = { fetches: [] }
+  const net = { down: false, lose: false }
+  const echoes = new Map()
+  let n = 0
+  const reply = (code, text, headers = {}) => ({ getResponseCode: () => code, getContentText: () => text, getHeaders: () => headers })
+  const UrlFetchApp = {
+    fetch(url, opts = {}) {
+      const method = opts.method ?? 'get'
+      calls.fetches.push({ url, method, headers: opts.headers ?? {}, followRedirects: opts.followRedirects, muteHttpExceptions: opts.muteHttpExceptions, payload: opts.payload })
+      if (url.startsWith(NOTION_HOST)) {
+        const r = notion.request(method, url, opts.headers ?? {}, opts.payload)
+        return reply(r.status, JSON.stringify(r.body), r.headers)
+      }
+      if (url === FAKE_BACKEND_URL && method === 'post') {
+        if (net.down) return reply(500, '<html>Error</html>')
+        const out = backend.ctx.doPost({ postData: { contents: opts.payload } }).getContent()
+        if (net.lose && JSON.parse(opts.payload).push) return reply(500, '<html>Error</html>')
+        const id = `k${++n}`
+        echoes.set(id, out)
+        return reply(302, '<HTML><BODY>Moved Temporarily</BODY></HTML>', { Location: `${ECHO}${id}&lib=MFakeLib` })
+      }
+      if (url.startsWith(ECHO) && method === 'get') {
+        const id = /user_content_key=([^&]+)/.exec(url)?.[1]
+        const out = echoes.get(id)
+        echoes.delete(id)
+        return out ? reply(200, out) : reply(404, 'Not found')
+      }
+      throw new Error('Unexpected host in test: ' + url)
+    },
+  }
+  const ctx = runSources('notion', { ...services, UrlFetchApp })
+  if (configure) {
+    if (!backend.props.get('ORBIT_TODOS_KEY')) backend.ctx.showTodosKey()
+    props.set('ORBIT_BACKEND_URL', FAKE_BACKEND_URL)
+    props.set('ORBIT_TODOS_KEY', backend.props.get('ORBIT_TODOS_KEY'))
+    props.set('ORBIT_NOTION_TOKEN', FAKE_NOTION_TOKEN)
+  }
+  return { ctx, props, triggers, logs, calls, net, notion }
 }
 
 function assert(ok, what) {

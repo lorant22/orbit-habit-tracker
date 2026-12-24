@@ -5,7 +5,7 @@ import { prettyDate, weekdayName } from '../lib/dates'
 import { mode } from '../lib/db'
 import {
   canSync, connect, connectionCode, disconnect, getConnection, isBackendUrl, parseConnectionCode, screenKey, syncNow, SyncError, useSyncStatus,
-  type HealthStatus, type SyncStatus,
+  type HealthStatus, type NotionStatus, type SyncStatus,
 } from '../lib/sync'
 import { toast } from '../lib/toast'
 
@@ -15,6 +15,18 @@ const HEALTH_GUIDE = 'https://github.com/lorant22/orbit-habit-tracker/blob/main/
 const SCREEN_GUIDE = 'https://github.com/lorant22/orbit-habit-tracker/blob/main/v1/docs/screen-setup.md'
 /** the shortcut runs every night; after this long without a report something is off */
 const SCREEN_STALE_MS = 48 * 60 * 60 * 1000
+
+const NOTION_GUIDE = 'https://github.com/lorant22/orbit-habit-tracker/blob/main/v1/docs/notion-setup.md'
+const NOTION_STALE_MS = 6 * 60 * 60 * 1000
+const NOTION_ERRORS: Record<string, string> = {
+  'notion-auth': 'Notion does not accept the token of Orbit Notion any more. Put a new one into the script (see the Notion guide).',
+  'notion-denied': 'The Notion connection may not read, insert or update content. Allow all three in its settings.',
+  'notion-not-found': 'The task list is no longer shared with the Notion connection. Share it again.',
+  'notion-no-tasks': 'The task list is no longer shared with the Notion connection, or lost its checkbox or date. Check it in Notion.',
+  'notion-many-tasks': 'Several shared Notion databases look like a task list. The Notion guide says how to pick one.',
+  'notion-many-gone': 'More than half of the tasks seem to be gone from Notion, so nothing was changed here. Check the database in Notion.',
+  'notion-partial': 'Some changes could not be written last time; the rest is in step. Orbit Notion tries them again on its own.',
+}
 
 /** How often the Orbit Health script reports in, and when the app starts to worry. */
 const HEALTH_EVERY_MIN = 15
@@ -219,6 +231,7 @@ function Connected() {
 
       <HealthSection health={s.health} />
       <ScreenSection s={s} />
+      <NotionSection todos={s.todos} old={(s.backendVersion ?? 1) < 5} />
 
       <div className="sync-sub">
         <div style={{ fontWeight: 600, fontSize: 14 }}>Add another device</div>
@@ -306,6 +319,52 @@ function HealthSection({ health }: { health?: HealthStatus }) {
             )
           )}
         </>
+      )}
+    </div>
+  )
+}
+
+/** The to-dos in Notion, as the Orbit Notion script last reported to the backend. */
+function NotionSection({ todos, old }: { todos?: NotionStatus; old: boolean }) {
+  const now = useNow()
+  const on = todos?.enabled === true
+  const heard = todos?.lastOk ?? null
+  const stale = on && (heard === null || now - heard > NOTION_STALE_MS)
+  const guide = (
+    <a href={NOTION_GUIDE} target="_blank" rel="noreferrer">
+      Notion guide
+    </a>
+  )
+  return (
+    <div className="sync-sub">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div style={{ fontWeight: 600, fontSize: 14 }}>To-dos in Notion</div>
+        <span className={`badge${on ? ' sync-on' : ''}`}>{on ? 'On' : 'Not set up'}</span>
+      </div>
+      <p className="faint" style={{ fontSize: 13, margin: '2px 0 0' }}>
+        {on ? (
+          <>
+            {heard ? `In step ${ago(heard, now)}` : 'Not in step yet'} · compares both lists every 5 minutes · nothing is ever deleted in Notion
+          </>
+        ) : (
+          <>
+            Keeps your to-dos and your Notion task list the same, both ways. A small script in your own Google account (Orbit Notion)
+            holds the Notion token; this app and the backend never see it. Steps: {guide}.
+            {old && ' It needs a newer Orbit backend first.'}
+          </>
+        )}
+      </p>
+      {on && todos.error ? (
+        <p className={todos.error === 'notion-partial' ? 'faint' : 'sync-error'} style={{ fontSize: 13, margin: '6px 0 0' }}>
+          {NOTION_ERRORS[todos.error] ?? 'Notion did not answer last time. Orbit Notion tries again every 5 minutes.'}
+        </p>
+      ) : (
+        stale && (
+          <p className="sync-error" style={{ fontSize: 13, margin: '6px 0 0' }}>
+            No news from Orbit Notion for more than 6 hours. Open the script in Apps Script and look at Executions; running setupNotion()
+            again usually fixes it ({guide}).
+          </p>
+        )
       )}
     </div>
   )
@@ -459,8 +518,9 @@ function waitText(w: SyncStatus['waitingForBackend']): string {
   const parts: string[] = []
   if (w?.goals) parts.push(`${w.goals} goal change${w.goals === 1 ? '' : 's'}`)
   if (w?.journal) parts.push(`${w.journal} journal ${w.journal === 1 ? 'entry' : 'entries'}`)
+  if (w?.todos) parts.push(`${w.todos} to-do${w.todos === 1 ? '' : 's'}`)
   if (!parts.length) return ''
   return `${parts.join(' and ')} ${waitOne(w) ? 'waits' : 'wait'}`
 }
 
-const waitOne = (w: SyncStatus['waitingForBackend']) => (w?.goals ?? 0) + (w?.journal ?? 0) === 1
+const waitOne = (w: SyncStatus['waitingForBackend']) => (w?.goals ?? 0) + (w?.journal ?? 0) + (w?.todos ?? 0) === 1

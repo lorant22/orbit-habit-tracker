@@ -1,7 +1,8 @@
 # Orbit – biztonság
 
 Ez a leírás azt rögzíti, mitől véd az Orbit, hogyan, és mi marad a te feladatod. Az 5. mérföldkő előtt
-(2026-12-10) egy biztonsági átnézés után készült, a 6. mérföldkőnél (Google Health, 2026-12-14/15) kiegészült.
+(2026-12-10) egy biztonsági átnézés után készült, a 6. (Google Health, 2026-12-14/15) és a 14. mérföldkőnél (Notion, 2026-12-24)
+kiegészült.
 **Fontos dokumentum, ne töröld.**
 
 ## Röviden
@@ -19,7 +20,7 @@ Ez a leírás azt rögzíti, mitől véd az Orbit, hogyan, és mi marad a te fel
 
 ## Mit látnak a scriptek a Google-fiókodból
 
-Két Apps Script projekt fut a fiókodban. Mindkettő `appsscript.json`-ja pontosan felsorolja a kért engedélyeket,
+Három Apps Script projekt futhat a fiókodban (az Orbit Notion csak akkor, ha beállítod). Mindegyik `appsscript.json`-ja pontosan felsorolja a kért engedélyeket,
 és egy-egy teszt figyeli a pontos listát.
 
 **Orbit backend** (`v1/backend/src`, web app):
@@ -36,7 +37,10 @@ Két Apps Script projekt fut a fiókodban. Mindkettő `appsscript.json`-ja ponto
 | `script.external_request` | *Connect to an external service* | a Google Health API, a Google-belépés és az Orbit backend hívása |
 | `script.scriptapp` | *Allow this application to run when you are not present* | 15 percenkénti letöltés |
 
-A Google Health-et külön Google-belépéssel olvassa (`authorizeHealth()`), a saját „Orbit Health” OAuth
+**Orbit Notion** (`v1/backend/notion`, nincs web appja, nem kötelező) ugyanezt a kettőt kéri: külső hívás (Notion API és az Orbit
+backend), időzítő (5 percenként). A Drive-ot és a Google-fiók más részét nem látja.
+
+Az Orbit Health a Google Health-et külön Google-belépéssel olvassa (`authorizeHealth()`), a saját „Orbit Health” OAuth
 kliensével. Ott csak ez a három engedély szerepelhet:
 
 | Engedély | Mit jelent | Mire kell |
@@ -61,6 +65,19 @@ a kódba.
 
 **Ha a `setup()` vagy a `setupHealth()` futtatásakor a Google ennél több engedélyt kér (például „all your
 spreadsheets”, Gmail, Google Health írás, vagy az Orbit Health Drive-ot kér), ne engedélyezd, hanem szólj.**
+
+### Notion (14. mérföldkő)
+
+- **A token** az Orbit Notion Script Propertiesében van. A scriptet kívülről nem lehet hívni; naplóba, a háttérhez, az appba és a repóba
+  a token nem kerül. A script csak az `https://api.notion.com/v1/` címre küldi, átirányítást nem követ.
+- **Hatókör:** a Notion-kapcsolat csak a vele megosztott adatbázisokat éri el. Jogai: olvasás, beszúrás, módosítás; felhasználói adat nem.
+- **Nincs törlés:** a kódban nincs a Notionben törlő vagy archiváló hívás, és az oldalak szövegét nem írja. Egy teszt figyeli.
+- **Teendő-kulcs** (`ORBIT_TODOS_KEY`): csak a `todosSync` műveletre jó, vagyis a teendőkre és a terület- és projektlistára. Az app kulcsa erre a
+  műveletre nem jó. A háttér minden mezőt ellenőriz (hossz, dátum, felsorolt értékek), és linknek csak notion.so / notion.com címet fogad el;
+  az app megnyitás előtt újra ellenőrzi.
+- **Legrosszabb eset:** aki a tokent megszerzi, a megosztott két adatbázist olvashatja és módosíthatja. Ellenszer: új token a Notionben.
+  Aki a teendő-kulcsot szerzi meg, a teendőket látja és módosíthatja (ez a Notionbe is átmegy). Ellenszer: `resetTodosKey()`.
+- **Amit tudj:** a teendők címe, jegyzete és a projektek neve bekerül az Orbit DB-be és az appot futtató készülékekre.
 
 ### Google Health (6. mérföldkő)
 

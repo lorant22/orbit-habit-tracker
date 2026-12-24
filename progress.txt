@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-24 (13/D, szabadnap és Review: kész, feltöltve)
+Utolsó frissítés: 2026-12-24 (14/A, teendők: az app feltöltve; a backend 5 és az Orbit Notion élesítésre vár)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -142,7 +142,15 @@ HOL TART
   - Stats → Review: heti, havi, éves összefoglaló az előző időszakhoz mérve, „Worth noticing”, Year in pixels; Today-sor az első napon.
   - Csak app, a backend nem változott. Ellenőrizve: tsc, build, 45 app- és 72 háttérteszt, böngésző (demó és saját mód).
 
+- 14/A mérföldkő (Teendők) KÉSZ, az app feltöltve 2026-12-24; a backend 5 és az „Orbit Notion” MÉG NINCS élesítve (részletek: v1/README.md „Teendők”):
+  - Tasks fül: To do | Upkeep; egysoros beírás; a mai teendők a Today-en; kétirányú Notion-szinkron.
+  - Backend 5 (új „To-dos” lap, külön teendő-kulcs) és új „Orbit Notion” script (v1/backend/notion).
+  - Ellenőrizve: 101 háttér- és 55 app-teszt, tsc, build, böngésző próba-Notionnel. Valódi Notionnel még nem.
+
 KÖVETKEZŐ LÉPÉSEK
+A 14/A élesítése, ebben a sorrendben (mindegyikhez külön jóváhagyás kell):
+   a) commit és push (az app): kész; b) backend 5 (push + redeploy); c) „Orbit Notion” script létrehozása és feltöltése;
+   d) a felhasználó beállítása: v1/docs/notion-setup.md.
 0. 12. mérföldkő: 2026-12-24 reggel ellenőrizni, hogy a 0:30-as futás magától lement-e (More → Data and sync →
    iPhone screen time: az utolsó jelentés ideje). Leírás: v1/docs/screen-setup.md.
    A művelet menüi iOS 27.0.1-en: Today, Yesterday, This week, Last week, This month, Specified day, in between.
@@ -155,9 +163,9 @@ KÖVETKEZŐ LÉPÉSEK
    „Every” oszlop a „Trackers” lapon).
 5. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
-6. Napszámláló, szabadnap és Review: kipróbálni telefonon.
-   Döntésre vár: a többi javasolt funkció (ROADMAP.md, „További javaslatok”, C–F). A 13/B most nem kell.
-7. Utána a ROADMAP 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező).
+6. Napszámláló, szabadnap, Review és teendők: kipróbálni telefonon.
+   Döntésre vár: a többi javasolt funkció (ROADMAP.md, „További javaslatok”, D–F). Az edzésnapló (C) elhalasztva. A 13/B most nem kell.
+7. Utána a ROADMAP 14/B–18. (stopper és projektek a teendőkhöz, jegyzetek, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK
 - npm audit: közepes súlyosságú sebezhetőségek csak a fejlesztői függőségekben (nem kerülnek az appba).
@@ -167,10 +175,12 @@ FONTOS FÁJLOK
 - v1/README.md – részletes leírás, döntések, paraméterek
 - v1/docs/sync-setup.md – Drive-szinkron beállítása
 - v1/docs/screen-setup.md – iPhone képernyőidő: a Shortcuts-parancs lépései
+- v1/docs/notion-setup.md – a teendők összekötése a Notionnel
 - v1/docs/security.md – biztonsági modell és a felhasználó teendői
 - v1/docs/health-setup.md – Google Health (Fitbit Air) beállítása
 - v1/backend/src/ – Apps Script „Orbit backend” (npm run push)
 - v1/backend/health/ – Apps Script „Orbit Health” (npm run push:health)
+- v1/backend/notion/ – Apps Script „Orbit Notion” (npm run push:notion)
 - v1/app/src/lib/ – adatmodell és logika (a mag)
 - .github/workflows/deploy.yml – automatikus kirakás GitHub Pages-re
 

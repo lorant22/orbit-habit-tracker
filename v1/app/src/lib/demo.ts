@@ -6,7 +6,7 @@ import { savePrefs } from './hooks'
 import { seeded, uid } from './ids'
 import { starterData } from './seed'
 import { DAY_OFF_ID } from './stats'
-import type { BigGoal, Counter, Entry, Every, HealthDay, JournalEntry, ScreenDay, Tracker } from './types'
+import type { BigGoal, Counter, Entry, Every, HealthDay, JournalEntry, ScreenDay, Todo, TodoGroup, Tracker } from './types'
 import { everyDays, newUpkeep } from './upkeep'
 
 /**
@@ -186,6 +186,7 @@ export async function generateDemo(days = 180) {
   })
   await addDemoDays()
   await addDemoDaysOff()
+  await addDemoTodos()
 }
 
 /** A demo made before milestone 9 gets the sample goals once (Regenerate demo makes everything anew). */
@@ -423,5 +424,47 @@ export async function addDemoDaysOff() {
         await db.entries.put({ id: `off-${date}`, trackerId: DAY_OFF_ID, date, value: 1, note: b.reason, source: 'demo', createdAt: now, updatedAt: now, deleted: 0, dirty: 0 })
       }
     await db.kv.put({ key: 'demoDaysOffAdded', value: true })
+  })
+}
+
+/** The demo gets a few to-dos once (milestone 14), as if they came from Notion. */
+export async function addDemoTodos() {
+  if ((await db.todos.count()) > 0 || (await db.kv.get('demoTodosAdded'))) return
+  const t0 = today()
+  const now = Date.now()
+  const day = (n: number) => addDays(t0, n)
+  const thesis = 'a'.repeat(32)
+  let i = 0
+  const mk = (title: string, o: Partial<Todo> = {}): Todo => {
+    const createdAt = now - 86400000 * 5 + i * 1000
+    const at: Partial<Record<TodoGroup, number>> = { title: createdAt, done: o.done ? now - 3600000 : createdAt, who: createdAt }
+    return { id: `demo-todo-${++i}`, title, done: false, who: 'me', at, createdAt, updatedAt: createdAt, deleted: 0, dirty: 0, ...o }
+  }
+  const chapter = mk('Thesis chapter 2', { due: day(3), effort: 240, area: 'Study', projectId: thesis, note: 'The outline is ready. Check section 2, the order of the figures is a guess.' })
+  await db.transaction('rw', [db.todos, db.settings, db.kv], async () => {
+    await db.todos.bulkPut([
+      mk('Send the scholarship form', { due: day(-2), effort: 5, area: 'Study' }),
+      mk('Draft the abstract', { due: t0, effort: 90, area: 'Study', projectId: 'b'.repeat(32) }),
+      mk('Call the dentist', { due: t0, time: '14:00', effort: 5, area: 'Health' }),
+      mk('Buy guitar strings', { due: t0, done: true, doneAt: t0, area: 'Music' }),
+      mk('Reply to the housing office', { due: day(1), effort: 5, area: 'Home', who: 'review', note: 'A draft of the reply is ready, please read it before you send it.' }),
+      chapter,
+      mk('Outline', { parentId: chapter.id, area: 'Study', projectId: thesis, done: true, doneAt: day(-1) }),
+      mk('First draft', { parentId: chapter.id, area: 'Study', projectId: thesis }),
+      mk('Make the figures', { parentId: chapter.id, area: 'Study', projectId: thesis, due: day(2) }),
+      mk('Book the train home', { due: day(12), effort: 30, area: 'Home' }),
+      mk('Sort the photos from summer', { area: 'Home', effort: 90 }),
+      mk('Find a new desk lamp', { area: 'Home' }),
+      mk('Feedback on the poster', { who: 'waiting', area: 'Study' }),
+      mk('Compare phone plans', { who: 'claude', area: 'Home' }),
+    ])
+    await db.settings.put({
+      id: 'todo-lists', type: 'todo-lists', updatedAt: now, deleted: 0, dirty: 0,
+      value: {
+        areas: [{ name: 'Study', color: 'blue' }, { name: 'Job', color: 'orange' }, { name: 'Home', color: 'purple' }, { name: 'Health', color: 'green' }, { name: 'Music', color: 'pink' }],
+        projects: [{ id: thesis, name: 'Thesis', active: true }, { id: 'b'.repeat(32), name: 'Conference paper', active: true }],
+      },
+    })
+    await db.kv.put({ key: 'demoTodosAdded', value: true })
   })
 }

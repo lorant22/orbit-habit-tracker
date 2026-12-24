@@ -1,20 +1,154 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Icon, UI } from '../components/Icon'
+import { TodoCapture, TodoRow, TodoSheet } from '../components/Todos'
 import { Sheet, Switch } from '../components/ui'
 import { UpkeepEditor } from '../components/UpkeepEditor'
 import { addDays, diffDays } from '../lib/dates'
 import { fmtDay } from '../lib/goals'
-import { savePrefs, useAreas, useEntriesOfKinds, usePrefs, useToday, useUpkeep } from '../lib/hooks'
+import { savePrefs, useAreas, useEntriesOfKinds, useIsDesktop, usePrefs, useToday, useUpkeep } from '../lib/hooks'
 import { colorOf } from '../lib/theme'
-import type { Area, Tracker } from '../lib/types'
+import { groupTodos, useTodoLists, useTodos } from '../lib/todos'
+import type { Area, Todo, Tracker } from '../lib/types'
 import {
   byDue, dueText, everyText, gapText, lastText, markDone, newUpkeep, removeDone, UPKEEP_EXAMPLES, upkeepState, type UpkeepState,
 } from '../lib/upkeep'
 
 type Row = { t: Tracker; s: UpkeepState }
 
-/** Tasks tab. For now: chores that come back every few days, weeks or months (upkeep). */
-export function Tasks() {
+/** Tasks tab: one-off to-dos, and the chores that come back every few days, weeks or months (upkeep). */
+export function Tasks({ view }: { view: 'todo' | 'upkeep' }) {
+  return view === 'upkeep' ? <UpkeepView /> : <TodoView />
+}
+
+function TasksNav({ view }: { view: 'todo' | 'upkeep' }) {
+  return (
+    <nav className="view-tabs" aria-label="Tasks view">
+      <a href="#/tasks/todo" aria-current={view === 'todo' ? 'page' : undefined}>
+        <UI.ListChecks size={16} /> To do
+      </a>
+      <a href="#/tasks/upkeep" aria-current={view === 'upkeep' ? 'page' : undefined}>
+        <UI.Repeat size={16} /> Upkeep
+      </a>
+    </nav>
+  )
+}
+
+// ---------------------------------------------------------------- to-dos
+
+const FOLD_KEY = 'orbit.todoFold'
+type Fold = 'later' | 'noDate' | 'waiting' | 'claude' | 'done'
+const FOLD_OPEN: Record<Fold, boolean> = { later: true, noDate: true, waiting: false, claude: false, done: false }
+
+/** Which of the longer sections are open, remembered on this device. */
+function loadFold(): Record<Fold, boolean> {
+  try {
+    const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}') as Partial<Record<Fold, boolean>>
+    return { ...FOLD_OPEN, ...v }
+  } catch {
+    return FOLD_OPEN
+  }
+}
+
+function TodoView() {
+  const t0 = useToday()
+  const todos = useTodos()
+  const lists = useTodoLists()
+  const prefs = usePrefs()
+  const isDesktop = useIsDesktop()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [fold, setFold] = useState(loadFold)
+  const g = useMemo(() => groupTodos(todos ?? [], t0), [todos, t0])
+
+  if (!todos) return <div className="empty">Loading…</div>
+
+  const flip = (k: Fold) => {
+    const next = { ...fold, [k]: !fold[k] }
+    setFold(next)
+    try {
+      localStorage.setItem(FOLD_KEY, JSON.stringify(next))
+    } catch {
+      // private mode: remembered until the app is closed
+    }
+  }
+  const rows = (list: Todo[]) => (
+    <div className="card todo-list">
+      {list.map((t) => (
+        <TodoRow key={t.id} t={t} todos={todos} lists={lists} t0={t0} onOpen={() => setOpenId(t.id)} />
+      ))}
+    </div>
+  )
+  const section = (title: string, list: Todo[]) =>
+    list.length > 0 && (
+      <section aria-label={title}>
+        <h2 className="section-title">
+          {title} <span className="faint num">{list.length}</span>
+        </h2>
+        {rows(list)}
+      </section>
+    )
+  const folded = (k: Fold, title: string, list: Todo[]) =>
+    list.length > 0 && (
+      <section aria-label={title}>
+        <button className="section-title todo-fold" aria-expanded={fold[k]} onClick={() => flip(k)}>
+          <UI.ChevronRight size={16} /> {title} <span className="faint num">{list.length}</span>
+        </button>
+        {fold[k] && rows(list)}
+      </section>
+    )
+  const open = todos.filter((t) => !t.done).length
+  const now = g.late.length + g.today.length
+
+  return (
+    <div>
+      <header className="page-head">
+        <div>
+          <div className="eyebrow">To do</div>
+          <h1>Tasks</h1>
+          <p className="muted" style={{ margin: '6px 0 0' }}>
+            {!open
+              ? 'Nothing left to do.'
+              : `${now ? `${now} for today${g.late.length ? ` (${g.late.length} late)` : ''}` : 'Nothing due today'}, ${open} open in all.`}
+          </p>
+        </div>
+      </header>
+      <TasksNav view="todo" />
+      {isDesktop && <TodoCapture t0={t0} isDesktop />}
+
+      {!open && !g.done.length && (
+        <div className="card goal-empty" style={{ marginBottom: 14 }}>
+          <p className="muted" style={{ margin: 0 }}>
+            Type what you have to do, with a day if it has one: “call landlord tomorrow 5m”. The words for the day, the time and the
+            length are read out of the line. #area puts it into an area.
+          </p>
+        </div>
+      )}
+
+      {section('Late', g.late)}
+      {section('Today', g.today)}
+      {section('Next 7 days', g.week)}
+      {folded('later', 'Later', g.later)}
+      {folded('noDate', 'No date', g.noDate)}
+      {folded('waiting', 'Waiting for someone', g.waiting)}
+      {folded('claude', 'With Claude', g.claude)}
+      {folded('done', 'Done in the last 7 days', g.done)}
+
+      <div className="card row" style={{ gap: 12, marginTop: 18 }}>
+        <div className="grow">
+          <div style={{ fontWeight: 650 }}>Show on Today</div>
+          <div className="faint" style={{ fontSize: 13 }}>What is due today or late, to tick off there. Syncs to your other devices.</div>
+        </div>
+        <Switch label="Show on Today" checked={prefs.todosOnToday} onChange={(v) => savePrefs({ todosOnToday: v })} />
+      </div>
+
+      {!isDesktop && <TodoCapture t0={t0} isDesktop={false} />}
+      <TodoSheet id={openId} todos={todos} lists={lists} t0={t0} onClose={() => setOpenId(null)} onOpen={setOpenId} />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- upkeep
+
+function UpkeepView() {
   const t0 = useToday()
   const areas = useAreas()
   const chores = useUpkeep()
@@ -55,9 +189,10 @@ export function Tasks() {
           </p>
         </div>
         <button className="btn" onClick={() => start()}>
-          <UI.Plus size={17} /> New task
+          <UI.Plus size={17} /> New chore
         </button>
       </header>
+      <TasksNav view="upkeep" />
 
       {!rows.length && (
         <div className="card goal-empty" style={{ marginBottom: 14 }}>

@@ -3,6 +3,7 @@ import { DayOffRow, DayOffSheet } from '../components/DayOff'
 import { DaysToday } from '../components/Days'
 import { Icon, UI } from '../components/Icon'
 import { QuickBar } from '../components/QuickBar'
+import { TodayTodos } from '../components/Todos'
 import { TrackerEditor } from '../components/TrackerEditor'
 import { TrackerSheet } from '../components/TrackerSheet'
 import { TrackerTile } from '../components/TrackerTile'
@@ -121,6 +122,7 @@ export function Today() {
 
       {isToday && <ReviewDue t0={todayIso} entries={entries} />}
       {isToday && <DaysToday t0={todayIso} areas={areas} />}
+      {isToday && <TodayTodos t0={todayIso} />}
       {isToday && <UpkeepDue t0={todayIso} />}
       <LastNight date={date} isToday={isToday} />
 
@@ -321,9 +323,9 @@ function UpkeepDue({ t0 }: { t0: string }) {
   const due = chores.map((t) => ({ t, s: upkeepState(t, entries, t0) })).filter((r) => r.s.daysLeft <= 0).sort(byDue)
   if (!due.length) return null
   const late = due.filter((r) => r.s.daysLeft < 0).length
-  const label = `${due.length} ${due.length === 1 ? 'task' : 'tasks'} due${late ? ` (${late} late)` : ''}`
+  const label = `${due.length} ${due.length === 1 ? 'chore' : 'chores'} due${late ? ` (${late} late)` : ''}`
   return (
-    <a className={`card upkeep-today${late ? ' late' : ''}`} href="#/tasks" aria-label={`${label}: ${due.map((r) => r.t.name).join(', ')}. Open Tasks`}>
+    <a className={`card upkeep-today${late ? ' late' : ''}`} href="#/tasks/upkeep" aria-label={`${label}: ${due.map((r) => r.t.name).join(', ')}. Open Upkeep`}>
       <span className="ut-icon">{late ? <UI.Alert size={20} /> : <UI.CalendarClock size={20} />}</span>
       <div className="grow" style={{ minWidth: 0 }}>
         <b>{label}</b>

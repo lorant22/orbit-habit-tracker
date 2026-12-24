@@ -244,10 +244,10 @@ export interface KV {
   value: unknown
 }
 
-/** Synced settings, one record per item (one saved design variant, or the 'prefs' record). */
+/** Synced settings, one record per item (a saved design variant, the 'prefs' record, or the areas and projects of the to-dos). */
 export interface Setting extends SyncFields {
   id: string
-  type: 'variant' | 'prefs'
+  type: 'variant' | 'prefs' | 'todo-lists'
   value: unknown
 }
 
@@ -280,4 +280,50 @@ export interface JournalEntry extends SyncFields {
   feelings?: string
   plans?: string
   createdAt: number
+}
+
+/** roughly how long a to-do takes, in minutes (5 min, 30 min, 1–2 h, half a day) */
+export type Effort = 5 | 30 | 90 | 240
+/** who a to-do is with; 'review': Claude prepared it, you check it */
+export type TodoWho = 'me' | 'claude' | 'review' | 'waiting'
+/** fields that change together; each group keeps the time of its last edit */
+export type TodoGroup = 'title' | 'done' | 'when' | 'area' | 'effort' | 'who' | 'project' | 'parent' | 'deleted'
+
+/** A one-off thing to do (milestone 14), shared with the Notion task list when that is set up. */
+export interface Todo extends SyncFields {
+  id: string
+  title: string
+  done: boolean
+  /** the day it was ticked off */
+  doneAt?: string
+  due?: string
+  /** HH:mm, only together with `due` */
+  time?: string
+  /** name of the area, as in Notion */
+  area?: string
+  effort?: Effort
+  who?: TodoWho
+  /** Notion id of the project */
+  projectId?: string
+  /** the to-do this one is a step of */
+  parentId?: string
+  /** last edit of each field group (ms), for merging (lib/todomerge.ts) */
+  at: Partial<Record<TodoGroup, number>>
+  createdAt: number
+  // written by the Orbit Notion script only
+  notionId?: string
+  url?: string
+  /** Claude's note on the task */
+  note?: string
+  /** the values both sides had when they were last the same */
+  base?: Record<string, unknown>
+  syncedAt?: number
+}
+
+/** Areas and projects a to-do can have (settings record 'todo-lists', written by the Orbit Notion script). */
+export interface TodoLists {
+  areas: { name: string; color: string }[]
+  projects: { id: string; name: string; active: boolean }[]
+  /** they come from Notion */
+  notion: boolean
 }

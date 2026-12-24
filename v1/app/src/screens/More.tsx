@@ -240,6 +240,7 @@ function DataPage() {
       goals: await db.goals.toArray(),
       journal: await db.journal.toArray(),
       screen: await db.screen.toArray(),
+      todos: await db.todos.toArray(),
     }
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' })
     const a = document.createElement('a')

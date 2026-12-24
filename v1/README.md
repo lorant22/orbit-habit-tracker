@@ -23,6 +23,7 @@ Az app felülete angol, a dokumentáció magyar.
 | 13/B | Gyorsrögzítés telefonról (Shortcuts, NFC, Siri) | ⏸ elhalasztva (a felhasználó döntése, 2026-12-24) |
 | 13/C | **Napszámláló** (Days): valami óta, valamiig, két nap között; rossz szokásoknál tiszta napok, legjobb széria, megspórolt pénz | ✅ kész, feltöltve (2026-12-24) |
 | 13/D | **Szabadnap** (beteg, utazás, pihenő; egy szokás felmentése) és **Review** (heti, havi, éves összefoglaló, Year in pixels) | ✅ kész, feltöltve (2026-12-24) |
+| 14/A | **Teendők** (Tasks → To do): egysoros beírás, a mai teendők a Today-en, kétirányú Notion-szinkron külön scripttel | 🟡 az app feltöltve (2026-12-24), a backend 5 és az Orbit Notion élesítésre vár |
 
 A számozás 2026-12-21-én változott: a 10–11. (képernyőidő, összefüggés-labor) 12–13. lett, a távlati terv 14–18.
 
@@ -38,7 +39,7 @@ npm run dev
 - iPhone-on ugyanazon a wifin: `http://<laptop-IP>:5173` (a Vite kiírja a címet). Így csak nézegetni
   lehet; telepíthető appként (Főképernyőhöz adás) HTTPS kell, vagyis majd a GitHub Pages-es változat.
 - Éles build: `npm run build` → `v1/app/dist/` (generált, törölhető).
-- Tesztek (labor, napszámítás, szabadnap, Review): `npm test` a `v1/app` mappában.
+- Tesztek (labor, napszámítás, szabadnap, Review, teendők): `npm test` a `v1/app` mappában.
 - Ikonok újragenerálása: `python scripts/make_icons.py` (Pillow kell).
 
 ## Mappák – mi fontos, mi törölhető
@@ -52,10 +53,12 @@ npm run dev
 | `app/dist/`, `app/node_modules/` | Generált | igen |
 | `backend/src/` | Apps Script háttér, „Orbit backend” (Sheet-adatbázis, szinkron, mentés, egészségsorok és képernyőidő fogadása); `npm run push` | **nem** |
 | `backend/health/` | Apps Script „Orbit Health” (Google Health olvasása, átadás a háttérnek); `npm run push:health`. A `.clasp.json` helyi, nincs a repóban | **nem** |
+| `backend/notion/` | Apps Script „Orbit Notion” (teendők egyeztetése a Notionnel); `npm run push:notion`. A `.clasp.json` helyi, nincs a repóban | **nem** |
 | `backend/test/`, `backend/tools/` | Tesztek és helyi háttérszerver szimulált Google-szolgáltatásokkal | nem (fejlesztéshez kell) |
 | `backend/node_modules/` | clasp és függőségei (generált) | igen |
 | `docs/sync-setup.md` | Drive-szinkron beállítása (az appból is erre mutat a „setup guide” link) | **nem** |
 | `docs/screen-setup.md` | iPhone képernyőidő: a Shortcuts-parancs lépései (az appból is erre mutat a „screen time guide” link) | **nem** |
+| `docs/notion-setup.md` | A Notion-kapcsolat beállítása és hibaelhárítása (az appból is erre mutat a „Notion guide” link) | **nem** |
 | `docs/security.md` | Biztonsági modell, védelmek, a felhasználó teendői | **nem** |
 | `docs/health-setup.md` | Google Health (Fitbit Air) beállítása: Personal Cloud projekt, API-k, a két script, egészség-kulcs, `setupHealth()` | **nem** |
 
@@ -112,6 +115,10 @@ npm run dev
 - **ScreenDay** (12. mérföldkő, `screen` tábla, a Sheet „Screen time” lapja): egy sor naptári naponként: `date`,
   `totalMin` (minden app együtt), `webMin` (weboldalak összege, nem része a totalnak), `apps` (`{ name, min }`, csökkenő sorrend,
   legfeljebb 80). Az app csak olvassa; a backend írja az iPhone parancsából.
+- **Todo** (14. mérföldkő, `todos` tábla, a Sheet „To-dos” lapja): `title`, `done`/`doneAt`, `due`, `time`, `area` (a Notion-terület neve), `effort`
+  (5, 30, 90 vagy 240 perc), `who` (`me`, `claude`, `review`, `waiting`), `projectId`, `parentId`. Az `at` mezőcsoportonként tárolja az utolsó
+  szerkesztés idejét: **minden szerkesztésnek írnia kell** (`withEdit`, `lib/todos.ts`). A `notionId`, `url`, `note`, `base`, `syncedAt` mezőket
+  csak az Orbit Notion írja. A területek és projektek listája a `todo-lists` settings rekordban van.
 - **BigGoal** (9. mérföldkő, `goals` tábla, a Sheet „Goals” lapja): `kind` = `value` (érték egy rekordon), `amount`
   (egy szokás összege a `startDate`-től) vagy `milestone` (`steps` lépések, `doneAt` dátummal). Továbbá `trackerId`,
   `target` (időnél perc, m:ss rekordnál másodperc), `startValue` (a rekord állása a cél felvételekor), `deadline`
@@ -456,6 +463,23 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
   a szokás 0 értékű bejegyzése `excused` jelzéssel. A Review semmit nem tárol. A backend nem változott, újratelepítés nem kell.
 - **Ellenőrizve:** 19 új teszt, tsc, build; böngészőben demó és saját mód a helyi backenddel (feltöltés, törlés, visszatöltés), telefon- és
   laptopméret, sötét és világos téma. Valódi iPhone-on még nem.
+
+## Teendők (14/A mérföldkő, 2026-12-24)
+
+- **Tasks fül:** „To do | Upkeep” (`#/tasks/todo`, `#/tasks/upkeep`). Csoportok: Late, Today, Next 7 days, Later, No date, Waiting for someone,
+  With Claude, Done in the last 7 days. Az utóbbi öt összecsukható (`localStorage['orbit.todoFold']`, eszközönként).
+- **Beírás egy sorban** (`lib/todoparse.ts`): nap (angol és magyar szavak, dátum), időpont, hossz, `#terület`, `@claude`, `@wait`. Ha több nap van a
+  sorban, az utolsó számít. A felismert részek címkék; egy koppintás visszateszi a szót a címbe. A Today gyorssorában: `todo …`.
+- **Today-kártya:** a lejárt és a mai saját teendők, pipálhatók; kapcsoló a Tasks fül alján (`todosOnToday`).
+- **Lépések** (részfeladatok): a feladat lapján; dátum nélkül nem külön sorok a listában.
+- **Összefésülés** (`lib/todomerge.ts` és a háttér `TodosIn.js`: **együtt módosítandók**, teszt hasonlítja össze őket): mezőcsoportonként a
+  későbbi szerkesztés nyer. Oka: ha a legfrissebb rekord nyerne, egy offline telefon pipája visszaállítaná a Notionben átírt határidőt.
+- **Orbit Notion** (`backend/notion/`, beállítás: `docs/notion-setup.md`): 5 percenként a változások, óránként minden nyitott feladat. Egy futásban
+  legfeljebb 40 írás. A Notionben soha nem töröl. A mezőket típus és gyakori név alapján ismeri fel, így a saját adatbázis nevei nincsenek a
+  nyilvános repóban. Futási keret: napi 90 perc, az Orbit Health-szel közösen; ezért kell a csendes futásnak rövidnek lennie.
+- **Notion API:** a `2026-12-01` verzióhoz írva, a dokumentáció alapján.
+- **Ellenőrizve:** 101 háttér- és 55 app-teszt, tsc, build; böngészőben demó és saját mód a helyi háttérrel és próba-Notionnel (egyidejű szerkesztés
+  mindkét oldalon, régi háttér), telefon- és laptopméret, sötét és világos téma. **Valódi Notionnel és iPhone-on még nem.**
 
 ## Stats és Insights (3. mérföldkő)
 

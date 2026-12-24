@@ -27,7 +27,7 @@ const ICONS = (() => {
 /** New (`isNew`, possibly filled in from an example) or edited chore (Tasks tab). */
 export function UpkeepEditor({ chore, isNew, areas, onClose, onDeleted }: { chore: Tracker | null; isNew: boolean; areas: Area[]; onClose: () => void; onDeleted?: () => void }) {
   return (
-    <Sheet open={!!chore} onClose={onClose} label={isNew ? 'New task' : 'Edit task'}>
+    <Sheet open={!!chore} onClose={onClose} label={isNew ? 'New chore' : 'Edit chore'}>
       {chore && <Form key={chore.id} initial={chore} isNew={isNew} areas={areas} onClose={onClose} onDeleted={onDeleted} />}
     </Sheet>
   )
@@ -46,7 +46,7 @@ function Form({ initial, isNew, areas, onClose, onDeleted }: { initial: Tracker;
 
   const save = async () => {
     const name = t.name.trim()
-    if (!name) return setError('Give the task a name.')
+    if (!name) return setError('Give the chore a name.')
     const n = Number(nText)
     if (!Number.isInteger(n) || n < 1 || n > 999) return setError('How often: a whole number from 1.')
     if (isNew && last === 'earlier' && (!lastDate || lastDate > t0)) return setError('Pick a day that is not in the future.')
@@ -62,7 +62,7 @@ function Form({ initial, isNew, areas, onClose, onDeleted }: { initial: Tracker;
         <span className="rec-icon" style={{ width: 44, height: 44 }}>
           <Icon name={t.icon} size={22} />
         </span>
-        <h2 className="grow">{isNew ? 'New task' : 'Edit task'}</h2>
+        <h2 className="grow">{isNew ? 'New chore' : 'Edit chore'}</h2>
         <button className="icon-btn" onClick={onClose} aria-label="Close">
           <UI.X size={20} />
         </button>

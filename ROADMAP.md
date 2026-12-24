@@ -271,7 +271,7 @@ A felhasználó kérése: nézzük meg, mit tudnak a népszerű habit/lifestyle 
 |-----|----|-------------|-------|
 | A ✅ | Days + rossz szokások bővítése (kész 2026-12-24) | day counter, quit-appok | kicsi, csak app |
 | B ✅ | Szabadnap és heti/havi/éves összefoglaló, „Year in pixels” (kész 2026-12-24); a „mi volt ma” címkék az F-hez kerültek | Streaks, Daylio | közepes |
-| C | Edzésnapló: gyakorlat, sorozat, ismétlés, súly, pihenő-stopper; a rekordok maguktól frissülnek | Strong, Hevy | nagy |
+| C ⏸ | (Elhalasztva 2026-12-24: most nincs rá szükség, túl nagy munka.) Edzésnapló: gyakorlat, sorozat, ismétlés, súly, pihenő-stopper; a rekordok maguktól frissülnek | Strong, Hevy | nagy |
 | D | Rutinok: reggeli/esti lépéssor stopperrel | Routinery | közepes |
 | E | Emlékeztetők: előbb műszaki próba (web push az Apps Scriptből nem magától értetődő) | a legtöbb habit app | próba, utána közepes/nagy |
 | F | Tünetek és gyógyszer/vitamin a laborban, „mi volt ma” címkék | Bearable, Daylio | kicsi |
@@ -280,6 +280,17 @@ A felhasználó kérése: nézzük meg, mit tudnak a népszerű habit/lifestyle 
 - **Nem javasolt:** pontok/virtuális állat, közösség, kalória-adatbázis, teljes pénzügy.
 - **Korlát:** webappnak nincs kezdőképernyő-widgetje az iPhone-on. Lehetséges kerülőút: Scriptable-widget saját, csak olvasó kulccsal
   (nincs kipróbálva; biztonsági átgondolás kell).
+
+## Teendők (14.) – 14/A KÉSZ, élesítésre vár (2026-12-24)
+
+Eltérés a fenti eredeti tervtől: a Notion-szinkron (régen 16.) az első részben készült el, mert a Notion feladatlistájára működő
+Claude-folyamatok épülnek, és egy külön orbitos lista kettészedné a teendőket.
+
+- **Elv:** egy lista, két felület. A Notion feladatlista marad, ahol van; az Orbit gyors felület hozzá, offline is.
+- **14/A:** Tasks fül „To do | Upkeep”, egysoros beírás, Today-kártya, kétirányú Notion-szinkron külön scripttel. Leírás: `v1/README.md`
+  „Teendők”, beállítás: `v1/docs/notion-setup.md`.
+- **14/B (később, külön jóváhagyással):** stopper egy teendőről (a megfelelő szokás idejébe számít), projektek nézete haladással, a kész
+  teendők a Review-ban.
 
 ## Javasolt sorrend (mérföldkövek)
 
@@ -293,17 +304,17 @@ A felhasználó kérése: nézzük meg, mit tudnak a népszerű habit/lifestyle 
 | 11 | Napló | napi bejegyzés hangulattal, energiával, alvással; új „Journal” lap (backend-frissítés) – **kész (2026-12-21)** |
 | 12 | iPhone képernyőidő | appokra bontott napi képernyőidő a Shortcuts-on át – **kész (2026-12-23)** |
 | 13 | Összefüggés-labor (13/A), napszámláló (13/C), szabadnap és összefoglalók (13/D) | mi hat az alvásra; napok valami óta / valamiig; heti, havi, éves visszatekintés – **kész**; a gyorsrögzítés (13/B) elhalasztva |
-| 14 | **Teendők és projektek** | Inbox/Today/Projects, gyorsbevitel, stopper → időkövetés, Drive-szinkron |
+| 14 | **Teendők** (14/A), projektek és stopper (14/B) | gyors beírás, Today-kártya, kétirányú Notion-szinkron – **14/A kész, élesítésre vár (2026-12-24)**; a 14/B külön jóváhagyással |
 | 15 | **Jegyzetek** | Markdown, napi jegyzet, keresés, `.md` fájlok a Drive-on |
-| 16 | **Notion-szinkron** | import + kétirányú feladatszinkron az átállás idejére |
+| 16 | **Notion-szinkron** | a feladatoké elkészült a 14/A-ban; a jegyzeteké a 15. után dől el |
 | 17 | **Claude-kapcsolat** | Drive-olvasás → Orbit MCP-szerver → „Plan my day” skill |
 | 18 | **Napi tervező** | idővonal a Today-en, reggeli terv, esti visszatekintés, naptárintegráció |
 
 A 14–18. bővítés akkora, hogy indokolhat egy **v2** mappát; erről az elején döntünk.
 
-## Nyitott kérdések (a 14. mérföldkő előtt)
+## Nyitott kérdések (a 15. mérföldkő előtt)
 
-1. Melyik Notion-adatbázisok jönnek át (Task Database, Project Hub, mások)? Hosszú távon megmarad a Notion?
+1. A feladatokon és projekteken kívül átjön-e más a Notionből? Hosszú távon megmarad a Notion?
 2. Melyik Claude-felületről tervezel: a telefonos Claude appból, az asztali appból vagy a Claude Code-ból?
    Ettől függ, kell-e távoli MCP.
 3. Írhat-e Claude közvetlenül a Google Naptáradba (mindig jóváhagyással), vagy csak javasol?

@@ -7,7 +7,8 @@
 //
 // Sync model (single user, several devices):
 // - every record has updatedAt (ms, set by the device that changed it) and a deleted flag (soft delete)
-// - a push is accepted only if it is newer than the stored copy (last write wins, per record)
+// - a push is accepted only if it is newer than the stored copy (last write wins, per record);
+//   to-dos are merged field by field instead, because Notion changes them too (TodosIn.js)
 // - every accepted write gets a new server revision number (`rev`, one counter for all tabs);
 //   a device pulls everything with rev > the last rev it has seen
 
@@ -367,7 +368,10 @@ function handleSync_(db, body) {
   TABLE_ORDER.forEach(function (name) {
     var rows = push[name];
     if (!Array.isArray(rows) || !rows.length) return;
-    var res = applyPush_(db, tables[name], rows, ctx, nextRev);
+    var merged = name === 'todos' ? mergePushedTodos_(db, tables, rows) : null;
+    var res = applyPush_(db, tables[name], merged ? merged.rows : rows, ctx, nextRev);
+    // a to-do that came out different from what the device sent goes back to it with the changes
+    if (merged) merged.altered.forEach(function (id) { delete res.written[tables[name].index[id]]; });
     writes = writes.concat(res.writes);
     written[name] = res.written;
     accepted += res.accepted;
@@ -403,7 +407,7 @@ function handleSync_(db, body) {
 
   var changes = readRecords_(db, tables, wantChanges);
   var rejected = readRecords_(db, tables, rejectedIdx);
-  return { ok: true, version: BACKEND_VERSION, accepted: accepted, rejected: rejected, changes: changes, more: more, rev: cursor, health: healthStatus_(), screen: screenStatus_() };
+  return { ok: true, version: BACKEND_VERSION, accepted: accepted, rejected: rejected, changes: changes, more: more, rev: cursor, health: healthStatus_(), screen: screenStatus_(), todos: todosStatus_() };
 }
 
 function handlePing_(db) {
@@ -413,5 +417,5 @@ function handlePing_(db) {
   }));
   var counts = {};
   TABLE_ORDER.forEach(function (name, k) { counts[name] = vals[k] ? vals[k].length : 0; });
-  return { ok: true, version: BACKEND_VERSION, rev: Number(props_().getProperty('ORBIT_REV') || 0), sheetUrl: db.url, counts: counts, health: healthStatus_(), screen: screenStatus_() };
+  return { ok: true, version: BACKEND_VERSION, rev: Number(props_().getProperty('ORBIT_REV') || 0), sheetUrl: db.url, counts: counts, health: healthStatus_(), screen: screenStatus_(), todos: todosStatus_() };
 }
