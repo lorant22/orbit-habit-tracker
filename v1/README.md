@@ -20,7 +20,8 @@ Az app felülete angol, a dokumentáció magyar.
 | 11 | **Napló** (Journal): napi bejegyzés rovatokkal, aznapi kontextus, naptár, keresés, írási széria | ✅ élesben (app és backend 3: 2026-12-22) |
 | 12 | **iPhone képernyőidő**: éjszakai Shortcuts-parancs, saját kulcs, napi összeg, top appok, app-oldal | ✅ élesben (2026-12-23), a telefonos parancs is |
 | 13/A | **Összefüggés-labor**: mi hat az alvásodra, és az alvás a napodra; tényezőnként saját oldal | ✅ kész, feltöltve (2026-12-23) |
-| 13/B | Gyorsrögzítés telefonról (Shortcuts, NFC, Siri) | ⏳ külön jóváhagyással |
+| 13/B | Gyorsrögzítés telefonról (Shortcuts, NFC, Siri) | ⏸ elhalasztva (a felhasználó döntése, 2026-12-24) |
+| 13/C | **Napszámláló** (Days): valami óta, valamiig, két nap között; rossz szokásoknál tiszta napok, legjobb széria, megspórolt pénz | ✅ kész, feltöltve (2026-12-24) |
 
 A számozás 2026-12-21-én változott: a 10–11. (képernyőidő, összefüggés-labor) 12–13. lett, a távlati terv 14–18.
 
@@ -36,16 +37,16 @@ npm run dev
 - iPhone-on ugyanazon a wifin: `http://<laptop-IP>:5173` (a Vite kiírja a címet). Így csak nézegetni
   lehet; telepíthető appként (Főképernyőhöz adás) HTTPS kell, vagyis majd a GitHub Pages-es változat.
 - Éles build: `npm run build` → `v1/app/dist/` (generált, törölhető).
-- Tesztek (a labor statisztikája): `npm test` a `v1/app` mappában.
+- Tesztek (a labor statisztikája és a napszámítás): `npm test` a `v1/app` mappában.
 - Ikonok újragenerálása: `python scripts/make_icons.py` (Pillow kell).
 
 ## Mappák – mi fontos, mi törölhető
 
 | Útvonal | Mi ez | Törölhető? |
 |---------|-------|------------|
-| `app/src/lib/` | Adatmodell, adatbázis, statisztika, elemzések (`analytics.ts`), összefüggés-labor (`lab.ts`, `labmath.ts`), grafikon-alapok (`charts.ts`), dashboard-elrendezés, gyorsbevitel-értelmező, témamotor (`theme.ts`), design-változatok és A/B (`design.ts`), Drive-szinkron (`sync.ts`) | **nem**, ez a mag |
+| `app/src/lib/` | Adatmodell, adatbázis, statisztika, elemzések (`analytics.ts`), összefüggés-labor (`lab.ts`, `labmath.ts`), napszámláló (`counters.ts`: számítás, `days.ts`: adatbázis), grafikon-alapok (`charts.ts`), dashboard-elrendezés, gyorsbevitel-értelmező, témamotor (`theme.ts`), design-változatok és A/B (`design.ts`), Drive-szinkron (`sync.ts`) | **nem**, ez a mag |
 | `app/src/components/`, `app/src/screens/` | Felület (grafikon-widgetek: `components/widgets.tsx`, `components/Chart.tsx`; a Stats Health nézete a régi nevén `screens/Insights.tsx`) | nem |
-| `app/test/` | A labor tesztjei (`npm test`) | nem (fejlesztéshez kell) |
+| `app/test/` | A labor és a napszámláló tesztjei (`npm test`) | nem (fejlesztéshez kell) |
 | `app/public/` | App ikonok (a `scripts/make_icons.py` generálja) | újragenerálható |
 | `app/dist/`, `app/node_modules/` | Generált | igen |
 | `backend/src/` | Apps Script háttér, „Orbit backend” (Sheet-adatbázis, szinkron, mentés, egészségsorok és képernyőidő fogadása); `npm run push` | **nem** |
@@ -408,6 +409,28 @@ A felhasználó 1–2 napos használat utáni visszajelzése alapján. Backend-v
   ékezettel, 31 000 karakteres beillesztés (30 000-re vágva), sortörés- és idézőjel-tömeg (a tárolt méret 39 125),
   Delete + Undo, régi backend → várakozás → frissítés → feltöltés („Journal” lap és „Every” oszlop létrejött), új
   eszköz letölti a bejegyzést. Konzolhiba nem volt.
+
+## Napszámláló – Days (13/C mérföldkő, 2026-12-24)
+
+- **Hol:** Records fül, Goals és Records között. Legfeljebb 3 kitűzhető a Today tetejére (gombostű ikon). Azon a napon, amikor
+  egy számláló elér valamit (100, 200, 300, 500 nap, utána minden 500., és minden év), a Today-en egy sor jelzi.
+- **Típusok** (`Tracker.counter`):
+  - *Since*: eltelt napok. „Start again from 0” ma vagy egy korábbi napra; a régi körök a History-ban maradnak, a nullázás visszavonható.
+  - *Until*: hátralévő napok, egyszeri, havi vagy évi. Évinél az első dátum évszáma számít: „Mar 3 · 57 years”.
+  - *Between*: kezdet–vég, sávval („108 of 144 days over”, 36 days left).
+- **Magától megjelenik:** a nem archivált rossz szokások tiszta napjai („From your habits”) és a nyitott célok jövőbeli határideje („From your goals”).
+- **Sorrend:** előbb a visszaszámlálók (a legközelebbi elöl), aztán az eltelt napok (a leghosszabb elöl), végül a lejártak.
+- **Rossz szokások:**
+  - Szerkesztő: „Last time before you tracked it here” (`lastSlip`): a tiszta napok a rákövetkező naptól számítanak; üresen a felvétel
+    napjától. „What a week of it used to cost” (`saves`): pénz vagy idő.
+  - A szokás Stats-oldalán: legjobb széria (eddig „—” volt), „Clean runs” (a megcsúszások közti körök), megspórolt összeg a mostani körre.
+  - Mérföldkövei sűrűbbek az elején: 7, 14, 30, 60 nap is.
+- **Adat:** minden számláló egy tracker `counter` mezővel (mint a teendők `every` mezője), egy nullázás = egy bejegyzés, a kitűzöttek a
+  `prefs` rekordban (`pinnedDays`). A szokásokból, Statsból, célokból és a laborból ki van szűrve (`useTrackers`). A backend nem változott.
+- **Javítva közben:** a Today a 420 napnál régebbi megcsúszást nem látta, ezért túl sok tiszta napot mutathatott volna.
+- **Korlát:** kezdőképernyő-widget nincs (webapp iPhone-on nem tud ilyet); csak egész napokat számol.
+- **Ellenőrizve:** 11 új teszt (hónapvégek, szökőnap, óraátállítás, mérföldkövek, nullázások, tiszta körök), tsc, build; böngészőben demó
+  és saját mód a helyi backenddel (feltöltés, törlés, visszatöltés), telefon- és laptopméret, sötét és világos téma. Valódi iPhone-on még nem.
 
 ## Stats és Insights (3. mérföldkő)
 

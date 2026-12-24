@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { deleteTracker, saveTracker } from '../lib/actions'
-import { prettyDate, today } from '../lib/dates'
+import { prettyDate, toISO, today } from '../lib/dates'
 import { colorOf } from '../lib/theme'
 import { COLOR_NAMES, type Area, type ColorName, type Goal, type Tracker, type TrackerKind } from '../lib/types'
 import { Icon, TRACKER_ICONS, UI } from './Icon'
@@ -27,6 +27,8 @@ function Form({ initial, areas, onClose }: { initial: Tracker; areas: Area[]; on
   const [quick, setQuick] = useState((initial.quick ?? []).join(', '))
   const [aliases, setAliases] = useState((initial.aliases ?? []).join(', '))
   const [defaultValue, setDefaultValue] = useState(initial.defaultValue ? String(initial.defaultValue) : '')
+  const [saves, setSaves] = useState(initial.saves ? String(initial.saves.perWeek) : '')
+  const [savesUnit, setSavesUnit] = useState(initial.saves?.unit ?? '')
   const [error, setError] = useState('')
   const set = (patch: Partial<Tracker>) => setT((cur) => ({ ...cur, ...patch }))
   const area = areas.find((a) => a.id === t.areaId)
@@ -49,8 +51,12 @@ function Form({ initial, areas, onClose }: { initial: Tracker; areas: Area[]; on
       .map((s) => s.trim())
       .filter(Boolean)
     const dv = parseFloat(defaultValue.replace(',', '.'))
+    const perWeek = parseFloat(saves.replace(/\s/g, '').replace(',', '.'))
+    const avoid = t.polarity === 'bad' && t.kind !== 'metric' && t.kind !== 'scale'
     await saveTracker({
       ...t,
+      lastSlip: avoid && t.lastSlip && t.lastSlip <= today() ? t.lastSlip : undefined,
+      saves: avoid && perWeek > 0 ? { perWeek, unit: savesUnit.trim() } : undefined,
       name: t.name.trim(),
       quick: q.length ? q : undefined,
       aliases: al.length ? al : undefined,
@@ -241,6 +247,23 @@ function Form({ initial, areas, onClose }: { initial: Tracker; areas: Area[]; on
           </div>
           <Switch label="Bad habit" checked={t.polarity === 'bad'} onChange={(v) => set({ polarity: v ? 'bad' : 'good' })} />
         </div>
+      )}
+      {t.polarity === 'bad' && t.kind !== 'metric' && t.kind !== 'scale' && (
+        <>
+          <label className="field">
+            <span>Last time before you tracked it here (optional)</span>
+            <input className="input" type="date" style={{ width: 170 }} value={t.lastSlip ?? ''} max={today()} onChange={(e) => set({ lastSlip: e.target.value || undefined })} />
+            <small className="faint">Clean days count from the day after. Empty: from the day you added this habit ({prettyDate(toISO(new Date(t.createdAt)))}).</small>
+          </label>
+          <div className="field">
+            <span>What a week of it used to cost (optional)</span>
+            <div className="row" style={{ gap: 8 }}>
+              <input className="input" style={{ width: 120 }} value={saves} onChange={(e) => setSaves(e.target.value)} placeholder="5000" inputMode="decimal" aria-label="Amount a week" />
+              <input className="input" style={{ width: 110 }} value={savesUnit} onChange={(e) => setSavesUnit(e.target.value)} placeholder="Ft, hours" aria-label="Unit" />
+            </div>
+            <small className="faint">Money or time. Its stats page shows what your clean days have saved.</small>
+          </div>
+        </>
       )}
       {t.kind === 'scale' && (
         <div className="row" style={{ justifyContent: 'space-between', margin: '6px 0 14px' }}>

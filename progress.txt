@@ -1,5 +1,5 @@
 ORBIT – projekt állapota
-Utolsó frissítés: 2026-12-23 (12. mérföldkő, iPhone képernyőidő: élesben, a telefonos parancs is; 13/A összefüggés-labor: kész, feltöltve)
+Utolsó frissítés: 2026-12-24 (13/C, napszámláló: kész, feltöltve)
 
 HOL TART
 - v1: az 1–5. mérföldkő kész és élesben fut. A Drive-szinkron háttere a Google-fiókban van,
@@ -126,12 +126,17 @@ HOL TART
   - A backend 4 ÉLESBEN 2026-12-23 óta (a ping 4-es verziót ad, kulcs nélkül minden kérés „unauthorized”). Élesítés előtt
     bekerült az iOS 27 valódi formája, a „Messenger (51m)” (72 teszt).
   - A telefonos parancs beállítva (iOS 27.0.1): az első futás 3 napot írt be, kihagyott sor nélkül.
-- 13/A mérföldkő (Összefüggés-labor) KÉSZ helyben, 2026-12-23 (részletek: v1/README.md „Összefüggés-labor”):
+- 13/A mérföldkő (Összefüggés-labor) ÉLESBEN 2026-12-23 óta (részletek: v1/README.md „Összefüggés-labor”):
   - Stats → Health: „What affects your sleep” és „What sleep does to your day”, tényezőnként saját oldal; a régi
     „Habits and your sleep” helyén. Csak app, a backend nem változott.
   - A képernyőidő jobban látszik: csempe a Health tetején, link a Data and sync kártyán, „Phone the day before” az 1D nézetben.
   - Ellenőrizve: tsc, build, 15 új teszt (v1/app: npm test), 72 háttérteszt, böngésző (demó és saját mód, laptop és telefon).
-  - Feltöltve 2026-12-23 (a felhasználó jóváhagyásával).
+  - Feltöltve 2026-12-23 (0536cf7), a GitHub Pages kirakás sikeres, az élő bundle-ben benne van a labor.
+- 13/C mérföldkő (Napszámláló, „Days”) KÉSZ, feltöltve 2026-12-24 (részletek: v1/README.md „Napszámláló”):
+  - Records fül: Since / Until / Between számlálók, nullázás előzményekkel; magától ott vannak a rossz szokások tiszta napjai és a
+    célok határideje. Legfeljebb 3 kitűzve a Today-en; mérföldkőnapokon külön sor.
+  - Rossz szokások: utolsó alkalom dátuma, legjobb széria, tiszta körök, megspórolt pénz vagy idő.
+  - Csak app, a backend nem változott. Ellenőrizve: tsc, build, 26 app- és 72 háttérteszt, böngésző (demó és saját mód).
 
 KÖVETKEZŐ LÉPÉSEK
 0. 12. mérföldkő: 2026-12-24 reggel ellenőrizni, hogy a 0:30-as futás magától lement-e (More → Data and sync →
@@ -146,7 +151,8 @@ KÖVETKEZŐ LÉPÉSEK
    „Every” oszlop a „Trackers” lapon).
 5. Biztonsági teendők (v1/docs/security.md): kétlépcsős azonosítás a Google- és GitHub-fiókon; az iPhone
    csatlakoztatása, ha még nincs meg. Nem kötelező: a Personal varázsló „orbit” (Desktop) kliense törölhető.
-6. 13/B gyorsrögzítés telefonról (NFC, Siri, Action button; backend 5, új kulcs): csak külön jóváhagyással.
+6. Napszámláló: kipróbálni telefonon.
+   Döntésre vár: a többi javasolt funkció (ROADMAP.md, „Javaslat (2026-12-24)”, B–F). A 13/B most nem kell.
 7. Utána a ROADMAP 14–18. (teendők, jegyzetek, Notion, Claude, napi tervező).
 
 ISMERT APRÓSÁGOK

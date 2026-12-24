@@ -165,6 +165,13 @@ function cleanScreen(h: unknown): ScreenStatus | undefined {
 
 const isAppUse = (a: unknown) => !!a && typeof a === 'object' && typeof (a as { name?: unknown }).name === 'string' && isNum((a as { min?: unknown }).min)
 
+function isCounter(c: unknown) {
+  if (!c || typeof c !== 'object') return false
+  const o = c as Record<string, unknown>
+  const day = (v: unknown) => typeof v === 'string' && DATE_RE.test(v)
+  return day(o.date) && (o.kind === 'since' || o.kind === 'until' || (o.kind === 'between' && day(o.end))) && (o.repeat === undefined || o.repeat === 'month' || o.repeat === 'year')
+}
+
 /** Shape check for records coming from the server; anything odd is ignored instead of stored. */
 function validRemote(t: SyncTable, r: unknown): r is Rec {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return false
@@ -179,7 +186,8 @@ function validRemote(t: SyncTable, r: unknown): r is Rec {
     )
   if (typeof o.id !== 'string' || !ID_RE.test(o.id)) return false
   if (t === 'entries') return typeof o.trackerId === 'string' && typeof o.date === 'string' && DATE_RE.test(o.date)
-  if (t === 'areas' || t === 'trackers') return typeof o.name === 'string'
+  if (t === 'areas') return typeof o.name === 'string'
+  if (t === 'trackers') return typeof o.name === 'string' && (o.counter === undefined || isCounter(o.counter))
   if (t === 'goals') return typeof o.title === 'string'
   if (t === 'journal')
     return (

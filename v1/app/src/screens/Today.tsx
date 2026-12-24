@@ -1,4 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react'
+import { DaysToday } from '../components/Days'
 import { Icon, UI } from '../components/Icon'
 import { QuickBar } from '../components/QuickBar'
 import { TrackerEditor } from '../components/TrackerEditor'
@@ -23,6 +24,9 @@ export function Today() {
   const areas = useAreas()
   const trackers = useTrackers()
   const entries = useEntriesFrom(addDays(todayIso, -420))
+  // clean days can go back further than the rest needs
+  const badIds = useMemo(() => (trackers ?? []).filter((t) => t.polarity === 'bad').map((t) => t.id), [trackers])
+  const badEntries = useEntriesOfKinds(badIds)
   const running = useRunningTimers()
   const now = useNow(1000, running.length > 0)
   const isDesktop = useIsDesktop()
@@ -33,16 +37,17 @@ export function Today() {
     const m = new Map<string, DayMap>()
     if (!trackers || !entries) return m
     const byT = new Map<string, Entry[]>()
-    for (const e of entries) {
+    const bad = new Set(badIds)
+    for (const e of [...entries.filter((x) => !bad.has(x.trackerId)), ...(badEntries ?? [])]) {
       const arr = byT.get(e.trackerId)
       if (arr) arr.push(e)
       else byT.set(e.trackerId, [e])
     }
     for (const t of trackers) m.set(t.id, aggregate(t, byT.get(t.id) ?? []))
     return m
-  }, [trackers, entries])
+  }, [trackers, entries, badIds, badEntries])
 
-  if (!areas || !trackers || !entries) return <div className="empty">Loading…</div>
+  if (!areas || !trackers || !entries || !badEntries) return <div className="empty">Loading…</div>
 
   const visible = trackers.filter((t) => !t.archived && t.showOnToday && t.kind !== 'metric')
   const checkins = visible.filter((t) => t.kind === 'scale' && t.checkin)
@@ -94,6 +99,7 @@ export function Today() {
         </a>
       </section>
 
+      {isToday && <DaysToday t0={todayIso} areas={areas} />}
       {isToday && <UpkeepDue t0={todayIso} />}
       <LastNight date={date} isToday={isToday} />
 

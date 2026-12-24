@@ -1,6 +1,7 @@
 // Aggregations behind the Stats screens (Habits and Health views). Pure functions over entries / health rows.
 
-import { addDays, diffDays, fromISO, monthStart, prettyDate, rangeDays, toISO, weekdayName, weekStart } from './dates'
+import { cleanState } from './counters'
+import { addDays, diffDays, fromISO, monthStart, prettyDate, rangeDays, today, toISO, weekdayName, weekStart } from './dates'
 import { aggregate, isDoneFor, isRunning, type DayMap } from './stats'
 import type { Area, Entry, HealthDay, Tracker } from './types'
 
@@ -169,7 +170,10 @@ export interface Consistency {
 
 /** Share of days in range the habit was done (bad habits: share of days avoided). */
 export function consistency(t: Tracker, days: DayMap, from: string, to: string): Consistency {
-  const start = maxDate(from, toISO(new Date(t.createdAt)))
+  // a bad habit's clean days may begin before it was added (the last time it happened is known)
+  const added = toISO(new Date(t.createdAt))
+  const first = t.polarity === 'bad' && t.lastSlip && t.lastSlip < added ? addDays(t.lastSlip, 1) : added
+  const start = maxDate(from, first)
   const span = start > to ? 0 : diffDays(to, start) + 1
   let done = 0
   for (const [d, v] of days) if (d >= start && d <= to && isDoneFor(t, v)) done++
@@ -177,9 +181,10 @@ export function consistency(t: Tracker, days: DayMap, from: string, to: string):
   return { done, days: span, pct: span ? done / span : 0 }
 }
 
-/** Best streak ever, in the same unit as the current streak (weeks for weekly goals, otherwise days). */
-export function longestStreak(t: Tracker, days: DayMap): { count: number; unit: 'day' | 'week' } {
-  if (t.goal && t.goal.per === 'week' && t.polarity !== 'bad') {
+/** Best streak ever, in the same unit as the current streak (weeks for weekly goals, otherwise days; clean days for bad habits). */
+export function longestStreak(t: Tracker, days: DayMap, t0: string = today()): { count: number; unit: 'day' | 'week' } {
+  if (t.polarity === 'bad') return { count: cleanState(t, days, t0).best, unit: 'day' }
+  if (t.goal && t.goal.per === 'week') {
     const g = t.goal
     const perWeek = new Map<string, number>()
     for (const [d, v] of days) {

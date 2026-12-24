@@ -4,9 +4,11 @@ import { Icon, UI } from '../components/Icon'
 import { CalendarWidget, TimeOfDayWidget, trackerColor, TrendWidget, WeekdayWidget } from '../components/widgets'
 import { consistency, longestStreak, sumRange } from '../lib/analytics'
 import { prettyDate, weekdayName } from '../lib/dates'
+import { cleanState, dayText, savedText, type Clean } from '../lib/counters'
 import { fmtMinutes, fmtNumber, fmtValue } from '../lib/format'
 import { go } from '../lib/router'
 import { isRunning, streak } from '../lib/stats'
+import type { Tracker } from '../lib/types'
 import { RangeFilter, useRange, useStatsCtx } from './Stats'
 
 /** #/stats/t/<id> – everything about one habit. */
@@ -24,7 +26,7 @@ export function TrackerStats({ id }: { id: string }) {
     const total = sumRange(days, b.from, b.to)
     const prevTotal = sumRange(days, b.prevFrom, b.prevTo)
     const avgScale = inRange.length ? inRange.reduce((a, [, v]) => a + v, 0) / inRange.length : 0
-    return { cons, now: streak(t, days, ctx.today), best: longestStreak(t, days), total, prevTotal, activeDays: inRange.filter(([, v]) => v > 0).length, avgScale }
+    return { cons, now: streak(t, days, ctx.today), best: longestStreak(t, days, ctx.today), clean: t.polarity === 'bad' ? cleanState(t, days, ctx.today) : null, total, prevTotal, activeDays: inRange.filter(([, v]) => v > 0).length, avgScale }
   }, [ctx, t])
 
   if (!ctx) return <div className="empty">Loading…</div>
@@ -75,12 +77,17 @@ export function TrackerStats({ id }: { id: string }) {
 
       <div className="tile-grid four">
         <StatTile label={bad ? 'Clean streak' : 'Current streak'} value={`${s.now.count}`} unit={`${s.now.unit}${s.now.count === 1 ? '' : 's'}`} icon={bad ? <UI.Sparkles size={13} /> : <UI.Flame size={13} />} hint={!bad && !s.now.safe && s.now.count ? 'log today to keep it' : undefined} />
-        <StatTile label="Best streak" value={bad ? '—' : `${s.best.count}`} unit={bad ? undefined : `${s.best.unit}${s.best.count === 1 ? '' : 's'}`} hint={bad ? 'tracked as days avoided' : 'all time'} />
+        <StatTile label="Best streak" value={`${s.best.count}`} unit={`${s.best.unit}${s.best.count === 1 ? '' : 's'}`} hint={bad && s.clean!.now === s.best.count && s.best.count > 0 ? 'this one' : 'all time'} />
         <StatTile label={bad ? 'Days avoided' : 'Consistency'} value={`${Math.round(s.cons.pct * 100)}`} unit="%" hint={`${s.cons.done} of ${s.cons.days} days`} />
         <StatTile label={fourth.label} value={fourth.value} unit={fourth.unit} hint={fourth.hint} delta={fourth.delta} deltaGood={fourth.good} />
       </div>
 
       <div className="dash">
+        {s.clean && (
+          <div className="dash-item full">
+            <CleanCard t={t} s={s.clean} t0={ctx.today} />
+          </div>
+        )}
         <div className="dash-item full">
           <CalendarWidget ctx={ctx} tracker={t} />
         </div>
@@ -99,8 +106,8 @@ export function TrackerStats({ id }: { id: string }) {
           <section className="card chart-card">
             <header className="chart-head">
               <div>
-                <h3 className="chart-title">Recent entries</h3>
-                <div className="chart-sub">The last {recent.length} logs</div>
+                <h3 className="chart-title">{bad ? 'When it happened' : 'Recent entries'}</h3>
+                <div className="chart-sub">{recent.length ? `The last ${recent.length} logs` : 'Nothing logged'}</div>
               </div>
             </header>
             <div className="entry-list">
@@ -126,5 +133,46 @@ export function TrackerStats({ id }: { id: string }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/** Bad habits: the clean runs between slips, and what they saved. */
+function CleanCard({ t, s, t0 }: { t: Tracker; s: Clean; t0: string }) {
+  const saved = s.now ? savedText(t, s.now) : null
+  const runs = [...s.runs].reverse().slice(0, 6)
+  return (
+    <section className="card chart-card">
+      <header className="chart-head">
+        <div>
+          <h3 className="chart-title">Clean runs</h3>
+          <div className="chart-sub">
+            {s.lastSlip ? `Last time: ${s.lastSlip === t0 ? 'today' : `${weekdayName(s.lastSlip)}, ${dayText(s.lastSlip, t0)}`}` : 'It has not happened since you track it'}
+          </div>
+        </div>
+      </header>
+      {saved && (
+        <div className="clean-saved">
+          <b className="num">{saved}</b> <span className="faint">saved in this run</span>
+        </div>
+      )}
+      <div className="clean-runs">
+        {runs.map((r) => (
+          <div key={r.from} className={r.open ? 'open' : ''}>
+            <span className="faint num">
+              {dayText(r.from, t0)}
+              {r.open ? ' – now' : r.to > r.from ? ` – ${dayText(r.to, t0)}` : ''}
+            </span>
+            <span className="goal-bar" aria-hidden="true">
+              <i style={{ width: `${(r.days / s.best) * 100}%` }} />
+            </span>
+            <b className="num">
+              {r.days} {r.days === 1 ? 'day' : 'days'}
+            </b>
+          </div>
+        ))}
+        {!runs.length && <div className="faint">The first clean day starts it.</div>}
+      </div>
+      {s.runs.length > runs.length && <div className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>The last {runs.length} of {s.runs.length} runs. Best: {s.best} days.</div>}
+    </section>
   )
 }

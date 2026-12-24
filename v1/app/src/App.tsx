@@ -49,7 +49,7 @@ function Shell() {
   let content: ReactNode
   switch (page) {
     case 'records':
-      content = sub === 'goal' && route[2] ? <GoalPage id={route[2]} /> : <Records openRecord={sub === 'r' ? route[2] : undefined} />
+      content = sub === 'goal' && route[2] ? <GoalPage id={route[2]} /> : <Records openRecord={sub === 'r' ? route[2] : undefined} openDay={sub === 'day' ? route[2] : undefined} />
       break
     case 'stats': {
       // #/stats/habits, #/stats/health(/night/<date>, /app/<name>, /lab/<factor>/<measure>, /screen, /lab), #/stats/t/<tracker>; bare #/stats opens the last view

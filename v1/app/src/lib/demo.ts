@@ -1,8 +1,11 @@
+import { addMonths } from './counters'
 import { db } from './db'
 import { addDays, fromISO, logicalDate, today, toISO, tsFor } from './dates'
+import { newCounter } from './days'
+import { savePrefs } from './hooks'
 import { seeded, uid } from './ids'
 import { starterData } from './seed'
-import type { BigGoal, Entry, Every, HealthDay, JournalEntry, ScreenDay, Tracker } from './types'
+import type { BigGoal, Counter, Entry, Every, HealthDay, JournalEntry, ScreenDay, Tracker } from './types'
 import { everyDays, newUpkeep } from './upkeep'
 
 /**
@@ -178,7 +181,9 @@ export async function generateDemo(days = 180) {
     await db.health.bulkPut(health)
     await db.goals.bulkPut(goals)
     await db.kv.put({ key: 'demoGeneratedAt', value: now })
+    await db.kv.delete('demoDaysAdded')
   })
+  await addDemoDays()
 }
 
 /** A demo made before milestone 9 gets the sample goals once (Regenerate demo makes everything anew). */
@@ -197,6 +202,34 @@ export async function addDemoUpkeep() {
     await db.trackers.bulkPut(trackers)
     await db.entries.bulkPut(entries)
     await db.kv.put({ key: 'demoUpkeepAdded', value: true })
+  })
+}
+
+/** Sample day counters (milestone 13/C): one of each kind, one with a reset, three on Today. */
+function demoDays(t0: string, now: number): { trackers: Tracker[]; entries: Entry[]; pinned: string[] } {
+  const list: { id: string; name: string; icon: string; areaId: string; counter: Counter; resets?: number[] }[] = [
+    { id: 'd-moved', name: 'Moving in', icon: 'house', areaId: 'a-hobby', counter: { kind: 'since', date: addDays(t0, -479) } },
+    { id: 'd-italian', name: 'Learning Italian', icon: 'languages', areaId: 'a-study', counter: { kind: 'since', date: addDays(t0, -100) } },
+    { id: 'd-phone', name: 'Last broken phone screen', icon: 'smartphone', areaId: 'a-hobby', counter: { kind: 'since', date: addDays(t0, -610) }, resets: [-388, -33] },
+    { id: 'd-semester', name: 'Semester', icon: 'graduation-cap', areaId: 'a-study', counter: { kind: 'between', date: addDays(t0, -108), end: addDays(t0, 36) } },
+    { id: 'd-birthday', name: "Mum's birthday", icon: 'cake', areaId: 'a-hobby', counter: { kind: 'until', date: addMonths(addDays(t0, 69), -12 * 57), repeat: 'year' } },
+    { id: 'd-summer', name: 'Summer break', icon: 'sun', areaId: 'a-study', counter: { kind: 'until', date: addDays(t0, 170) } },
+  ]
+  const trackers = list.map((c, i) => ({ ...newCounter(c.areaId, 200 + i, { id: c.id, name: c.name, icon: c.icon, counter: c.counter }), updatedAt: now, dirty: 0 as const }))
+  const entries = list.flatMap((c) => (c.resets ?? []).map((n): Entry => ({ id: uid('e'), trackerId: c.id, date: addDays(t0, n), value: 1, source: 'demo', createdAt: now, updatedAt: now, deleted: 0, dirty: 0 })))
+  return { trackers, entries, pinned: ['d-summer', 'd-semester', 'd-moved'] }
+}
+
+/** The demo gets the sample counters once, also when it was made before milestone 13/C. */
+export async function addDemoDays() {
+  if ((await db.trackers.filter((t) => !!t.counter).count()) > 0 || (await db.kv.get('demoDaysAdded'))) return
+  const { trackers, entries, pinned } = demoDays(today(), Date.now())
+  const wine = await db.trackers.get('t-alcohol')
+  await db.transaction('rw', [db.trackers, db.entries, db.settings, db.kv], async () => {
+    await db.trackers.bulkPut(wine && !wine.saves ? [...trackers, { ...wine, saves: { perWeek: 6000, unit: 'Ft' } }] : trackers)
+    await db.entries.bulkPut(entries)
+    await savePrefs({ pinnedDays: pinned })
+    await db.kv.put({ key: 'demoDaysAdded', value: true })
   })
 }
 

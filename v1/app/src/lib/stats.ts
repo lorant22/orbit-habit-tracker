@@ -1,4 +1,5 @@
-import { addDays, diffDays, periodEnd, periodStart, rangeDays, toISO, today, weekStart } from './dates'
+import { addDays, diffDays, periodEnd, periodStart, rangeDays, today, weekStart } from './dates'
+import { cleanState } from './counters'
 import type { Entry, Tracker } from './types'
 
 export type DayMap = Map<string, number>
@@ -78,15 +79,7 @@ export interface Streak {
 /** Current streak. Weekly goals → streak of weeks; bad habits → days avoided. */
 export function streak(t: Tracker, days: DayMap, today: string): Streak {
   if (t.polarity === 'bad') {
-    const startDate = toISO(new Date(t.createdAt))
-    let count = 0
-    let d = today
-    while (d >= startDate && !isDone(days.get(d))) {
-      count++
-      d = addDays(d, -1)
-      if (count > 3650) break
-    }
-    return { count, unit: 'day', safe: true }
+    return { count: cleanState(t, days, today).now, unit: 'day', safe: true }
   }
 
   if (t.goal && t.goal.per === 'week') {

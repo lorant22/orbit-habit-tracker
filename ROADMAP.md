@@ -168,7 +168,7 @@ nem tárolódik. Kimaradt, később jöhet: napi limit, a laptop képernyőideje
 - **iOS 27.0.1-en megnézve (2026-12-23):** van *Yesterday* és *Specified day* (tetszőleges nap); egy elem adatai: *App*, *Website*,
   *Duration*, *Description*. Szövegként soronként egy app: „Messenger (51m)”, „Camera (50s)”.
 
-### 13. Összefüggés-labor és gyorsrögzítés (régen 11., még korábban 7.) – 13/A ✅ kész (2026-12-23), 13/B jóváhagyásra vár
+### 13. Összefüggés-labor és gyorsrögzítés (régen 11., még korábban 7.) – 13/A ✅ kész (2026-12-23), 13/B elhalasztva
 A labor megvalósítása: v1/README.md „Összefüggés-labor”. A terv két része:
   - **13/A Labor** – ✅ jóváhagyva és kész 2026-12-23 (csak app; backend, engedély, telefonos beállítás nem kell): Stats → Health „What affects your sleep”, tényezőnként
     saját oldal. Tényezők: szokások, 21:00 utáni munka/tanulás (stopperek), képernyőidő, lépések. Kimenet: alvás, mélyalvás, REM,
@@ -176,7 +176,7 @@ A labor megvalósítása: v1/README.md „Összefüggés-labor”. A terv két r
     No clear difference / túl kevés éjszaka (legalább 8–8). Hétköznap és hétvége külön összevetve, szigorúbb küszöb a sok
     összehasonlítás miatt. Próba: a demó beépített hatásait megtalálja-e, összekevert adatban csendben marad-e.
   - **13/B Gyorsrögzítés** (backend 5, új, csak írni tudó kulcs): NFC-matrica, Siri, Action button vagy ikon → kész, +1, stopper
-    indítás/leállítás. Külön jóváhagyással, az A után.
+    indítás/leállítás. **A felhasználó döntése (2026-12-24): most nincs rá szükség.**
 
 ## Ismétlődő teendők (10.) és Napló (11.) – jóváhagyva 2026-12-20; mindkettő kész (2026-12-21), részletek: v1/README.md „Tasks”, „Napló”
 
@@ -236,6 +236,36 @@ Most 5 fül van (Today, Records, Stats, Insights, More). Az iPhone alsó sávjá
 **Sorrend (jóváhagyva 2026-12-20/21):** 9. Célok → 10. ismétlődő teendők → 11. napló → 12. képernyőidő →
 13. összefüggés-labor.
 
+## Javaslat (2026-12-24): „minden hasznos appot kiváltani” – az A) kész, a B–F jóváhagyásra vár
+
+A felhasználó kérése: nézzük meg, mit tudnak a népszerű habit/lifestyle appok, és mi hiányzik az Orbitból; plusz egy napszámláló
+(„valami óta / valamiig”). Forrás: App Store-leírások és összehasonlító cikkek, vagyis nem független mérés.
+
+### Napszámláló („Days”) – ✅ 13/C mérföldkő, kész (2026-12-24), részletek: v1/README.md „Napszámláló”
+- **Típusok:** *Since* (valami óta, „Reset” gombbal és a régi körök előzményével), *Until* (visszaszámlálás, évente/havonta ismételhető),
+  *Between* (kezdet–vég, sávval: „108 / 144 nap”).
+- **Ami már megvan, azt nem kell kétszer felvenni:** a rossz szokások „clean” napjai és a célok határideje magától megjelenik a listában.
+- **Rossz szokásoknál pótolandó:** „clean since” dátum (ma a számlálás legkorábban a szokás felvételének napjától indul), legjobb sorozat
+  (ma „—”), megcsúszások előzménye, opcionálisan megspórolt pénz/idő.
+- **Helye:** Records fül, új „Days” rész; legfeljebb 3 kitűzött számláló egy vékony sorban a Today-en. Mérföldkőnél (100 nap, 1 év) jelzés.
+- **Nem ide való:** ami rendszeresen visszatér és teendő (fodrász): az marad a Tasks fülön.
+- **Megvalósítás:** tracker új `counter` mezővel (ahogy az `every`), a reset egy bejegyzés. Csak app, backend nem változik.
+
+### További javaslatok, sorrendben
+| Jel | Mi | Mit vált ki | Méret |
+|-----|----|-------------|-------|
+| A ✅ | Days + rossz szokások bővítése (kész 2026-12-24) | day counter, quit-appok | kicsi, csak app |
+| B | Skip nap (beteg, utazás: a széria nem törik) és heti/havi/éves összefoglaló, „Year in pixels” hangulatból, „mi volt ma” címkék | Streaks, Daylio | közepes |
+| C | Edzésnapló: gyakorlat, sorozat, ismétlés, súly, pihenő-stopper; a rekordok maguktól frissülnek | Strong, Hevy | nagy |
+| D | Rutinok: reggeli/esti lépéssor stopperrel | Routinery | közepes |
+| E | Emlékeztetők: előbb műszaki próba (web push az Apps Scriptből nem magától értetődő) | a legtöbb habit app | próba, utána közepes/nagy |
+| F | Tünetek és gyógyszer/vitamin a laborban | Bearable | kicsi |
+| – | Teendők, jegyzetek, napi idővonal | Todoist-félék, Structured | már a 14–18. terve |
+
+- **Nem javasolt:** pontok/virtuális állat, közösség, kalória-adatbázis, teljes pénzügy.
+- **Korlát:** webappnak nincs kezdőképernyő-widgetje az iPhone-on. Lehetséges kerülőút: Scriptable-widget saját, csak olvasó kulccsal
+  (nincs kipróbálva; biztonsági átgondolás kell).
+
 ## Javasolt sorrend (mérföldkövek)
 
 | # | Mérföldkő | Mit ad |
@@ -247,7 +277,7 @@ Most 5 fül van (Today, Records, Stats, Insights, More). Az iPhone alsó sávjá
 | 10 | Ismétlődő teendők (Tasks fül) + Stats/Health összevonás | hajvágás, növényöntözés: mikor esedékes – **kész (2026-12-21)** |
 | 11 | Napló | napi bejegyzés hangulattal, energiával, alvással; új „Journal” lap (backend-frissítés) – **kész (2026-12-21)** |
 | 12 | iPhone képernyőidő | appokra bontott napi képernyőidő a Shortcuts-on át – **kész (2026-12-23)** |
-| 13 | Összefüggés-labor, Shortcuts/NFC | mi hat az alvásra; gyorsabb rögzítés |
+| 13 | Összefüggés-labor (13/A), napszámláló (13/C) | mi hat az alvásra; napok valami óta / valamiig – **kész**; a gyorsrögzítés (13/B) elhalasztva |
 | 14 | **Teendők és projektek** | Inbox/Today/Projects, gyorsbevitel, stopper → időkövetés, Drive-szinkron |
 | 15 | **Jegyzetek** | Markdown, napi jegyzet, keresés, `.md` fájlok a Drive-on |
 | 16 | **Notion-szinkron** | import + kétirányú feladatszinkron az átállás idejére |

@@ -198,7 +198,7 @@ export function ScoreboardWidget({ ctx, actions }: W) {
       .filter((t) => !t.archived && t.kind !== 'metric' && !(t.kind === 'scale'))
       .map((t) => {
         const days = ctx.dayMaps.get(t.id) ?? new Map()
-        return { t, cons: consistency(t, days, b.from, b.to), now: streak(t, days, ctx.today), best: longestStreak(t, days) }
+        return { t, cons: consistency(t, days, b.from, b.to), now: streak(t, days, ctx.today), best: longestStreak(t, days, ctx.today) }
       })
       .sort((x, y) => y.cons.pct - x.cons.pct)
   }, [ctx, b])
@@ -206,7 +206,7 @@ export function ScoreboardWidget({ ctx, actions }: W) {
     <ChartCard
       title="Habit scoreboard"
       subtitle={`Share of days done (bad habits: days avoided), ${rangeLabel(b)}`}
-      table={{ columns: ['Habit', 'Consistency', 'Days', 'Current streak', 'Best streak'], rows: rows.map((r) => [r.t.name, `${Math.round(r.cons.pct * 100)}%`, `${r.cons.done}/${r.cons.days}`, `${r.now.count}${r.now.unit === 'week' ? 'w' : 'd'}`, r.t.polarity === 'bad' ? '—' : `${r.best.count}${r.best.unit === 'week' ? 'w' : 'd'}`]) }}
+      table={{ columns: ['Habit', 'Consistency', 'Days', 'Current streak', 'Best streak'], rows: rows.map((r) => [r.t.name, `${Math.round(r.cons.pct * 100)}%`, `${r.cons.done}/${r.cons.days}`, `${r.now.count}${r.now.unit === 'week' ? 'w' : 'd'}`, `${r.best.count}${r.best.unit === 'week' ? 'w' : 'd'}`]) }}
       actions={actions}
     >
       <div className="score-list">
@@ -238,7 +238,7 @@ export function ScoreboardWidget({ ctx, actions }: W) {
                 )}
               </span>
               <span className="score-best faint num" title="Best streak">
-                {t.polarity === 'bad' ? '' : `best ${best.count}${best.unit === 'week' ? 'w' : 'd'}`}
+                {`best ${best.count}${best.unit === 'week' ? 'w' : 'd'}`}
               </span>
             </button>
           )

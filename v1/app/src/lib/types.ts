@@ -54,6 +54,20 @@ export interface Every {
   unit: 'day' | 'week' | 'month'
 }
 
+/**
+ * A day counter (Records → Days, milestone 13/C).
+ * since   – counts up from `date`; each entry of the tracker is one restart
+ * until   – counts down to `date`, once or every month / year (the first date keeps its year: a birthday)
+ * between – a period from `date` to `end`
+ */
+export interface Counter {
+  kind: 'since' | 'until' | 'between'
+  /** calendar day (YYYY-MM-DD) */
+  date: string
+  end?: string
+  repeat?: 'month' | 'year'
+}
+
 export interface Tracker extends SyncFields {
   id: string
   name: string
@@ -91,7 +105,16 @@ export interface Tracker extends SyncFields {
    * showOnToday false; each entry (value 1) is one time it was done. Left out of Today, Stats and goals.
    */
   every?: Every
-  /** upkeep: a short note (where, who to call…) */
+  /**
+   * A day counter instead of a habit. Like upkeep: kind 'check', showOnToday false, left out of Today's tiles,
+   * Stats and goals.
+   */
+  counter?: Counter
+  /** bad habits: the last time it happened before it was tracked here; clean days count from the next day */
+  lastSlip?: string
+  /** bad habits: what a week of it used to cost, in any unit (money, hours) */
+  saves?: { perWeek: number; unit: string }
+  /** upkeep and counters: a short note (where, who to call…) */
   note?: string
   showOnToday: boolean
   archived: boolean

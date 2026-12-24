@@ -11,6 +11,7 @@ import {
   ListChecks, CalendarClock, CalendarCheck, CircleExclamationPoint, Scissors, Shirt, WashingMachine, Car, Stethoscope, ShowerHead, SprayCan, PawPrint, Wrench,
   Recycle, Bath, Droplets, Sofa, Refrigerator, Banknote, Receipt, Hammer, Shovel, Dog, Cat, Syringe, Glasses,
   TrendingDown, TrendingUp, Trophy, Undo2, Upload, Users, Utensils, Weight, Wine, X, Zap,
+  Baby, Cake, CigaretteOff, Gift, HeartHandshake, KeyRound, PartyPopper, Pin, Plane, RotateCcw,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -112,6 +113,16 @@ export const TRACKER_ICONS: Record<string, LucideIcon> = {
   banknote: Banknote,
   receipt: Receipt,
   'calendar-clock': CalendarClock,
+  // day counters
+  house: House,
+  'key-round': KeyRound,
+  cake: Cake,
+  gift: Gift,
+  'party-popper': PartyPopper,
+  'heart-handshake': HeartHandshake,
+  baby: Baby,
+  plane: Plane,
+  'cigarette-off': CigaretteOff,
 }
 
 /** UI icons */
@@ -120,7 +131,7 @@ export const UI = {
   Cloud, CloudOff, Command, Download, Ellipsis, GripVertical, House, LayoutGrid, List, Minus, Orbit, Paintbrush,
   Pause, Pencil, Play, Plus, RefreshCw, Repeat, Search, Settings, Sparkles, Square, SunMoon, Trash, TrendingDown,
   TrendingUp, Trophy, Undo2, Upload, X, Flame, Timer, Moon, Save, ChevronDown, Maximize, ListChecks, HeartPulse,
-  CalendarClock, CalendarCheck, Clock, Smartphone, Alert: CircleExclamationPoint,
+  CalendarClock, CalendarCheck, Clock, Smartphone, Pin, PartyPopper, RotateCcw, Alert: CircleExclamationPoint,
 }
 
 export function Icon({ name, size = 20, strokeWidth = 2, className }: { name: string; size?: number; strokeWidth?: number; className?: string }) {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { DaysSection } from '../components/Days'
 import { GoalBar, goalColor, OverdueBox, PaceChip, timeLine } from '../components/GoalBits'
 import { GoalEditor } from '../components/GoalEditor'
 import { Icon, UI } from '../components/Icon'
@@ -29,8 +30,8 @@ function valueParts(t: Tracker, v: number): [string, string] {
   return [fmtNumber(v), t.unit ?? '']
 }
 
-/** #/records – big goals, then the records. `openRecord` (#/records/r/<id>) opens that record's sheet. */
-export function Records({ openRecord }: { openRecord?: string }) {
+/** #/records – big goals, day counters, then the records. `openRecord` (#/records/r/<id>) and `openDay` (#/records/day/<id>) open that one's sheet. */
+export function Records({ openRecord, openDay }: { openRecord?: string; openDay?: string }) {
   useTheme()
   const t0 = useToday()
   const areas = useAreas()
@@ -88,7 +89,7 @@ export function Records({ openRecord }: { openRecord?: string }) {
         <div>
           <div className="eyebrow">Goals and current state</div>
           <h1>Records</h1>
-          <p className="page-sub" style={{ margin: '6px 0 0' }}>Your big goals, maxes and measurements, and where they're heading.</p>
+          <p className="page-sub" style={{ margin: '6px 0 0' }}>Your big goals, the days that count, your maxes and measurements.</p>
         </div>
       </header>
 
@@ -143,6 +144,8 @@ export function Records({ openRecord }: { openRecord?: string }) {
           </div>
         </details>
       )}
+
+      <DaysSection areas={areas} t0={t0} open={openDay} />
 
       <div className="section-head">
         <div className="section-title">Records</div>
